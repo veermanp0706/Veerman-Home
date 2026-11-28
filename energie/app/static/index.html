@@ -212,6 +212,9 @@
         <dl class="kv" id="a-rijen"></dl>
         <p class="note" id="a-uitleg"></p>
       </section>
+      <section class="card tik" id="vs-kaart" role="button" tabindex="0" data-pagina="vast" hidden></section>
+      <section class="card tik" id="ai-kaart" role="button" tabindex="0" data-pagina="ai" hidden></section>
+      <section class="card tik" id="c27-kaart" role="button" tabindex="0" data-pagina="contract" hidden></section>
       <section class="card" data-t-aria="adv.hoe_goed" aria-label="Hoe goed is het advies">
         <h2 data-t="adv.hoe_goed">Hoe goed is het advies?</h2>
         <div class="grid2">
@@ -221,6 +224,7 @@
         <p class="note" data-t="adv.ev_uitleg">De app rekent elke afgelopen dag opnieuw door met wat er echt gebeurde, en vergelijkt het advies met je vaste schema. De zonverwachting wordt bijgesteld aan de werkelijke opbrengst van je panelen.</p>
       </section>
     </main>
+    <section class="detail" id="pa-detail" aria-live="polite" hidden></section>
   </section>
 
   <!-- ENERGIE: SYSTEEM -->
@@ -359,10 +363,29 @@
           <input type="text" id="i-adres" class="veld" autocomplete="off" maxlength="80"></label>
       </section>
 
+      <h2 class="sectie" id="kop-enphase" data-t="en.titel">Enphase-instellingen</h2>
+      <section class="card list" aria-labelledby="kop-enphase" id="en-inst">
+        <div class="en-nu" id="en-nu"></div>
+        <div class="keuze rij onder"><span class="stack"><b data-t="en.modus">Modus</b><small data-t="en.modus_uitleg">Zoals in de Enphase-app onder Batterij</small></span>
+          <div class="segment klein en-modus" role="group" data-t-aria="en.modus" aria-label="Modus">
+            <button type="button" data-modus="zelfverbruik" aria-pressed="true" data-t="en.zelfverbruik">Zelfverbruik</button>
+            <button type="button" data-modus="ai" aria-pressed="false" data-t="en.ai">AI-optimalisatie</button>
+          </div></div>
+        <div class="keuze rij onder" id="en-schema-rij"><span class="stack"><b data-t="en.laden">Laden van het net</b><small data-t="en.laden_uitleg">Tijden en ‘Opladen tot’; 0% = niet laden</small></span>
+          <span class="invoer"><select id="en-start" aria-label="Start"></select>–<select id="en-eind" aria-label="Eind"></select><select id="en-limiet" data-t-aria="en.tot" aria-label="Opladen tot"></select></span></div>
+        <div class="keuze rij"><span class="stack"><b data-t="en.reserve">Reserve</b><small data-t="en.reserve_uitleg">Wat de batterij altijd achterhoudt</small></span>
+          <select id="en-reserve"></select></div>
+        <label class="keuze rij"><span class="stack"><b data-t="en.vanaf">Geldt vanaf</b><small data-t="en.vanaf_uitleg">De dag waarop je het in de Enphase-app zette</small></span>
+          <input type="date" id="en-vanaf" class="veld"></label>
+        <div class="knoppen"><button type="button" class="knop vol" id="en-bewaar" data-t="en.vastleggen">Vastleggen</button></div>
+        <p class="note pad-y" id="en-melding" role="status" hidden></p>
+        <p class="note pad-y" data-t="en.uitleg">De app kan de batterij niet zelf instellen. Leg hier vast wat er in de Enphase-app staat. Ook als je een advies niet opvolgt, rekenen het advies en alle vergelijkingen met deze instellingen.</p>
+      </section>
+      <h2 class="sectie" id="kop-en-log" data-t="en.geschiedenis">Eerder vastgelegd</h2>
+      <section class="card list" aria-labelledby="kop-en-log" id="en-log"></section>
+
       <h2 class="sectie" id="kop-advies" data-t="adv.titel">Advies</h2>
       <section class="card list" aria-labelledby="kop-advies" id="adv-inst">
-        <div class="keuze rij"><span class="stack"><b data-t="adv.mijn_schema">Mijn laadschema nu</b><small data-t="adv.schema_uitleg">Zoals het in de Enphase-app staat</small></span>
-          <span class="invoer"><select id="ai-start" aria-label="Start"></select>–<select id="ai-eind" aria-label="Eind"></select><select id="ai-limiet" aria-label="Opladen tot"></select></span></div>
         <div class="keuze rij"><span class="stack"><b data-t="adv.vermogen">Vermogen panelen</b><small>kWp</small></span><input id="ai-kwp" type="number" step="0.01" min="0.1" max="50" inputmode="decimal"></div>
         <div class="keuze rij"><span class="stack"><b data-t="adv.richting">Richting dak</b><small data-t="adv.richting_uitleg">Graden: 180 = zuid, 270 = west</small></span><input id="ai-azimut" type="number" step="1" min="0" max="359" inputmode="numeric"></div>
         <div class="keuze rij"><span class="stack"><b data-t="adv.helling">Hellingshoek</b><small data-t="adv.helling_uitleg">Graden: 0 = plat</small></span><input id="ai-helling" type="number" step="1" min="0" max="90" inputmode="numeric"></div>

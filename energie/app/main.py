@@ -24,7 +24,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -135,6 +135,58 @@ class Collector(threading.Thread):
             return [{"ts": a["ts"], "pv": a["pv"] / n, "load": a["load"] / n, "grid": a["grid"] / n, "batt": a["batt"] / n, "soc": a["soc"]}]
 
 
+def demo_historie(store, cap):
+    """Demo: een jaar aan uurgegevens en prijzen, zodat de vergelijkingen iets te tonen hebben."""
+    import datetime as dt
+    import math
+    import random
+    from timeutil import TZ
+    if store.import_range()[2]:
+        return
+    rnd = random.Random(7)
+    begin = dt.datetime(2026, 1, 1, tzinfo=TZ)
+    eind = dt.datetime.now(TZ).replace(minute=0, second=0, microsecond=0) - dt.timedelta(hours=1)
+    rows, prijzen, soc = [], [], cap * 0.3
+    t = begin
+    dagzon = 1.0
+    while t < eind:
+        if t.hour == 0:
+            dagzon = rnd.uniform(0.25, 1.0)
+        doy = t.timetuple().tm_yday
+        seizoen = 0.5 - 0.5 * math.cos((doy - 10) / 365 * 2 * math.pi)       # 0 winter .. 1 zomer
+        lengte = 8 + 8.5 * seizoen
+        u = t.hour + 0.5
+        zon = max(0.0, math.sin((u - (13.5 - lengte / 2)) / lengte * math.pi)) if abs(u - 13.5) < lengte / 2 else 0.0
+        pv = zon * 3.33 * (0.18 + 0.62 * seizoen) * dagzon
+        load = 0.22 + (0.35 if 7 <= t.hour < 9 else 0) + (0.7 if 17 <= t.hour < 22 else 0) + rnd.uniform(0, 0.15)
+        epex = (0.085 + 0.06 * (1 if 17 <= t.hour < 21 else 0) + 0.025 * (1 if 7 <= t.hour < 9 else 0)
+                - 0.05 * (1 if 2 <= t.hour < 5 else 0) * (1.2 - seizoen) - 0.09 * zon * seizoen
+                + rnd.uniform(-0.015, 0.015) - 0.02 * seizoen)
+        laden = 2 <= t.hour < 4
+        b_in = b_out = imp = exp = 0.0
+        netto = load - pv
+        if laden and soc < cap:
+            b_in = min(3.84, cap - soc)
+            soc += b_in * 0.95
+            imp = max(netto, 0) + b_in
+            exp = max(-netto, 0)
+        elif netto > 0:
+            b_out = min(netto, max(soc - cap * 0.05, 0), 3.84)
+            soc -= b_out
+            imp = netto - b_out
+        else:
+            b_in = min(-netto, cap - soc)
+            soc += b_in * 0.95
+            exp = -netto - b_in
+        ts = int(t.timestamp())
+        rows.append((ts, round(pv, 4), round(load, 4), round(imp, 4), round(exp, 4), round(b_in, 4), round(b_out, 4),
+                     round(soc / cap * 100, 1)))
+        prijzen.append((ts, round(epex, 5)))
+        t += dt.timedelta(hours=1)
+    store.write_import(rows)
+    store.set_prices(prijzen, "demo", int(time.time()))
+
+
 class App:
     def __init__(self):
         self.opts = load_options()
@@ -158,6 +210,8 @@ class App:
         self.token = token
         self.collector = Collector(gw, self.store, self.opts.get("poll_interval", 5)) if gw else None
         self.prices = PriceService(self.store, demo=self.demo)
+        if self.demo:
+            demo_historie(self.store, self.capacity)
         self.system = system.SystemStatus(self)
         ha_token = supervisor_token()
         self.importer = None
@@ -331,6 +385,10 @@ def make_handler(app):
                         except Exception as e:
                             app.advisor.fout = str(e)
                     return self._json(app.advisor.api())
+                if path == "/api/advies/vergelijk":
+                    if not app.advisor:
+                        return self._json({"fout": "gateway niet ingesteld"})
+                    return self._json(app.advisor.vergelijkingen())
                 if path == "/api/system/raw":
                     return self._json(app.system.raw())
                 if path == "/api/status":
@@ -359,6 +417,10 @@ def make_handler(app):
                     return self._json(app.advisor.bewaar_instellingen(body))
                 if path == "/api/advies/ingesteld" and app.advisor:
                     return self._json(app.advisor.ingesteld(str(body.get("dag")), bool(body.get("gedaan"))))
+                if path == "/api/advies/enphase" and app.advisor:
+                    if body.get("verwijder"):
+                        return self._json(app.advisor.log_verwijder(str(body["verwijder"])))
+                    return self._json(app.advisor.log_toevoegen(body))
                 if path == "/api/thuis/instellingen" and app.home:
                     return self._json(app.home.bewaar(body))
                 if path == "/api/thuis/actie":

@@ -20,6 +20,7 @@ import urllib.request
 
 import calc
 import notify
+import vergelijk
 from timeutil import TZ, day_bounds, hhmm
 
 log = logging.getLogger("advies")
@@ -33,7 +34,9 @@ NACHT = (0, 7)           # laadschema valt tussen 00:00 en 07:00
 STANDAARD = {
     "schema_start": 2, "schema_eind": 4, "schema_limiet": 100,
     "azimut": 205, "helling": 30, "kwp": 3.33, "reserve": 5,
+    "c2027_tarief": 0.26, "c2027_terug": 0.05,   # aannames vast contract na 2027 (euro per kWh)
 }
+MODI = ("zelfverbruik", "ai")   # zoals in de Enphase-app: Zelfconsumptie of AI-optimalisatie
 
 
 def _get_json(url, timeout=20):
@@ -50,7 +53,14 @@ class Advisor(threading.Thread):
         self.token = token
         self.path = os.path.join(data_dir, "advies.json")
         self.lock = threading.Lock()
-        self.cfg, self.dagen = self._laad()
+        self.cfg, self.dagen, self.log, self.vast = self._laad()
+        if not self.log:
+            # wat de app tot nu toe aannam; geldt voor alles vóór je eerste eigen regel
+            self.log = [{"vanaf": "2000-01-01", "modus": "zelfverbruik", "start": self.cfg["schema_start"],
+                         "eind": self.cfg["schema_eind"], "limiet": self.cfg["schema_limiet"],
+                         "reserve": self.cfg["reserve"], "bron": "begin"}]
+        self._sync_cfg()
+        self._cache = {}
         self.locatie = None
         self.zon = {}            # uur (epoch) -> instraling op het paneel (W/m2)
         self.zon_t = 0
@@ -65,24 +75,27 @@ class Advisor(threading.Thread):
         try:
             with open(self.path, encoding="utf-8") as f:
                 d = json.load(f)
-            return {**STANDAARD, **(d.get("instellingen") or {})}, d.get("dagen") or {}
+            return ({**STANDAARD, **(d.get("instellingen") or {})}, d.get("dagen") or {},
+                    d.get("enphase") or [], d.get("vast"))
         except (OSError, ValueError):
-            return dict(STANDAARD), {}
+            return dict(STANDAARD), {}, [], None
 
     def _bewaar(self):
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump({"instellingen": self.cfg, "dagen": self.dagen}, f, ensure_ascii=False)
+            json.dump({"instellingen": self.cfg, "dagen": self.dagen, "enphase": self.log, "vast": self.vast}, f, ensure_ascii=False)
         os.replace(tmp, self.path)
 
     def bewaar_instellingen(self, nieuw):
         with self.lock:
             for k, v in nieuw.items():
-                if k in STANDAARD and isinstance(v, (int, float, bool)):
+                # het laadschema en de reserve komen uit het logboek van Enphase-instellingen
+                if k in STANDAARD and not k.startswith("schema_") and k != "reserve" and isinstance(v, (int, float)) \
+                        and not isinstance(v, bool):
                     self.cfg[k] = v
-            self.cfg["schema_start"] = int(self.cfg["schema_start"]) % 24
-            self.cfg["schema_eind"] = int(self.cfg["schema_eind"]) % 24
-            self.cfg["schema_limiet"] = max(0, min(100, int(self.cfg["schema_limiet"])))
+            self.cfg["c2027_tarief"] = max(0.0, min(2.0, float(self.cfg["c2027_tarief"])))
+            self.cfg["c2027_terug"] = max(-1.0, min(2.0, float(self.cfg["c2027_terug"])))
+            self._cache.pop("contract", None)
             self._bewaar()
         self.zon_t = 0  # dak gewijzigd: verwachting opnieuw ophalen
         self.ververs()
@@ -94,12 +107,92 @@ class Advisor(threading.Thread):
             p = self.plan
             d = self.dagen.setdefault(dag, {})
             d["ingesteld"] = bool(gedaan)
-            if gedaan and p and p["dag"] == dag and p["advies"]:
-                a = p["advies"]
-                self.cfg.update({"schema_start": a["start"], "schema_eind": a["eind"], "schema_limiet": a["limiet"]})
             self._bewaar()
+        if gedaan and p and p["dag"] == dag and p["advies"]:
+            a = p["advies"]
+            self.log_toevoegen({"vanaf": dag, "modus": "zelfverbruik", "start": a["start"], "eind": a["eind"],
+                                "limiet": a["limiet"], "reserve": self.cfg["reserve"], "bron": "advies"})
         self.ververs()
         return self.api()
+
+    # --- logboek: wat staat er in de Enphase-app --------------------------------------------
+
+    def _sync_cfg(self):
+        """Het laatst vastgelegde zelfverbruik-schema is 'je schema' voor het advies."""
+        self.log.sort(key=lambda x: x["vanaf"])
+        eigen = [x for x in self.log if x.get("modus") != "ai"] or self.log
+        x = eigen[-1]
+        self.cfg.update({"schema_start": x["start"], "schema_eind": x["eind"], "schema_limiet": x["limiet"],
+                         "reserve": self.log[-1].get("reserve", x.get("reserve", 5))})
+
+    def instelling_op(self, dag):
+        """De vastgelegde Enphase-instelling die op deze dag gold."""
+        d = dag.isoformat() if hasattr(dag, "isoformat") else str(dag)
+        geldig = [x for x in self.log if x["vanaf"] <= d]
+        return dict(geldig[-1] if geldig else self.log[0])
+
+    def schema_op(self, dag):
+        """Het eigen laadschema op die dag; in de AI-modus het laatste eigen schema daarvóór."""
+        d = dag.isoformat() if hasattr(dag, "isoformat") else str(dag)
+        geldig = [x for x in self.log if x["vanaf"] <= d and x.get("modus") != "ai"]
+        if not geldig:
+            geldig = [x for x in self.log if x.get("modus") != "ai"] or self.log
+            return dict(geldig[0])
+        return dict(geldig[-1])
+
+    def log_dagen(self, modus):
+        """Alle dagen (tot vandaag) waarop de gegeven modus vastgelegd stond."""
+        vandaag = dt.datetime.now(TZ).date()
+        out = []
+        for i, x in enumerate(self.log):
+            if x.get("modus") != modus:
+                continue
+            a = dt.date.fromisoformat(x["vanaf"])
+            b = dt.date.fromisoformat(self.log[i + 1]["vanaf"]) if i + 1 < len(self.log) else vandaag + dt.timedelta(days=1)
+            d = a
+            while d < b and d <= vandaag:
+                out.append(d)
+                d += dt.timedelta(days=1)
+        return out
+
+    def log_toevoegen(self, x):
+        try:
+            vanaf = dt.date.fromisoformat(str(x.get("vanaf"))).isoformat()
+        except ValueError:
+            raise ValueError("ongeldige datum")
+        modus = x.get("modus") if x.get("modus") in MODI else "zelfverbruik"
+        vorige = self.instelling_op(vanaf)
+        regel = {
+            "vanaf": vanaf, "modus": modus,
+            "start": int(x.get("start", vorige["start"])) % 24,
+            "eind": int(x.get("eind", vorige["eind"])) % 24,
+            "limiet": max(0, min(100, int(x.get("limiet", vorige["limiet"])))),
+            "reserve": max(0, min(100, int(x.get("reserve", vorige.get("reserve", 5))))),
+            "bron": x.get("bron") if x.get("bron") in ("hand", "advies", "vast", "begin") else "hand",
+            "vastgelegd": dt.datetime.now(TZ).isoformat(timespec="minutes"),
+        }
+        with self.lock:
+            self.log = [y for y in self.log if y["vanaf"] != vanaf] + [regel]
+            self._na_wijziging(vanaf)
+        return self.api()
+
+    def log_verwijder(self, vanaf):
+        with self.lock:
+            if len(self.log) <= 1:
+                raise ValueError("de laatste instelling kan niet weg")
+            self.log = [y for y in self.log if y["vanaf"] != vanaf]
+            self._na_wijziging(vanaf)
+        return self.api()
+
+    def _na_wijziging(self, vanaf):
+        """Na een wijziging in het logboek: alles vanaf die dag opnieuw doorrekenen."""
+        self._sync_cfg()
+        for k, d in self.dagen.items():
+            if k >= vanaf:
+                d.pop("achteraf", None)
+        self.vast = None
+        self._cache = {}
+        self._bewaar()
 
     # --- achtergrond --------------------------------------------------------------
 
@@ -109,6 +202,7 @@ class Advisor(threading.Thread):
             try:
                 self.ververs()
                 self._evalueer()
+                self.vast_schema()
                 # geen pushmelding meer voor het advies: het staat in de app zodra de prijzen binnen zijn
             except Exception as e:
                 self.fout = str(e)
@@ -208,16 +302,18 @@ class Advisor(threading.Thread):
 
     # --- simulatie ---------------------------------------------------------------------
 
-    def _simuleer(self, uren, soc0, laad_uren, limiet_kwh):
+    def _simuleer(self, uren, soc0, laad_uren, limiet_kwh, reserve=None):
         """Zelfverbruik met (optioneel) laden van het net in laad_uren tot limiet_kwh.
         Geeft de kosten in euro, de eindlading en de energie uit het net voor de batterij."""
         cap = self.app.capacity
-        res = cap * self.cfg["reserve"] / 100
+        res = cap * (self.cfg["reserve"] if reserve is None else reserve) / 100
+        per_uur = isinstance(limiet_kwh, dict)
         soc, kosten, net_laden, ontladen_waarde, ontladen = soc0, 0.0, 0.0, 0.0, 0.0
         for u in uren:
             netto = u["verbruik"] - u["zon"]
-            if u["t"] in laad_uren and soc < limiet_kwh:
-                bij = min(LAADVERMOGEN * RENDEMENT, limiet_kwh - soc)
+            lim = limiet_kwh.get(u["t"], 0) if per_uur else limiet_kwh
+            if u["t"] in laad_uren and soc < lim:
+                bij = min(LAADVERMOGEN * RENDEMENT, lim - soc)
                 van_net = bij / RENDEMENT
                 soc += bij
                 net_laden += van_net
@@ -366,6 +462,14 @@ class Advisor(threading.Thread):
             dag = dt.date.fromisoformat(dag_s)
             if dag >= vandaag or "achteraf" in d or "schema" not in d:
                 continue
+            ins = self.instelling_op(dag)
+            d["modus"] = ins.get("modus", "zelfverbruik")
+            d["schema"] = {"start": ins["start"], "eind": ins["eind"], "limiet": ins["limiet"]}
+            if d["modus"] == "ai":
+                # de AI-modus besliste zelf; die dagen staan in de AI-vergelijking
+                d["achteraf"] = None
+                gewijzigd = True
+                continue
             s, e = day_bounds(dag)
             echt = self.store.hourly(s, e)
             prijzen = {h["t"]: h for h in calc.price_day(self.store, self.app.tariffs, dag)}
@@ -380,11 +484,11 @@ class Advisor(threading.Thread):
             cap = self.app.capacity
 
             def kosten(st):
-                if not st:
-                    return self._simuleer(uren, soc0, set(), 0)[0]
+                if not st or not st.get("limiet"):
+                    return self._simuleer(uren, soc0, set(), 0, ins.get("reserve"))[0]
                 a, b = st["start"], st["eind"]
                 laad = {s + h * 3600 for h in range(a, b if b > a else b + 24)}
-                return self._simuleer(uren, soc0, laad, cap * st["limiet"] / 100)[0]
+                return self._simuleer(uren, soc0, laad, cap * st["limiet"] / 100, ins.get("reserve"))[0]
 
             d["achteraf"] = round(kosten(d["schema"]) - kosten(d.get("advies")), 2)
             d["zon_echt"] = round(sum(u["zon"] for u in uren), 2)
@@ -416,11 +520,70 @@ class Advisor(threading.Thread):
             return
         n.advies(p)
 
+    # --- terugrekenen ---------------------------------------------------------------------
+
+    def vast_schema(self):
+        """Beste vaste schema van de afgelopen 4 weken; elke maandag opnieuw (of na een wijziging)."""
+        week = vergelijk.maandag(dt.datetime.now(TZ).date()).isoformat()
+        if not self.vast or self.vast.get("week") != week:
+            v = vergelijk.beste_schema(self)
+            with self.lock:
+                self.vast = v
+                self._bewaar()
+        return self.vast
+
+    def _gecached(self, naam, fn, max_leeftijd=3600):
+        c = self._cache.get(naam)
+        vandaag = dt.datetime.now(TZ).date().isoformat()
+        if not c or c[0] != vandaag or time.time() - c[1] > max_leeftijd:
+            c = (vandaag, time.time(), fn(self))
+            self._cache[naam] = c
+        return c[2]
+
+    def vergelijkingen(self):
+        out = {"vast": None, "contract": None, "ai": None}
+        for naam, fn in (("vast", lambda a: a.vast_schema()), ("contract", vergelijk.contract_2027),
+                         ("ai", vergelijk.ai_vergelijking)):
+            try:
+                out[naam] = fn(self) if naam == "vast" else self._gecached(naam, fn)
+            except Exception as e:
+                log.warning("vergelijking %s niet gelukt: %s", naam, e)
+                out[naam] = {"status": "fout", "fout": str(e)}
+        return out
+
+    GW_MODI = {"self-consumption": "zelfverbruik", "economy": "ai", "savings-mode": "ai", "ai": "ai",
+               "backup": "backup", "full-backup": "backup"}
+
+    def gateway_instelling(self):
+        """Alleen lezen: welke modus de gateway zelf doorgeeft (als de firmware dat nog toestaat)."""
+        c = self._cache.get("gateway")
+        if c and time.time() - c[0] < 1800:
+            return c[1]
+        uit = None
+        if self.app.demo:
+            uit = {"modus": "zelfverbruik", "reserve": 5}
+        elif getattr(self.app, "gateway", None) is not None:
+            try:
+                js = self.app.gateway.get_json("/admin/lib/tariff") or {}
+                st = (js.get("tariff") or js).get("storage_settings") or {}
+                ruw = str(st.get("mode") or "").lower()
+                if ruw:
+                    uit = {"modus": self.GW_MODI.get(ruw, ruw), "ruw": ruw,
+                           "reserve": st.get("reserved_soc")}
+            except Exception as e:
+                log.debug("modus niet uit de gateway te lezen: %s", e)
+        self._cache["gateway"] = (time.time(), uit)
+        return uit
+
     def api(self):
+        vandaag = dt.datetime.now(TZ).date()
         return {
             "plan": self.plan,
             "evaluatie": self.evaluatie(),
             "instellingen": dict(self.cfg),
+            "enphase": {"log": list(reversed(self.log)), "nu": self.instelling_op(vandaag),
+                        "gateway": self.gateway_instelling()},
+            "vast": self.vast,
             "fout": self.fout,
         }
 

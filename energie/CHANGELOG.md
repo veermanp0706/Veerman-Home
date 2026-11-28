@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 1.3.0
+
+Ontwerp 5.
+
+- Instellingen → Enphase-instellingen: leg vast wat er in de Enphase-app staat (Zelfverbruik of AI-optimalisatie, laden van het net, reserve) en vanaf welke dag. Het advies en alle vergelijkingen rekenen daarmee, ook als je een advies niet opvolgt. Eerder vastgelegde instellingen blijven in een lijst staan.
+- De app leest de modus ook uit de gateway, als de firmware dat toestaat (alleen lezen). Wijkt die af van wat je vastlegde, dan zie je een waarschuwing.
+- Prijzen & advies → Vast laadschema: het goedkoopste vaste schema van de afgelopen 4 weken, elke maandag opnieuw berekend. Scheelt het minder dan € 1 per maand, dan staat er ‘Je schema is goed’. Tik voor de vergelijking, de stappen in de Enphase-app en de knop ‘Ik heb het aangepast’.
+- Prijzen & advies → Na 1 januari 2027: jouw verbruik en zon van dit jaar met de regels van 2027 (geen saldering), dynamisch tegenover een vast tarief. De bedragen van het vaste tarief vul je zelf in.
+- Prijzen & advies → AI-modus van Enphase: voor de dagen waarop de AI-modus vastgelegd staat, wat je echt betaalde tegenover je eigen schema op dezelfde dag.
+
 ## 1.2.1
 
 - Zonwering: het hulpscript `script.zonwering_gordijn` staat niet meer tussen de scènes.

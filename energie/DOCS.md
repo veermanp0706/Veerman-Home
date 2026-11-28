@@ -26,6 +26,16 @@ Eén app voor je huis: energie (Enphase-zonnepanelen en -batterij, met de echte 
 - **Zonwering**: de scripts `script.zonwering_*` en de PowerView-rails. De app leest de standen uit de scripts zelf en herkent zo welke scène actief is.
 - **Weer**: je weer-entiteit (`weather.*`) en de zon (`sun.sun`). Het adres bovenaan stel je in bij Instellingen → Woning; leeg = de naam van je huis in Home Assistant.
 
+## Enphase-instellingen en vergelijkingen
+
+De app kan de batterij niet zelf instellen. Leg in **Instellingen → Enphase-instellingen** vast wat er in de Enphase-app staat: de modus (Zelfverbruik of AI-optimalisatie), het laden van het net en de reserve, met de eerste dag waarop het zo stond. Het advies, ‘Hoe goed is het advies?’ en de vergelijkingen hieronder rekenen met die instellingen, ook als je een advies niet opvolgt. Als de gateway de modus doorgeeft, laat de app zien of die overeenkomt.
+
+Op **Prijzen & advies**:
+
+- **Vast laadschema**: elke maandag rekent de app de afgelopen 4 weken door met schema’s die tussen 00:00 en 05:00 starten, 1 tot 4 uur laden tot 50–100%, en met niet laden. Je ziet het goedkoopste schema tegenover je eigen schema.
+- **Na 1 januari 2027**: je verbruik en zon van dit jaar met de regels zonder saldering, voor een dynamisch contract (met en zonder laden van het net) en een vast tarief dat je zelf invult. Vaste kosten zijn weggelaten.
+- **AI-modus van Enphase**: per dag wat je volgens de meter betaalde met de AI-modus, tegenover een berekening van je eigen schema op dezelfde dag. De berekening wordt bijgesteld aan het verschil tussen simulatie en meter op gewone dagen.
+
 ## Problemen
 
 - **"token geweigerd"**: het token is verlopen. Maak een nieuw token aan en vul het in.

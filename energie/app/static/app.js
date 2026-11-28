@@ -403,6 +403,7 @@ async function verversPrijsAdvies() {
     }
   }
   tekenAdvies();
+  laadVergelijking().then(tekenVergelijkKaarten);
   await verversPrijzen();
 }
 
@@ -878,26 +879,16 @@ function tekenEvaluatie() {
 // Instellingen voor het advies
 function vulAdviesInstellingen() {
   const c = advies && advies.instellingen;
-  const uren = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${uurT(h)}</option>`).join("");
-  if (!$("ai-start").options.length) {
-    $("ai-start").innerHTML = uren;
-    $("ai-eind").innerHTML = uren;
-    $("ai-limiet").innerHTML = Array.from({ length: 21 }, (_, i) => `<option value="${i * 5}">${i * 5}%</option>`).join("");
-  }
+  vulEnphase();
   if (!c) return;
-  $("ai-start").value = c.schema_start;
-  $("ai-eind").value = c.schema_eind;
-  $("ai-limiet").value = Math.round(c.schema_limiet / 5) * 5;
   $("ai-kwp").value = c.kwp;
   $("ai-azimut").value = c.azimut;
   $("ai-helling").value = c.helling;
 }
 
-async function bewaarAdviesInstellingen() {
-  const body = {
-    schema_start: parseInt($("ai-start").value, 10), schema_eind: parseInt($("ai-eind").value, 10),
-    schema_limiet: parseInt($("ai-limiet").value, 10), kwp: parseFloat($("ai-kwp").value),
-    azimut: parseInt($("ai-azimut").value, 10), helling: parseInt($("ai-helling").value, 10),
+async function bewaarAdviesInstellingen(extra) {
+  const body = extra && extra.c2027_tarief != null ? extra : {
+    kwp: parseFloat($("ai-kwp").value), azimut: parseInt($("ai-azimut").value, 10), helling: parseInt($("ai-helling").value, 10),
   };
   for (const k of Object.keys(body)) if (!Number.isFinite(body[k])) delete body[k];
   try {
@@ -905,7 +896,300 @@ async function bewaarAdviesInstellingen() {
     if (r.ok) { advies = await r.json(); adviesT = Date.now(); }
   } catch (e) { /* blijft zoals het was */ }
 }
-for (const id of ["ai-start", "ai-eind", "ai-limiet", "ai-kwp", "ai-azimut", "ai-helling"]) $(id).addEventListener("change", bewaarAdviesInstellingen);
+for (const id of ["ai-kwp", "ai-azimut", "ai-helling"]) $(id).addEventListener("change", () => bewaarAdviesInstellingen());
+
+/* ---------- Enphase-instellingen: wat staat er in de Enphase-app ---------- */
+
+const vandaagIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const morgenIso = () => { const d = new Date(Date.now() + 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+const modusNaam = (m) => t(m === "ai" ? "en.ai" : m === "backup" ? "en.backup" : "en.zelfverbruik");
+function schemaKort(x) {
+  if (!x || !x.limiet) return t("en.niet_laden");
+  return t("en.schema", { van: uurT(x.start), tot: uurT(x.eind), limiet: x.limiet });
+}
+function instellingTekst(x) {
+  if (!x) return "–";
+  if (x.modus === "ai") return `${modusNaam("ai")} · ${t("en.reserve_k", { r: x.reserve })}`;
+  return `${modusNaam(x.modus)} · ${schemaKort(x)} · ${t("en.reserve_k", { r: x.reserve })}`;
+}
+const vanafTekst = (x) => (x.bron === "begin" ? t("en.vanaf_begin") : t("en.sinds", { datum: datumKort(x.vanaf) }));
+let enModus = "zelfverbruik";
+
+function zetEnModus(m) {
+  enModus = m;
+  document.querySelectorAll("[data-modus]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.modus === m)));
+  $("en-schema-rij").hidden = m === "ai";
+}
+
+function vulEnphase() {
+  const uren = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${uurT(h)}</option>`).join("");
+  if (!$("en-start").options.length) {
+    $("en-start").innerHTML = uren;
+    $("en-eind").innerHTML = uren;
+    $("en-limiet").innerHTML = Array.from({ length: 21 }, (_, i) => `<option value="${i * 5}">${i * 5}%</option>`).join("");
+    $("en-reserve").innerHTML = Array.from({ length: 21 }, (_, i) => `<option value="${i * 5}">${i * 5}%</option>`).join("");
+  }
+  const e = advies && advies.enphase;
+  if (!e) return;
+  const nu = e.nu;
+  const gw = e.gateway;
+  let gwRegel = "";
+  if (gw && gw.modus) {
+    const anders = gw.modus !== nu.modus;
+    gwRegel = `<p class="en-gw ${anders ? "c-duur" : ""}">${esc(t(anders ? "en.gw_anders" : "en.gw_zelfde", { modus: modusNaam(gw.modus) }))}</p>`;
+  } else {
+    gwRegel = `<p class="note">${esc(t("en.gw_onbekend"))}</p>`;
+  }
+  $("en-nu").innerHTML = `<span class="note">${esc(t("en.nu"))}</span><b>${esc(instellingTekst(nu))}</b><small class="note">${esc(vanafTekst(nu))}</small>${gwRegel}`;
+  // formulier: begin bij wat er nu staat
+  if (!$("en-vanaf").value) {
+    zetEnModus(nu.modus === "ai" ? "ai" : "zelfverbruik");
+    $("en-start").value = nu.start; $("en-eind").value = nu.eind;
+    $("en-limiet").value = Math.round(nu.limiet / 5) * 5;
+    $("en-reserve").value = Math.round((nu.reserve ?? 5) / 5) * 5;
+    $("en-vanaf").value = vandaagIso();
+  }
+  $("en-log").innerHTML = e.log.map((x, i) => `
+    <div class="keuze rij en-regel"><span class="stack"><b>${esc(instellingTekst(x))}</b><small>${esc(vanafTekst(x))}${x.bron === "advies" ? " · " + esc(t("en.bron_advies")) : x.bron === "vast" ? " · " + esc(t("en.bron_vast")) : ""}${i === 0 ? " · " + esc(t("en.geldt_nu")) : ""}</small></span>
+      ${e.log.length > 1 ? `<button type="button" class="rond klein" data-weg="${esc(x.vanaf)}" aria-label="${esc(t("en.verwijder"))}">${SLUIT}</button>` : ""}</div>`).join("");
+}
+
+async function enphaseVastleggen(regel) {
+  const r = await fetch("api/advies/enphase", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(regel) });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.fout || r.status);
+  advies = d; adviesT = Date.now();
+  vergelijking = null;
+  return d;
+}
+
+document.querySelectorAll("[data-modus]").forEach((b) => b.addEventListener("click", () => zetEnModus(b.dataset.modus)));
+$("en-bewaar").addEventListener("click", async () => {
+  const m = $("en-melding");
+  const regel = {
+    vanaf: $("en-vanaf").value || vandaagIso(), modus: enModus,
+    start: parseInt($("en-start").value, 10), eind: parseInt($("en-eind").value, 10),
+    limiet: parseInt($("en-limiet").value, 10), reserve: parseInt($("en-reserve").value, 10), bron: "hand",
+  };
+  try {
+    await enphaseVastleggen(regel);
+    $("en-vanaf").value = "";
+    vulEnphase();
+    m.hidden = false; m.textContent = t("en.bewaard");
+  } catch (e) { m.hidden = false; m.textContent = t("en.fout", { fout: e.message }); }
+});
+$("en-log").addEventListener("click", async (ev) => {
+  const k = ev.target.closest("[data-weg]");
+  if (!k || !confirmWeg(k.dataset.weg)) return;
+  try { await enphaseVastleggen({ verwijder: k.dataset.weg }); $("en-vanaf").value = ""; vulEnphase(); } catch (e) { /* laat staan */ }
+});
+// Bevestigen in de app zelf (geen browserdialoog): twee keer tikken
+let wegKlaar = null;
+function confirmWeg(vanaf) {
+  if (wegKlaar === vanaf) { wegKlaar = null; return true; }
+  wegKlaar = vanaf;
+  const m = $("en-melding"); m.hidden = false; m.textContent = t("en.nogmaals");
+  setTimeout(() => { if (wegKlaar === vanaf) wegKlaar = null; }, 4000);
+  return false;
+}
+
+/* ---------- Terugrekenen: vast schema, contract 2027, AI-modus ---------- */
+
+let vergelijking = null, vergelijkingT = 0;
+let paPagina = null; // "vast" | "contract" | "ai"
+
+async function laadVergelijking(vernieuw = false) {
+  if (!vernieuw && vergelijking && Date.now() - vergelijkingT < 10 * 60 * 1000) return vergelijking;
+  try { vergelijking = await haal("api/advies/vergelijk"); vergelijkingT = Date.now(); } catch (e) { /* later */ }
+  return vergelijking;
+}
+
+const pil = (tekst, soort = "") => `<span class="pil-s ${soort}">${esc(tekst)}</span>`;
+const dagKort = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
+
+function tekenVergelijkKaarten() {
+  const v = vergelijking;
+  const nuModus = advies && advies.enphase && advies.enphase.nu.modus;
+  // vast laadschema
+  const vs = v && v.vast, kv = $("vs-kaart");
+  kv.hidden = !vs;
+  if (vs) {
+    let inhoud, rechts;
+    if (vs.status !== "ok") {
+      rechts = "";
+      inhoud = `<p class="note">${esc(vs.status === "fout" ? t("vs.fout") : t("vs.te_weinig", { n: vs.dagen || 0 }))}</p>`;
+    } else if (vs.goed) {
+      rechts = `<span class="note">${esc(t("vs.bijgewerkt", { dag: dagKort(vs.week) }))}</span>`;
+      inhoud = `<div class="vs-goed"><span class="vink-rond" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <div class="stack"><b>${esc(t("vs.goed"))}</b><span class="note">${esc(t("vs.goed_uitleg", { schema: schemaKort(vs.nu) }))}</span></div></div>`;
+    } else {
+      rechts = pil(t("vs.advies"), "groen");
+      inhoud = `<div class="stack"><span class="note">${esc(t("vs.beter"))}</span><b class="vs-groot">${esc(schemaKort(vs.beste))}</b>
+          <span class="c-bat vs-scheelt">${esc(t("vs.scheelt", { bedrag: euro2(vs.scheelt) }))}</span></div>
+        <div class="vs-twee"><span class="note">${esc(t("vs.nu"))}</span><span>${esc(schemaKort(vs.nu))}</span><b>${euro2(vs.nu.maand)}</b>
+          <span class="note">${esc(t("vs.beter_k"))}</span><span>${esc(schemaKort(vs.beste))}</span><b class="c-bat">${euro2(vs.beste.maand)}</b></div>
+        <p class="note">${esc(t("vs.kaart_uitleg"))}</p>`;
+    }
+    if (nuModus === "ai" && vs.status === "ok") inhoud += `<p class="note">${esc(t("vs.ai_aan"))}</p>`;
+    kv.innerHTML = `<div class="row"><h2>${esc(t("vs.titel"))}</h2>${rechts}</div>${inhoud}`;
+    kv.setAttribute("aria-label", t("vs.titel"));
+  }
+  // AI-modus
+  const ai = v && v.ai, ka = $("ai-kaart");
+  ka.hidden = !ai;
+  if (ai) {
+    let inhoud;
+    if (ai.status === "ok") {
+      const n = ai.dagen.length, d = ai.verschil;
+      inhoud = `<b class="vs-groot">${esc(Math.abs(d) < 0.05 * n ? t("ai.gelijk") : d > 0 ? t("ai.goedkoper", { bedrag: euro2(d) }) : t("ai.duurder", { bedrag: euro2(-d) }))}</b>
+        <span class="note">${esc(t("ai.over", { n, schema: schemaKort(ai.eigen_schema) }))}</span>`;
+    } else if (nuModus === "ai") {
+      inhoud = `<p class="note">${esc(t("ai.eerste_dag"))}</p>`;
+    } else {
+      inhoud = `<p class="note">${esc(t("ai.uitleg_kort"))}</p>`;
+    }
+    ka.innerHTML = `<div class="row"><h2>${esc(t("ai.titel"))}</h2>${nuModus === "ai" ? pil(t("ai.aan"), "groen") : ""}</div>${inhoud}`;
+    ka.setAttribute("aria-label", t("ai.titel"));
+  }
+  // contract 2027
+  const c = v && v.contract, kc = $("c27-kaart");
+  kc.hidden = !c;
+  if (c) {
+    let inhoud;
+    if (c.status !== "ok") inhoud = `<p class="note">${esc(c.status === "fout" ? t("vs.fout") : t("c27.te_weinig"))}</p>`;
+    else {
+      const per = Object.fromEntries(c.opties.map((o) => [o.id, o]));
+      const kop = c.verschil_maand >= 1 ? t("c27.dyn_beter", { bedrag: euro2(c.verschil_maand) })
+        : c.verschil_maand <= -1 ? t("c27.vast_beter", { bedrag: euro2(-c.verschil_maand) }) : t("c27.gelijk");
+      inhoud = `<b class="vs-groot">${esc(kop)}</b>
+        <div class="vs-twee"><span class="note">${esc(t("c27.dyn"))}</span><span>${esc(t("c27.met_schema"))}</span><b>${euro2(per.dynamisch.maand)}</b>
+          <span class="note"></span><span>${esc(t("c27.zonder"))}</span><b>${euro2(per.dynamisch_zonder.maand)}</b>
+          <span class="note">${esc(t("c27.vast"))}</span><span>${esc(t("c27.vast_k", { tarief: euro(c.aannames.tarief, 2) }))}</span><b>${euro2(per.vast.maand)}</b></div>
+        <p class="note">${esc(t("c27.kaart_uitleg", { van: datumKort(c.van), tot: datumKort(c.tot) }))}</p>`;
+    }
+    kc.innerHTML = `<div class="row"><h2>${esc(t("c27.titel"))}</h2></div>${inhoud}`;
+    kc.setAttribute("aria-label", t("c27.titel"));
+  }
+  if (paPagina) tekenPaPagina();
+}
+
+function openPaPagina(soort) {
+  paPagina = soort;
+  const el = $("pa-detail");
+  el.hidden = false;
+  $("scherm-prijzen").classList.add("met-detail");
+  tekenPaPagina();
+  if (!window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches) window.scrollTo(0, 0);
+  const k = el.querySelector(".terug, .sluit-paneel"); if (k) k.focus({ preventScroll: true });
+}
+function sluitPaPagina() {
+  if (!paPagina) return;
+  paPagina = null;
+  $("pa-detail").hidden = true;
+  $("pa-detail").textContent = "";
+  $("scherm-prijzen").classList.remove("met-detail");
+  document.querySelectorAll("#scherm-prijzen .card.tik").forEach((k) => k.classList.remove("gekozen"));
+}
+
+function balken(rijen, label) {
+  const w = rijen.map((r) => r.maand);
+  const lo = Math.min(...w) * 0.9, hi = Math.max(...w);
+  return rijen.map((r) => `<div class="vg-rij">
+      <div class="row"><b>${esc(label(r))}</b>${r.soort === "beste" ? pil(t("vs.beste"), "groen") : r.soort === "nu" ? pil(t("vs.je_nu")) : ""}</div>
+      <div class="vg-balk"><i class="vg-${r.soort || "ander"}" style="width:${hi > lo ? Math.max(6, ((r.maand - lo) / (hi - lo)) * 100) : 100}%"></i><b>${euro2(r.maand)}</b></div></div>`).join("");
+}
+
+function tekenPaPagina() {
+  const el = $("pa-detail");
+  const v = vergelijking;
+  document.querySelectorAll("#scherm-prijzen .card.tik").forEach((k) => k.classList.toggle("gekozen", k.dataset.pagina === paPagina));
+  const terug = t("et.prijzen");
+  if (!v) { el.innerHTML = paginaKop(terug, "…", ""); return; }
+  if (paPagina === "vast") {
+    const vs = v.vast;
+    if (!vs || vs.status !== "ok") { el.innerHTML = paginaKop(terug, t("vs.titel"), "") + `<p class="card leeg">${esc(t("vs.te_weinig", { n: (vs && vs.dagen) || 0 }))}</p>`; return; }
+    const b = vs.beste;
+    el.innerHTML = paginaKop(terug, t("vs.titel"), t("vs.sub", { van: datumKort(vs.van), tot: datumKort(vs.tot) })) +
+      `<div class="band pa-band"><span class="sub">${esc(vs.goed ? t("vs.goed") : t("vs.beste_vast"))}</span><b class="adv-hero">${esc(schemaKort(b))}</b>
+        <div class="tiles"><div class="tile"><span>${esc(t("vs.scheelt_k"))}</span><b>${vs.goed ? "€ 0" : euro2(vs.scheelt)}</b><small>${esc(t("vs.per_maand"))}</small></div>
+        <div class="tile"><span>${esc(t("vs.start"))}</span><b>${b.laden ? uurT(b.start) : "–"}</b></div>
+        <div class="tile"><span>${esc(t("vs.tot"))}</span><b>${b.laden ? b.limiet + "%" : "–"}</b></div></div></div>
+      <section class="card"><div class="row"><h2>${esc(t("vs.vergelijking"))}</h2><span class="note">${esc(datumKort(vs.van))} – ${esc(datumKort(vs.tot))}</span></div>
+        ${balken(vs.vergelijking, (r) => schemaKort(r))}
+        <p class="note">${esc(t("vs.vergelijking_uitleg"))}</p></section>` +
+      (vs.goed ? "" : `<section class="card"><h2>${esc(t("vs.omzetten"))}</h2>
+        <ol class="stappen"><li>${esc(t("vs.stap1"))}</li><li>${esc(b.laden ? t("vs.stap2", { van: uurT(b.start), tot: uurT(b.eind), limiet: b.limiet }) : t("vs.stap2_niet"))}</li><li>${esc(t("vs.stap3"))}</li></ol>
+        <button type="button" class="knop vol breed" data-a="aangepast">${esc(t("vs.aangepast"))}</button>
+        <p class="note" id="vs-melding" role="status" hidden></p></section>`) +
+      `<section class="card"><h2>${esc(t("vs.hoe"))}</h2><ul class="stappen">
+        <li>${esc(t("vs.hoe1"))}</li><li>${esc(t("vs.hoe2", { kwh: fmtGetal(vs.capaciteit, 0), reserve: vs.reserve }))}</li><li>${esc(t("vs.hoe3"))}</li><li>${esc(t("vs.hoe4"))}</li></ul></section>`;
+  } else if (paPagina === "contract") {
+    const c = v.contract;
+    const kop = paginaKop(terug, t("c27.titel"), c && c.status === "ok" ? t("c27.sub", { van: datumKort(c.van), tot: datumKort(c.tot) }) : "");
+    const aannames = `<section class="card list"><h2>${esc(t("c27.aannames"))}</h2>
+        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_tarief"))}</b><small>${esc(t("c27.a_tarief_u"))}</small></span><input id="c27-tarief" type="number" step="0.001" min="0" max="2" inputmode="decimal" value="${c ? c.aannames.tarief : ""}"></label>
+        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_terug"))}</b><small>${esc(t("c27.a_terug_u"))}</small></span><input id="c27-terug" type="number" step="0.001" min="-1" max="2" inputmode="decimal" value="${c ? c.aannames.terug : ""}"></label>
+        <p class="note pad-y">${esc(t("c27.a_uitleg"))}</p></section>`;
+    if (!c || c.status !== "ok") { el.innerHTML = kop + `<p class="card leeg">${esc(t("c27.te_weinig"))}</p>` + aannames; return; }
+    const naam = { dynamisch: t("c27.r_dyn"), dynamisch_zonder: t("c27.r_dyn_zonder"), vast: t("c27.r_vast") };
+    const rijen = c.opties.map((o) => ({ ...o, soort: o.id === c.beste ? "beste" : "" })).sort((a, b) => a.maand - b.maand);
+    el.innerHTML = kop +
+      `<section class="card"><div class="row"><h2>${esc(t("c27.per_maand"))}</h2><span class="note">${esc(t("c27.na_2027"))}</span></div>
+        ${balken(rijen, (r) => naam[r.id])}
+        <p class="note">${esc(t("c27.nu_saldering", { bedrag: euro2(c.met_saldering.maand) }))}</p></section>` +
+      `<section class="card"><h2>${esc(t("c27.jouw_jaar"))}</h2><dl class="kv">
+        <dt>${esc(t("c27.zon"))}</dt><dd>${fmtGetal(c.zon_kwh, 0)} kWh</dd><dt>${esc(t("c27.verbruik"))}</dt><dd>${fmtGetal(c.verbruik_kwh, 0)} kWh</dd>
+        <dt>${esc(t("c27.afname"))}</dt><dd>${fmtGetal(c.import_kwh, 0)} kWh</dd><dt>${esc(t("c27.teruglevering"))}</dt><dd>${fmtGetal(c.export_kwh, 0)} kWh</dd>
+        <dt>${esc(t("c27.dagen"))}</dt><dd>${c.dagen}</dd></dl></section>` + aannames +
+      `<section class="card"><h2>${esc(t("vs.hoe"))}</h2><ul class="stappen"><li>${esc(t("c27.hoe1"))}</li><li>${esc(t("c27.hoe2"))}</li><li>${esc(t("c27.hoe3"))}</li><li>${esc(t("c27.hoe4"))}</li></ul></section>`;
+  } else if (paPagina === "ai") {
+    const ai = v.ai;
+    const kop = paginaKop(terug, t("ai.titel"), ai && ai.ai_sinds ? t("en.sinds", { datum: datumKort(ai.ai_sinds) }) : "");
+    const hoe = `<section class="card"><h2>${esc(t("vs.hoe"))}</h2><ul class="stappen"><li>${esc(t("ai.hoe1"))}</li><li>${esc(t("ai.hoe2"))}</li><li>${esc(t("ai.hoe3"))}</li></ul></section>`;
+    if (!ai || ai.status !== "ok") { el.innerHTML = kop + `<p class="card leeg">${esc(t("ai.uitleg_lang"))}</p>` + hoe; return; }
+    el.innerHTML = kop +
+      `<div class="band pa-band"><span class="sub">${esc(t("ai.over", { n: ai.dagen.length, schema: schemaKort(ai.eigen_schema) }))}</span>
+        <b class="adv-hero">${esc(Math.abs(ai.verschil) < 0.05 * ai.dagen.length ? t("ai.gelijk") : ai.verschil >= 0 ? t("ai.goedkoper", { bedrag: euro2(ai.verschil) }) : t("ai.duurder", { bedrag: euro2(-ai.verschil) }))}</b>
+        <div class="tiles"><div class="tile"><span>${esc(t("ai.met_ai"))}</span><b>${euro2(ai.totaal_ai)}</b><small>${esc(t("ai.gemeten"))}</small></div>
+        <div class="tile"><span>${esc(t("ai.eigen"))}</span><b>${euro2(ai.totaal_eigen)}</b><small>${esc(t("ai.berekend"))}</small></div></div></div>
+      <section class="card"><h2>${esc(t("ai.per_dag"))}</h2><div class="ai-dagen">
+        <span class="note"></span><span class="note">${esc(t("ai.met_ai"))}</span><span class="note">${esc(t("ai.eigen"))}</span><span class="note">${esc(t("ai.verschil"))}</span>
+        ${ai.dagen.slice().reverse().map((d) => `<span>${esc(dagKort(d.dag))}</span><b>${euro2(d.ai)}</b><span>${euro2(d.eigen)}</span><b class="${d.verschil > 0.005 ? "c-bat" : d.verschil < -0.005 ? "c-duur" : ""}">${d.verschil > 0 ? "+" : ""}${euro2(d.verschil)}</b>`).join("")}
+      </div><p class="note">${esc(t("ai.verschil_uitleg"))}</p></section>` + hoe +
+      `<p class="note pad">${esc(ai.kalibratie_dagen >= 5 ? t("ai.correctie", { bedrag: euro2(ai.correctie), n: ai.kalibratie_dagen }) : t("ai.geen_correctie"))}</p>`;
+  }
+}
+
+document.querySelectorAll("#scherm-prijzen .card.tik").forEach((k) => {
+  const open = () => { if (paPagina === k.dataset.pagina) sluitPaPagina(); else openPaPagina(k.dataset.pagina); };
+  k.addEventListener("click", open);
+  k.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+});
+$("pa-detail").addEventListener("click", async (e) => {
+  const a = e.target.closest("[data-a]");
+  if (!a) return;
+  if (a.dataset.a === "sluit") { sluitPaPagina(); return; }
+  if (a.dataset.a === "aangepast") {
+    const b = vergelijking && vergelijking.vast && vergelijking.vast.beste;
+    if (!b) return;
+    a.disabled = true;
+    try {
+      await enphaseVastleggen({ vanaf: morgenIso(), modus: "zelfverbruik", start: b.start, eind: b.eind, limiet: b.laden ? b.limiet : 0,
+        reserve: advies.enphase.nu.reserve, bron: "vast" });
+      await laadVergelijking(true);
+      tekenAdvies(); tekenVergelijkKaarten();
+      const m = $("vs-melding"); if (m) { m.hidden = false; m.textContent = t("vs.vastgelegd"); }
+    } catch (err) { a.disabled = false; }
+  }
+});
+$("pa-detail").addEventListener("change", async (e) => {
+  if (e.target.id !== "c27-tarief" && e.target.id !== "c27-terug") return;
+  const tarief = parseFloat($("c27-tarief").value), terug = parseFloat($("c27-terug").value);
+  if (!Number.isFinite(tarief) || !Number.isFinite(terug)) return;
+  await bewaarAdviesInstellingen({ c2027_tarief: tarief, c2027_terug: terug });
+  await laadVergelijking(true);
+  tekenVergelijkKaarten();
+});
 
 /* ---------- Meldingen ---------- */
 
@@ -980,6 +1264,7 @@ function toon(naam) {
   document.querySelectorAll("[data-sub]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sub === naam)));
   window.scrollTo(0, 0);
   if (naam === "overzicht" || naam === "systeem") verversNu();
+  if (naam !== "prijzen") sluitPaPagina();
   if (naam === "prijzen") verversPrijsAdvies();
   if (naam === "overzicht") { sluitDetail(); verversHistorie(); verversSysteem(); laadAdvies().then(() => laatsteSysteem && tekenSysteem(laatsteSysteem)); }
   if (naam === "systeem") { verversSysteem(); verversStatus(); }
