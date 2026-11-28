@@ -17,12 +17,15 @@
   (function () {
     var keus = "auto";
     try { keus = localStorage.getItem("thema") || "auto"; } catch (e) {}
-    var donker = keus === "donker" || (keus === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+    var zonDonker = null;
+    try { zonDonker = localStorage.getItem("zonDonker"); } catch (e) {}
+    var donker = keus === "donker" || (keus === "auto" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches)
+      || (keus === "zon" && zonDonker === "1");
     document.documentElement.dataset.theme = donker ? "dark" : "light";
   })();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,300..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -37,7 +40,8 @@
     </div>
     <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen &amp; advies</button>
+      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
+      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
       <button type="button" data-sub="systeem" data-t="tab.systeem">Systeem</button>
     </nav>
     <header class="band">
@@ -55,30 +59,41 @@
     <main class="ov-grid">
       <p class="foot breed" id="fout-nu" hidden></p>
       <section class="card" id="ov-stromen" data-t-aria="nu.stromen" aria-label="Energiestromen">
-        <h2 data-t="nu.stromen">Energiestromen</h2>
-        <svg class="flow" viewBox="0 0 340 372" role="img" id="flow" aria-label="Energiestromen">
+        <div class="row"><h2 data-t="nu.stromen">Energiestroom nu</h2></div>
+        <svg class="flow" viewBox="0 0 340 392" role="img" id="flow" aria-label="Energiestromen">
           <g id="flow-lijnen"></g>
           <g id="flow-stippen"></g>
           <g class="node zon">
-            <circle cx="170" cy="56" r="46"/>
-            <text x="170" y="56" class="waarde" id="w-zon">–</text>
-            <text x="170" y="76" class="naam" data-t="node.zon">Zon</text>
+            <circle class="bol" cx="170" cy="72" r="46"/>
+            <ellipse class="glans" cx="170" cy="47" rx="29" ry="12"/>
+            <circle class="ico-bg" cx="170" cy="59" r="21"/>
+            <g class="ico" transform="translate(153 42)" aria-hidden="true"><circle cx="27" cy="6" r="4" fill="#E8A200"/><g stroke="#E8A200" stroke-width="1.6" stroke-linecap="round"><path d="M27 -1v2M33 6h2M31.5 1.5l1.4-1.4M22.5 1.5l-1.4-1.4"/></g><polygon points="3,26 10,12 31,12 24,26" fill="#2F4B8A" stroke="#20304F" stroke-width="1.2" stroke-linejoin="round"/><g stroke="#9DB6E8" stroke-width="0.9"><path d="M6.5 19h21M10 12l-7 14M17 12l-7 14M24 12l-7 14"/></g><path d="M12 26v6M22 26v6M9 32h16" stroke="#20150E" stroke-width="1.6" stroke-linecap="round"/></g>
+            <text x="170" y="94" class="waarde" id="w-zon">–</text>
+            <text x="170" y="14" class="naam" data-t="node.zon">Zon</text>
           </g>
           <g class="node bat">
-            <circle cx="56" cy="196" r="46"/>
-            <text x="56" y="196" class="waarde" id="w-bat">–</text>
-            <text x="56" y="216" class="naam" id="bat-label">Batterij</text>
+            <circle class="bol" cx="56" cy="206" r="46"/>
+            <ellipse class="glans" cx="56" cy="181" rx="29" ry="12"/>
+            <circle class="ico-bg" cx="56" cy="193" r="21"/>
+            <g class="ico" transform="translate(39 176)" aria-hidden="true"><rect x="14" y="2" width="6" height="3" rx="1" fill="#20150E"/><rect x="8" y="5" width="18" height="27" rx="4" fill="#FFF6EE" stroke="#20150E" stroke-width="2"/><rect id="bat-vulling" x="10.5" y="15.5" width="13" height="14" rx="2" fill="#18946B"/><path id="bat-bliksem" d="M18.5 12l-4 7h4l-2 6 5-8h-4l2-5z" fill="#fff" stroke="#0F6B4E" stroke-width=".8" stroke-linejoin="round" visibility="hidden"/></g>
+            <text x="56" y="228" class="waarde" id="w-bat">–</text>
+            <text x="56" y="270" class="naam" id="bat-label">Batterij</text>
           </g>
           <g class="node net" id="node-net">
-            <circle cx="284" cy="196" r="46"/>
-            <text x="284" y="196" class="waarde" id="w-net">–</text>
-            <text x="284" y="216" class="naam" id="net-label">Net</text>
+            <circle class="bol" cx="284" cy="206" r="46"/>
+            <ellipse class="glans" cx="284" cy="181" rx="29" ry="12"/>
+            <circle class="ico-bg" cx="284" cy="193" r="21"/>
+            <g class="ico" transform="translate(267 176)" aria-hidden="true" fill="none" stroke="#20150E" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2 10 32M17 2l7 30M5 10h24M8 17h18M12.6 22h8.8M11.4 27h11.2M12.6 22l10 5M21.4 22l-10 5M13.8 17l7.4 5M20.2 17l-7.4 5M15.6 10l4.6 7M18.4 10l-4.6 7"/><path d="M5 10v3M29 10v3M8 17v3M26 17v3" stroke="#E0457B" stroke-width="2"/></g>
+            <text x="284" y="228" class="waarde" id="w-net">–</text>
+            <text x="284" y="270" class="naam" id="net-label">Net</text>
           </g>
           <g class="node huis">
-            <circle cx="170" cy="308" r="56"/>
-            <ellipse cx="170" cy="276" rx="36" ry="14" class="glans"/>
-            <text x="170" y="309" class="waarde" id="w-huis">–</text>
-            <text x="170" y="331" class="naam" data-t="node.huis">Huis</text>
+            <circle class="bol" cx="170" cy="314" r="50"/>
+            <ellipse class="glans" cx="170" cy="286" rx="31" ry="13"/>
+            <circle class="ico-bg" cx="170" cy="301" r="21"/>
+            <g class="ico" transform="translate(153 284)" aria-hidden="true"><path d="M3 17 17 5l14 12" fill="none" stroke="#20150E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 14v17h20V14" fill="#FFF6EE" stroke="#20150E" stroke-width="2" stroke-linejoin="round"/><rect class="huis-raam" x="10" y="18" width="6" height="6" rx="1"/><path d="M19.5 31v-9h4.5v9" fill="none" stroke="#20150E" stroke-width="1.8"/><path d="M24 9V5h3v6.5" fill="none" stroke="#20150E" stroke-width="1.8"/></g>
+            <text x="170" y="336" class="waarde" id="w-huis">–</text>
+            <text x="170" y="382" class="naam" data-t="node.huis">Huis</text>
           </g>
         </svg>
       </section>
@@ -159,7 +174,8 @@
     </div>
     <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen &amp; advies</button>
+      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
+      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
       <button type="button" data-sub="systeem" data-t="tab.systeem">Systeem</button>
     </nav>
     <header class="band">
@@ -212,10 +228,23 @@
         <dl class="kv" id="a-rijen"></dl>
         <p class="note" id="a-uitleg"></p>
       </section>
-      <section class="card tik" id="vs-kaart" role="button" tabindex="0" data-pagina="vast" hidden></section>
-      <section class="card tik" id="ai-kaart" role="button" tabindex="0" data-pagina="ai" hidden></section>
-      <section class="card tik" id="c27-kaart" role="button" tabindex="0" data-pagina="contract" hidden></section>
-      <section class="card" data-t-aria="adv.hoe_goed" aria-label="Hoe goed is het advies">
+    </main>
+  </section>
+
+  <!-- ENERGIE: INZICHT -->
+  <section class="screen" id="scherm-inzicht" aria-labelledby="titel-inzicht" hidden>
+    <div class="kop">
+      <div class="kop-tekst"><h1 id="titel-inzicht" data-t="tab.stroom">Stroom</h1></div>
+      <div class="kop-acties"></div>
+    </div>
+    <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
+      <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
+      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
+      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
+      <button type="button" data-sub="systeem" data-t="tab.systeem">Systeem</button>
+    </nav>
+    <main class="pa-grid inzicht-grid">
+      <section class="card" id="hoe-goed" data-t-aria="adv.hoe_goed" aria-label="Hoe goed is het advies">
         <h2 data-t="adv.hoe_goed">Hoe goed is het advies?</h2>
         <div class="grid2">
           <div class="stat"><span data-t="adv.bespaard_maand">Deze maand bespaard</span><b class="c-bat" id="a-ev-euro">–</b><small data-t="adv.tov_schema">t.o.v. je vaste schema</small></div>
@@ -223,6 +252,9 @@
         </div>
         <p class="note" data-t="adv.ev_uitleg">De app rekent elke afgelopen dag opnieuw door met wat er echt gebeurde, en vergelijkt het advies met je vaste schema. De zonverwachting wordt bijgesteld aan de werkelijke opbrengst van je panelen.</p>
       </section>
+      <section class="card tik" id="vs-kaart" role="button" tabindex="0" data-pagina="vast" hidden></section>
+      <section class="card tik" id="ai-kaart" role="button" tabindex="0" data-pagina="ai" hidden></section>
+      <section class="card tik" id="c27-kaart" role="button" tabindex="0" data-pagina="contract" hidden></section>
     </main>
     <section class="detail" id="pa-detail" aria-live="polite" hidden></section>
   </section>
@@ -235,7 +267,8 @@
     </div>
     <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen &amp; advies</button>
+      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
+      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
       <button type="button" data-sub="systeem" data-t="tab.systeem">Systeem</button>
     </nav>
     <header class="band">
@@ -343,6 +376,10 @@
             <span class="mini auto" aria-hidden="true"><span class="mini licht"><i></i><i></i></span><span class="mini donker"><i></i><i></i></span></span>
             <span class="naam" data-t="inst.auto">Automatisch</span><span class="vink" aria-hidden="true"></span>
           </button>
+          <button type="button" role="radio" class="thema" data-thema="zon" aria-checked="false">
+            <span class="mini zon" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="naam" data-t="inst.met_zon">Met de zon</span><span class="vink" aria-hidden="true"></span>
+          </button>
         </div>
         <p class="note" id="thema-uitleg"></p>
       </section>
@@ -422,7 +459,8 @@
     <button type="button" data-tab="energie"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><i class="stip-melding" id="tab-melding" hidden></i></span><span data-t="tab.stroom">Stroom</span></button>
     <div class="submenu" aria-label="Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen &amp; advies</button>
+      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
+      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
       <button type="button" data-sub="systeem" data-t="tab.systeem">Systeem</button>
     </div>
     <button type="button" data-tab="klimaat"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg></span><span data-t="tab.klimaat">Klimaat</span></button>

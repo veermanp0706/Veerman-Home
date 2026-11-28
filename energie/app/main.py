@@ -24,7 +24,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -214,6 +214,8 @@ class App:
             demo_historie(self.store, self.capacity)
         self.system = system.SystemStatus(self)
         ha_token = supervisor_token()
+        self.ha_token = ha_token
+        self._zon = (0, None)
         self.importer = None
         self.importer_uit = None
         if self.demo:
@@ -327,6 +329,31 @@ class App:
             log.warning("Home Assistant niet uitgelezen: %s", e)
             return {"ok": False, "fout": str(e)}
 
+    def api_zon(self):
+        """Zon op en onder (sun.sun), voor de band die meekleurt en het thema 'Met de zon'."""
+        t, z = self._zon
+        if time.time() - t < 600 and z:
+            return z
+        if self.demo:
+            nu = dt.datetime.now(TZ)
+            op = nu.replace(hour=8, minute=24, second=0, microsecond=0)
+            onder = nu.replace(hour=16, minute=37, second=0, microsecond=0)
+            if nu >= op:
+                op += dt.timedelta(days=1)
+            if nu >= onder:
+                onder += dt.timedelta(days=1)
+            z = {"op": op.isoformat(), "onder": onder.isoformat(), "boven": onder < op}
+        elif self.ha_token:
+            try:
+                st = notify.ha_request(self.ha_token, "GET", "/states/sun.sun") or {}
+                a = st.get("attributes") or {}
+                z = {"op": a.get("next_rising"), "onder": a.get("next_setting"), "boven": st.get("state") == "above_horizon"}
+            except Exception as e:
+                log.debug("sun.sun niet gelezen: %s", e)
+                z = None
+        self._zon = (time.time(), z)
+        return z or {"op": None, "onder": None, "boven": None}
+
     def api_status(self):
         return {
             "versie": VERSION,
@@ -393,6 +420,8 @@ def make_handler(app):
                     return self._json(app.system.raw())
                 if path == "/api/status":
                     return self._json(app.api_status())
+                if path == "/api/zon":
+                    return self._json(app.api_zon())
                 if path == "/api/thuis":
                     return self._json(app.api_thuis())
             except ValueError as e:

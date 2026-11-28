@@ -1,5 +1,17 @@
 # Wijzigingen
 
+## 1.4.0
+
+Ontwerp 6.
+
+- Stroom heeft vier onderdelen: Overzicht, Prijzen, Inzicht en Systeem. Op Inzicht staan Hoe goed is het advies, Vast laadschema, AI-modus en Na 1 januari 2027.
+- Eén betekenis per kleur: zon geel, batterij groen, stroomnet en kosten roze, goedkope uren blauwgroen, oranje alleen als accent.
+- Bedragen overal hetzelfde: € 8,88, € 0,345, − € 0,26 (ook in de meldingen).
+- Grote getallen in een tweede lettertype (Bricolage Grotesque), met cijfers van vaste breedte.
+- De band kleurt mee met de zon: zonsopkomst, overdag, zonsondergang en nacht (met sterren). Nieuw thema ‘Met de zon’: licht van zonsopkomst tot zonsondergang, daarna donker.
+- Energiestroom: afbeeldingen in de bollen (zonnepanelen, batterij met de echte lading, hoogspanningsmast, huis).
+- Weerblok: vloeibaar glas, een mooiere lucht met de polder onderaan; regen, sneeuw en sterren bewegen (niet als ‘Minder beweging’ aan staat).
+
 ## 1.3.0
 
 Ontwerp 5.

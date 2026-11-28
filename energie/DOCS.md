@@ -30,7 +30,7 @@ Eén app voor je huis: energie (Enphase-zonnepanelen en -batterij, met de echte 
 
 De app kan de batterij niet zelf instellen. Leg in **Instellingen → Enphase-instellingen** vast wat er in de Enphase-app staat: de modus (Zelfverbruik of AI-optimalisatie), het laden van het net en de reserve, met de eerste dag waarop het zo stond. Het advies, ‘Hoe goed is het advies?’ en de vergelijkingen hieronder rekenen met die instellingen, ook als je een advies niet opvolgt. Als de gateway de modus doorgeeft, laat de app zien of die overeenkomt.
 
-Op **Prijzen & advies**:
+Op **Stroom → Inzicht**:
 
 - **Vast laadschema**: elke maandag rekent de app de afgelopen 4 weken door met schema’s die tussen 00:00 en 05:00 starten, 1 tot 4 uur laden tot 50–100%, en met niet laden. Je ziet het goedkoopste schema tegenover je eigen schema.
 - **Na 1 januari 2027**: je verbruik en zon van dit jaar met de regels zonder saldering, voor een dynamisch contract (met en zonder laden van het net) en een vast tarief dat je zelf invult. Vaste kosten zijn weggelaten.

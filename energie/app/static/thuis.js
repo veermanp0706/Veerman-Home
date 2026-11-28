@@ -104,29 +104,59 @@ const STER = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor
 
 /** Weerbericht met het weer als achtergrond (Klimaat en Zonwering). */
 const LUCHT = {
-  zon: ["#2F7FD8", "#7FB8F0", "#FFD28A"], halfbewolkt: ["#4F86C9", "#9EC3E6", "#F7C98B"], bewolkt: ["#6F829B", "#A9B6C6", "#D9C9B2"],
-  mist: ["#8D97A3", "#B9C0C8", "#D8D2C8"], regen: ["#56657A", "#8E9AAB", "#B9B2A6"], onweer: ["#3B4252", "#646C80", "#9A8F86"],
-  sneeuw: ["#8EA3BD", "#C9D5E3", "#EFEDE8"], wind: ["#5E86B5", "#A3BCD6", "#E5CFAE"], nacht: ["#101B3A", "#2A3A6B", "#5A4A6A"],
+  zon: ["#1F6FD1", "#6FB2F2", "#BFE0FF"], halfbewolkt: ["#3D7CCB", "#86B6EA", "#F6D3A0"], bewolkt: ["#64788F", "#A2AFBF", "#D6CDBF"],
+  mist: ["#8D97A3", "#B9C0C8", "#D8D2C8"], regen: ["#4A5870", "#7C889C", "#A9AFB8"], onweer: ["#323A4C", "#5A6276", "#8C8480"],
+  sneeuw: ["#8EA3BD", "#C9D5E3", "#EFEDE8"], wind: ["#4F7FB5", "#9DBADA", "#E5D3B6"], nacht: ["#0B1230", "#1D2856", "#3C3366"],
 };
+let weerTeller = 0;
+const ZACHT_BEWEGEN = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+/** De lucht van het weerblok: zon met gloed, wolken met diepte, de polder onderaan. */
 function weerAchtergrond(soort) {
   const c = LUCHT[soort] || LUCHT.bewolkt;
-  const wolk = (x, y, sc, o, kleur = "#FFFFFF") => `<g transform="translate(${x} ${y}) scale(${sc})" fill="${kleur}" fill-opacity="${o}"><ellipse cx="0" cy="20" rx="70" ry="22"/><circle cx="-24" cy="6" r="26"/><circle cx="14" cy="-4" r="34"/><circle cx="46" cy="12" r="22"/></g>`;
-  const zon = '<circle cx="330" cy="62" r="62" fill="#FFE08A" fill-opacity=".28"/><circle cx="330" cy="62" r="34" fill="#FFD24A"/>';
-  const regen = '<g stroke="#DDE6F2" stroke-opacity=".7" stroke-width="2.4" stroke-linecap="round">' + Array.from({ length: 18 }, (_, k) => `<path d="M${30 + k * 22} ${110 + (k % 3) * 8}l-8 18"/>`).join("") + "</g>";
-  const sterren = [[40, 30], [90, 70], [150, 24], [200, 90], [240, 40], [370, 110], [120, 120], [60, 150], [400, 40], [330, 160]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.4" fill="#fff" fill-opacity=".8"/>`).join("");
+  const id = "w" + soort + (++weerTeller);
+  const anim = (x) => (ZACHT_BEWEGEN ? x : "");
+  const defs = `<defs>
+    <radialGradient id="${id}-zg"><stop offset="0" stop-color="#FFF6C8"/><stop offset=".25" stop-color="#FFD54A"/><stop offset=".26" stop-color="#FFE7A0" stop-opacity=".55"/><stop offset="1" stop-color="#FFE7A0" stop-opacity="0"/></radialGradient>
+    <radialGradient id="${id}-mg"><stop offset="0" stop-color="#FFFBEA"/><stop offset=".22" stop-color="#F3EEDC"/><stop offset=".23" stop-color="#C9C3EE" stop-opacity=".35"/><stop offset="1" stop-color="#C9C3EE" stop-opacity="0"/></radialGradient>
+    <linearGradient id="${id}-wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="${["regen", "onweer", "bewolkt"].includes(soort) ? "#B8C2D0" : "#D9E4F2"}"/></linearGradient>
+    <filter id="${id}-z" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>`;
+  const wolk = (x, y, sc, o = 1, donker = false) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${o}" filter="url(#${id}-z)">
+      <ellipse cx="2" cy="30" rx="78" ry="16" fill="#000" fill-opacity=".08"/>
+      <path d="M-70 22 a22 22 0 0 1 22-22 a30 30 0 0 1 56-12 a24 24 0 0 1 44 14 a18 18 0 0 1 18 20 z" fill="${donker ? "#8D97A8" : `url(#${id}-wg)`}"/>
+      <path d="M-52 6 a26 26 0 0 1 46-14" fill="none" stroke="#fff" stroke-opacity="${donker ? ".35" : ".9"}" stroke-width="3" stroke-linecap="round"/></g>`;
+  const zon = `<circle cx="318" cy="70" r="130" fill="url(#${id}-zg)"/>` +
+    '<g opacity=".35">' + [1, 2, 3, 4].map((i) => `<circle cx="${318 - i * 52}" cy="${70 + i * 34}" r="${6 + i * 3}" fill="#fff" fill-opacity="${(0.25 - i * 0.04).toFixed(2)}"/>`).join("") + "</g>";
+  const regen = (van, stap, kleur = "#E3ECF8") => `<g stroke="${kleur}" stroke-opacity=".75" stroke-width="2" stroke-linecap="round">` + Array.from({ length: Math.floor((430 - van) / stap) }, (_, k) => {
+    const x = van + k * stap, d = (0.7 + (x % 5) * 0.08).toFixed(2);
+    return `<path d="M${x} ${96 + (x * 7) % 30}l-7 16">${anim(`<animateTransform attributeName="transform" type="translate" from="0 -10" to="-8 26" dur="${d}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="${d}s" repeatCount="indefinite"/>`)}</path>`;
+  }).join("") + "</g>";
+  const sneeuw = '<g fill="#fff">' + Array.from({ length: 16 }, (_, k) => {
+    const x = 200 + k * 14, d = (3 + (k % 4) * 0.6).toFixed(1);
+    return `<circle cx="${x}" cy="${100 + (k * 13) % 40}" r="${2 + (k % 3) * 0.6}">${anim(`<animateTransform attributeName="transform" type="translate" values="0 -20;-6 60" dur="${d}s" repeatCount="indefinite"/><animate attributeName="opacity" values="0;1;0" dur="${d}s" repeatCount="indefinite"/>`)}</circle>`;
+  }).join("") + "</g>";
+  const sterren = [[40, 30, 1.4], [90, 72, 1], [150, 24, 1.6], [205, 92, 1], [240, 38, 1.2], [372, 128, 1], [122, 118, 1.3], [62, 150, 1], [404, 36, 1.4], [268, 150, 1], [180, 140, 0.9], [20, 96, 1.1]]
+    .map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" opacity=".8">${anim(`<animate attributeName="opacity" values=".3;1;.3" dur="${(2 + (x % 4) * 0.6).toFixed(1)}s" repeatCount="indefinite"/>`)}</circle>`).join("");
   const binnen = {
-    zon: zon + wolk(230, 150, 0.55, 0.35),
-    halfbewolkt: zon + wolk(280, 96, 1, 0.95) + wolk(200, 36, 0.55, 0.5) + wolk(400, 150, 0.8, 0.7),
-    bewolkt: wolk(90, 60, 1.1, 0.75, "#EEF1F5") + wolk(300, 80, 1.3, 0.85, "#E3E8EE") + wolk(200, 140, 1, 0.6, "#F4F6F8"),
-    mist: '<g fill="#FFFFFF" fill-opacity=".35">' + [60, 100, 140, 180].map((y) => `<rect x="0" y="${y}" width="420" height="16" rx="8"/>`).join("") + "</g>",
-    regen: wolk(90, 50, 1.1, 0.55, "#D7DCE3") + wolk(300, 70, 1.2, 0.7, "#C4CAD3") + regen,
-    onweer: wolk(100, 50, 1.2, 0.6, "#9AA2B1") + wolk(300, 60, 1.3, 0.7, "#8A92A2") + '<path d="M250 110l-18 34h16l-8 30 30-42h-16l10-22z" fill="#FFD24A"/>',
-    sneeuw: wolk(100, 50, 1.1, 0.8) + wolk(300, 60, 1.2, 0.85) + '<g fill="#fff">' + Array.from({ length: 16 }, (_, k) => `<circle cx="${25 + k * 25}" cy="${120 + (k % 4) * 14}" r="3"/>`).join("") + "</g>",
-    wind: wolk(120, 60, 0.9, 0.6) + '<g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="4" stroke-linecap="round"><path d="M40 120h200a20 20 0 1 0-20-20M60 150h260a20 20 0 1 1-20 20"/></g>',
-    nacht: sterren + '<circle cx="330" cy="58" r="26" fill="#F3EEDC"/><circle cx="342" cy="50" r="24" fill="#2A3A6B"/>',
+    zon: zon + wolk(150, 58, 0.45, 0.55),
+    halfbewolkt: zon + wolk(285, 104, 1.05) + wolk(170, 52, 0.62, 0.75) + wolk(400, 168, 0.7, 0.85),
+    bewolkt: wolk(200, 60, 1.0, 0.85) + wolk(330, 90, 1.25, 1) + wolk(400, 40, 0.8, 0.8),
+    mist: '<g fill="#FFFFFF" fill-opacity=".32">' + [70, 105, 140, 175].map((y, i) => `<rect x="${-20 + i * 30}" y="${y}" width="480" height="18" rx="9">${anim(`<animateTransform attributeName="transform" type="translate" values="0 0;-30 0;0 0" dur="${12 + i * 3}s" repeatCount="indefinite"/>`)}</rect>`).join("") + "</g>",
+    regen: wolk(250, 40, 1.0, 0.85, true) + wolk(340, 70, 1.25, 1) + wolk(400, 20, 0.8, 0.7, true) + regen(210, 15),
+    onweer: wolk(250, 40, 1.05, 0.9, true) + wolk(350, 66, 1.3, 1, true) + regen(220, 18, "#C9D3E2") +
+      `<path d="M300 112l-16 30h14l-8 28 28-38h-15l10-20z" fill="#FFD24A">${anim('<animate attributeName="opacity" values="1;1;.15;1;1" keyTimes="0;.8;.85;.9;1" dur="4s" repeatCount="indefinite"/>')}</path>`,
+    sneeuw: wolk(260, 44, 1.0, 0.95) + wolk(360, 70, 1.2, 1) + sneeuw,
+    wind: wolk(260, 70, 0.8, 0.8) + `<g fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="4" stroke-linecap="round"><path d="M160 130h160a18 18 0 1 0-18-18M190 160h190a18 18 0 1 1-18 18">${anim('<animate attributeName="stroke-dasharray" values="0 400;400 0" dur="3s" repeatCount="indefinite"/>')}</path></g>`,
+    nacht: `<circle cx="320" cy="64" r="110" fill="url(#${id}-mg)"/><circle cx="334" cy="56" r="22" fill="${c[1]}" fill-opacity=".9"/>` + sterren + wolk(150, 118, 0.7, 0.25),
   }[soort] || "";
-  // De lucht zelf is de achtergrond van het blok; zon en wolken staan rechts, op ware grootte
-  return `<svg class="weer-lucht" aria-hidden="true" viewBox="0 0 420 300" preserveAspectRatio="xMaxYMin meet">${binnen}</svg>`;
+  const donker = soort === "nacht" || soort === "onweer";
+  const boom = (x) => `<g transform="translate(${x} 232)" fill="${donker ? "#152020" : "#2F5A3A"}" fill-opacity=".75"><rect x="-1" y="-2" width="2" height="8"/><ellipse cx="0" cy="-8" rx="${5 + (x % 4)}" ry="${8 + (x % 3)}"/></g>`;
+  const molen = `<g transform="translate(170 214)" stroke="${donker ? "#152020" : "#2F4A3A"}" stroke-opacity=".8" stroke-width="2" fill="none" stroke-linecap="round"><path d="M0 22 L3 0 L6 22"/><g><path d="M3 0 l-11 -9M3 0 l11 9M3 0 l9 -11M3 0 l-9 11"/>${anim('<animateTransform attributeName="transform" type="rotate" from="0 3 0" to="360 3 0" dur="9s" repeatCount="indefinite"/>')}</g></g>`;
+  // Twee lagen: de polder loopt over de hele breedte, zon/wolken/bomen staan rechts op ware grootte
+  const polder = `<svg class="weer-polder" aria-hidden="true" viewBox="0 0 420 70" preserveAspectRatio="none">
+      <path d="M0 8 Q70 -4 140 4 T280 0 T420 -2 V70 H0Z" fill="${donker ? "#1B2A2A" : "#3E6B4A"}" fill-opacity="${donker ? ".55" : ".45"}"/>
+      <rect x="0" y="22" width="420" height="48" fill="${c[1]}" opacity=".35"/><rect x="0" y="22" width="420" height="1.5" fill="#fff" opacity=".25"/></svg>`;
+  return `<svg class="weer-lucht" aria-hidden="true" viewBox="0 0 420 300" preserveAspectRatio="xMaxYMax meet">${defs}${binnen}${[34, 48, 238, 252, 260, 392].map(boom).join("")}${molen}</svg>${polder}<div class="weer-scrim" aria-hidden="true"></div>`;
 }
 
 const tijdVan = (iso) => (iso ? new Date(iso).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) : "–");
@@ -141,7 +171,7 @@ function tekenWeer(id) {
   const d = thuisData && thuisData.ok ? thuisData : null;
   const w = d && d.weer;
   const soort = w ? w.icoon : "bewolkt";
-  const tegel = (icoon, label, waarde, sub) => `<div class="wtegel"><span class="wl">${icoon}${esc(label)}</span><b>${waarde}</b><span class="wl">${sub}</span></div>`;
+  const tegel = (icoon, label, waarde, sub) => `<div class="wtegel"><i class="wglans" aria-hidden="true"></i><span class="wl">${icoon}${esc(label)}</span><b>${waarde}</b><span class="wl">${sub}</span></div>`;
   const op = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v4M12 4l-2 2M12 4l2 2"/></svg>';
   const onder = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v4M12 8l-2-2M12 8l2-2"/></svg>';
   const druppel = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
@@ -152,7 +182,7 @@ function tekenWeer(id) {
   const toestand = w ? ((x) => (x.startsWith("weer.") ? w.toestand : x))(t("weer." + w.toestand)) : "";
   el.innerHTML = weerAchtergrond(soort) + `<div class="weer-inhoud">
       <div class="weer-kop">${w && w.verwachting && w.verwachting.length && !(pagina && pagina.soort === "weer") ? `<span class="weer-meer">${esc(t("weer.dagen7"))} ›</span>` : ""}<span class="weer-adres">${esc((d && d.adres) || t("weer.buiten"))}</span>
-        <span class="hero">${graden(w ? w.temp : d ? d.buiten : null)}</span><span class="weer-toestand">${esc(toestand)}</span></div>
+        <span class="hero weer-temp">${graden(w ? w.temp : d ? d.buiten : null)}</span><span class="weer-toestand">${esc(toestand)}</span></div>
       <div class="weer-tegels">
         ${tegel(op, t("weer.zon_op"), z ? tijdVan(z.op) : "–", z ? dagVan(z.op) : "")}
         ${tegel(onder, t("weer.zon_onder"), z ? tijdVan(z.onder) : "–", z ? dagVan(z.onder) : "")}

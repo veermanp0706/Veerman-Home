@@ -3,7 +3,8 @@
 const $ = (id) => document.getElementById(id);
 
 const fmtGetal = (v, d) => v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
-const euro = (v, d = 3) => (v == null ? "–" : (v < 0 ? "−€" : "€") + fmtGetal(Math.abs(v), d));
+// Bedragen altijd hetzelfde: euroteken, (vaste) spatie, komma; bij een min het minteken ervoor
+const euro = (v, d = 3) => (v == null ? "–" : (v < 0 ? "− €\u00a0" : "€\u00a0") + fmtGetal(Math.abs(v), d));
 const watt = (w) => (w == null ? "–" : Math.round(Math.abs(w)).toLocaleString(locale()) + " W");
 const kwh = (v, d = 3) => (v == null ? "–" : fmtGetal(v, d) + " kWh");
 const kwh3 = (v) => kwh(v, 3);
@@ -30,7 +31,47 @@ try { themaKeus = localStorage.getItem("thema") || "auto"; } catch (e) { /* geen
 function huidigThema() {
   if (themaKeus === "licht") return "light";
   if (themaKeus === "donker") return "dark";
+  if (themaKeus === "zon" && zonStand) return zonStand.boven ? "light" : "dark";
   return donkerMedia && donkerMedia.matches ? "dark" : "light";
+}
+
+/* ---------- De zon: band die meekleurt, thema 'Met de zon' ---------- */
+
+let zonData = null, zonStand = null;
+const MIN = 60000;
+function berekenZonStand() {
+  if (!zonData || !zonData.op || !zonData.onder) return null;
+  const nu = Date.now(), R = Date.parse(zonData.op), S = Date.parse(zonData.onder);
+  if (!Number.isFinite(R) || !Number.isFinite(S)) return null;
+  const dag = 24 * 60 * MIN;
+  // R en S zijn de vólgende zonsopkomst en -ondergang. Ligt R vóór S, dan is de zon nu onder.
+  // Liggen ze al in het verleden (oude gegevens), dan schuiven we ze een dag op.
+  let r = R, o = S;
+  while (r < nu - 30 * MIN) r += dag;
+  while (o < nu - 30 * MIN) o += dag;
+  const boven = o < r;
+  let deel;
+  if (boven) {
+    if (o - nu < 60 * MIN) deel = "avond";
+    else if (nu - (r - dag) < 45 * MIN) deel = "ochtend";
+    else deel = "dag";
+  } else {
+    if (r - nu < 40 * MIN) deel = "ochtend";
+    else if (nu - (o - dag) < 30 * MIN) deel = "avond";
+    else deel = "nacht";
+  }
+  return { boven, deel };
+}
+function pasZonToe() {
+  zonStand = berekenZonStand();
+  const deel = zonStand ? zonStand.deel : "dag";
+  document.documentElement.dataset.dagdeel = deel;
+  if (zonStand) { try { localStorage.setItem("zonDonker", zonStand.boven ? "0" : "1"); } catch (e) { /* geen opslag */ } }
+  if (themaKeus === "zon") pasThemaToe();
+}
+async function laadZon() {
+  try { zonData = await haal("api/zon"); } catch (e) { /* later opnieuw */ }
+  pasZonToe();
 }
 
 function pasThemaToe() {
@@ -41,6 +82,7 @@ function pasThemaToe() {
   document.querySelectorAll("[data-thema]").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.thema === themaKeus)));
   $("thema-uitleg").textContent = themaKeus === "auto"
     ? t("inst.uitleg_auto", { stand: t(thema === "dark" ? "inst.stand_donker" : "inst.stand_licht") })
+    : themaKeus === "zon" ? t("inst.uitleg_zon", { stand: t(thema === "dark" ? "inst.stand_donker" : "inst.stand_licht") })
     : t("inst.uitleg_vast");
 }
 
@@ -81,10 +123,10 @@ document.querySelectorAll("[data-taal]").forEach((b) =>
 /* ---------- Nu ---------- */
 
 const NODES = {
-  zon: { x: 170, y: 56, r: 46, kleur: "#E8A200" },
-  bat: { x: 56, y: 196, r: 46, kleur: "#18946B" },
-  net: { x: 284, y: 196, r: 46, kleur: "#4A6CF0" },
-  huis: { x: 170, y: 308, r: 56, kleur: "#FF7A1A" },
+  zon: { x: 170, y: 72, r: 46, kleur: "#E8A200" },
+  bat: { x: 56, y: 206, r: 46, kleur: "#18946B" },
+  net: { x: 284, y: 206, r: 46, kleur: "#E0457B" },
+  huis: { x: 170, y: 314, r: 50, kleur: "#20150E" },
 };
 const NAAM = { zon: "naam.zon", bat: "naam.batterij", net: "naam.net", huis: "naam.huis" };
 const VERBINDINGEN = [["zon", "huis"], ["zon", "bat"], ["zon", "net"], ["bat", "huis"], ["bat", "net"], ["net", "huis"]];
@@ -135,6 +177,12 @@ function tekenStromen(v, interval) {
   $("bat-label").textContent = t("node.batterij") + (v.laadtoestand != null ? " " + Math.round(v.laadtoestand) + "%" : "");
   $("net-label").textContent = t(v.net > DREMPEL ? "node.afname" : v.net < -DREMPEL ? "node.terug" : "node.net");
   $("node-net").classList.toggle("actief", Math.abs(v.net) > DREMPEL);
+  // batterij-icoon: gevuld tot de laadtoestand, bliksem bij laden
+  const soc = v.laadtoestand != null ? Math.max(0, Math.min(100, v.laadtoestand)) / 100 : 0;
+  const hoog = 22 * soc;
+  $("bat-vulling").setAttribute("y", (29.5 - hoog).toFixed(1));
+  $("bat-vulling").setAttribute("height", hoog.toFixed(1));
+  $("bat-bliksem").setAttribute("visibility", v.batterij < -DREMPEL ? "visible" : "hidden");
 
   const stromen = verdeelStromen(v);
   const actief = Object.entries(stromen).filter(([, w]) => w >= DREMPEL);
@@ -403,8 +451,16 @@ async function verversPrijsAdvies() {
     }
   }
   tekenAdvies();
-  laadVergelijking().then(tekenVergelijkKaarten);
   await verversPrijzen();
+}
+
+async function verversInzicht() {
+  tekenEvaluatie();
+  tekenVergelijkKaarten();
+  await laadAdvies();
+  tekenEvaluatie();
+  await laadVergelijking();
+  tekenVergelijkKaarten();
 }
 
 /* ---------- Historie ---------- */
@@ -811,7 +867,7 @@ $("s-vernieuw").addEventListener("click", () => verversStatus(true));
 let advies = null;
 let adviesT = 0;
 const uurT = (h) => String(((h % 24) + 24) % 24).padStart(2, "0") + ":00";
-const euro2 = (v) => (v == null ? "–" : (v < 0 ? "−€" : "€") + fmtGetal(Math.abs(v), 2));
+const euro2 = (v) => euro(v, 2);
 
 function adviesKop(p) {
   const a = p.advies;
@@ -1077,7 +1133,7 @@ function openPaPagina(soort) {
   paPagina = soort;
   const el = $("pa-detail");
   el.hidden = false;
-  $("scherm-prijzen").classList.add("met-detail");
+  $("scherm-inzicht").classList.add("met-detail");
   tekenPaPagina();
   if (!window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches) window.scrollTo(0, 0);
   const k = el.querySelector(".terug, .sluit-paneel"); if (k) k.focus({ preventScroll: true });
@@ -1087,8 +1143,8 @@ function sluitPaPagina() {
   paPagina = null;
   $("pa-detail").hidden = true;
   $("pa-detail").textContent = "";
-  $("scherm-prijzen").classList.remove("met-detail");
-  document.querySelectorAll("#scherm-prijzen .card.tik").forEach((k) => k.classList.remove("gekozen"));
+  $("scherm-inzicht").classList.remove("met-detail");
+  document.querySelectorAll("#scherm-inzicht .card.tik").forEach((k) => k.classList.remove("gekozen"));
 }
 
 function balken(rijen, label) {
@@ -1102,8 +1158,8 @@ function balken(rijen, label) {
 function tekenPaPagina() {
   const el = $("pa-detail");
   const v = vergelijking;
-  document.querySelectorAll("#scherm-prijzen .card.tik").forEach((k) => k.classList.toggle("gekozen", k.dataset.pagina === paPagina));
-  const terug = t("et.prijzen");
+  document.querySelectorAll("#scherm-inzicht .card.tik").forEach((k) => k.classList.toggle("gekozen", k.dataset.pagina === paPagina));
+  const terug = t("et.inzicht");
   if (!v) { el.innerHTML = paginaKop(terug, "…", ""); return; }
   if (paPagina === "vast") {
     const vs = v.vast;
@@ -1111,7 +1167,7 @@ function tekenPaPagina() {
     const b = vs.beste;
     el.innerHTML = paginaKop(terug, t("vs.titel"), t("vs.sub", { van: datumKort(vs.van), tot: datumKort(vs.tot) })) +
       `<div class="band pa-band"><span class="sub">${esc(vs.goed ? t("vs.goed") : t("vs.beste_vast"))}</span><b class="adv-hero">${esc(schemaKort(b))}</b>
-        <div class="tiles"><div class="tile"><span>${esc(t("vs.scheelt_k"))}</span><b>${vs.goed ? "€ 0" : euro2(vs.scheelt)}</b><small>${esc(t("vs.per_maand"))}</small></div>
+        <div class="tiles"><div class="tile"><span>${esc(t("vs.scheelt_k"))}</span><b>${euro2(vs.goed ? 0 : vs.scheelt)}</b><small>${esc(t("vs.per_maand"))}</small></div>
         <div class="tile"><span>${esc(t("vs.start"))}</span><b>${b.laden ? uurT(b.start) : "–"}</b></div>
         <div class="tile"><span>${esc(t("vs.tot"))}</span><b>${b.laden ? b.limiet + "%" : "–"}</b></div></div></div>
       <section class="card"><div class="row"><h2>${esc(t("vs.vergelijking"))}</h2><span class="note">${esc(datumKort(vs.van))} – ${esc(datumKort(vs.tot))}</span></div>
@@ -1160,7 +1216,7 @@ function tekenPaPagina() {
   }
 }
 
-document.querySelectorAll("#scherm-prijzen .card.tik").forEach((k) => {
+document.querySelectorAll("#scherm-inzicht .card.tik").forEach((k) => {
   const open = () => { if (paPagina === k.dataset.pagina) sluitPaPagina(); else openPaPagina(k.dataset.pagina); };
   k.addEventListener("click", open);
   k.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
@@ -1240,7 +1296,7 @@ $("m-test").addEventListener("click", async () => {
 /* ---------- Navigatie ---------- */
 
 // Hoofdmenu: Stroom · Klimaat · Licht · Zonwering · Instellingen. Stroom heeft drie tabbladen.
-const ENERGIE = ["overzicht", "prijzen", "systeem"];
+const ENERGIE = ["overzicht", "prijzen", "inzicht", "systeem"];
 const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "prijzen", thuis: "overzicht" };
 const TABS = [...ENERGIE, "klimaat", "licht", "zonwering", "instellingen"];
 let laatsteEnergie = "overzicht";
@@ -1264,8 +1320,9 @@ function toon(naam) {
   document.querySelectorAll("[data-sub]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sub === naam)));
   window.scrollTo(0, 0);
   if (naam === "overzicht" || naam === "systeem") verversNu();
-  if (naam !== "prijzen") sluitPaPagina();
+  if (naam !== "inzicht") sluitPaPagina();
   if (naam === "prijzen") verversPrijsAdvies();
+  if (naam === "inzicht") verversInzicht();
   if (naam === "overzicht") { sluitDetail(); verversHistorie(); verversSysteem(); laadAdvies().then(() => laatsteSysteem && tekenSysteem(laatsteSysteem)); }
   if (naam === "systeem") { verversSysteem(); verversStatus(); }
   if (naam === "instellingen") { pasTaalToe(); if (!laatsteStatus) verversStatus(); laadMeldingen(); laadAdvies().then(vulAdviesInstellingen); }
@@ -1288,6 +1345,10 @@ document.addEventListener("keydown", (e) => { if (e.key === "Tab") document.body
 document.addEventListener("pointerdown", () => document.body.classList.remove("toetsenbord"));
 
 pasTaalToe();
+laadZon();
+setInterval(pasZonToe, MIN);
+setInterval(laadZon, 15 * MIN);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) laadZon(); });
 let start = "overzicht";
 try { start = localStorage.getItem("scherm") || "overzicht";
   if (OUD[start]) start = OUD[start]; } catch (e) { /* geen opslag */ }

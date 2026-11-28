@@ -10,11 +10,13 @@
   --zon-tekst: #8A5F00;
   --bat: #18946B;
   --bat-tekst: #13795A;
-  --net: #4A6CF0;
-  --net-tekst: #3552C9;
-  --normaal: #CDBBAA;
-  --duur: #E03E5B;
-  --duur-tekst: #C22E4A;
+  --net: #E0457B;
+  --net-tekst: #B8285D;
+  --goedkoop: #1597B0;
+  --goedkoop-tekst: #0B7186;
+  --normaal: #D3C4B4;
+  --duur: #E0457B;
+  --duur-tekst: #B8285D;
 
   /* glas */
   --glas: rgba(255, 255, 255, 0.52);
@@ -33,12 +35,13 @@
   --ok-bg: rgba(24, 148, 107, 0.14);
   --let-bg: rgba(232, 162, 0, 0.18);
   --fout-bg: rgba(224, 62, 91, 0.12);
-  --huis: #FF7A1A;
+  --huis: #4A3A2E;
   --bat-licht: #7FD1B0;
-  --net-licht: #9DB0FF;
-  --terug-tekst: #3552C9;
+  --net-licht: #F2A7C0;
+  --terug-tekst: #B8285D;
 
   --letter: Manrope, system-ui, -apple-system, sans-serif;
+  --getal: "Bricolage Grotesque", Manrope, system-ui, sans-serif;
   color-scheme: light;
 }
 
@@ -49,9 +52,12 @@
   --stil: #C2AC9B;
   --zon-tekst: #F2B632;
   --bat-tekst: #4CC79A;
-  --net-tekst: #8FA5FF;
+  --net-tekst: #FF8FB3;
+  --goedkoop: #2BB0C8;
+  --goedkoop-tekst: #6FD3E6;
   --normaal: #6B5545;
-  --duur-tekst: #FF7E93;
+  --duur-tekst: #FF8FB3;
+  --huis: #E8D5C4;
 
   --glas: rgba(44, 30, 22, 0.55);
   --glas-sterk: rgba(52, 36, 26, 0.70);
@@ -70,8 +76,8 @@
   --let-bg: rgba(242, 182, 50, 0.18);
   --fout-bg: rgba(255, 126, 147, 0.16);
   --bat-licht: #3E9E7C;
-  --net-licht: #6E82D6;
-  --terug-tekst: #A9B8FF;
+  --net-licht: #9C4E6B;
+  --terug-tekst: #FF9EC0;
   color-scheme: dark;
 }
 
@@ -170,7 +176,8 @@ body.toetsenbord button:focus-visible { outline: 3px solid var(--oranje); outlin
 .stat span { font-size: 11px; color: var(--stil); }
 .stat b { font-size: 17px; font-weight: 500; white-space: nowrap; letter-spacing: -0.01em; }
 .c-zon { color: var(--zon-tekst); }
-.c-bat, .c-goed { color: var(--bat-tekst); }
+.c-bat { color: var(--bat-tekst); }
+.c-goed { color: var(--goedkoop-tekst); }
 .c-duur { color: var(--duur-tekst); }
 .foot { margin: 0; font-size: 12px; color: var(--duur-tekst); }
 
@@ -179,7 +186,7 @@ body.toetsenbord button:focus-visible { outline: 3px solid var(--oranje); outlin
 .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--stil); }
 .axis.pad, .legend.pad { padding-left: 42px; }
 
-.goedkoop { background: var(--bat); }
+.goedkoop { background: var(--goedkoop); }
 .normaal { background: var(--normaal); }
 .duur { background: var(--duur); }
 .voorbij { opacity: 0.4; }
@@ -190,19 +197,22 @@ body.toetsenbord button:focus-visible { outline: 3px solid var(--oranje); outlin
 .flow .lijn { stroke: var(--lijn-sterk); stroke-width: 2; stroke-dasharray: 3 6; fill: none; }
 .flow .lijn.actief { stroke-dasharray: none; stroke-opacity: 0.6; }
 .flow .stip { stroke: var(--grond); stroke-width: 1.5; }
-.node circle { fill: var(--node); stroke: var(--normaal); stroke-width: 3; }
-.node .waarde { font-family: var(--letter); font-size: 19px; font-weight: 500; fill: var(--inkt); text-anchor: middle; dominant-baseline: middle; }
-.node .naam { font-family: var(--letter); font-size: 12px; fill: var(--stil); text-anchor: middle; dominant-baseline: middle; }
-.node.zon circle { stroke: var(--zon); }
+.node .bol { fill: var(--node); stroke: var(--normaal); stroke-width: 3; }
+.node .glans { fill: #FFFFFF; fill-opacity: 0.5; }
+.node .ico-bg { fill: transparent; }
+.node .huis-raam { fill: #FFB547; }
+.node .waarde { font-family: var(--getal); font-size: 17px; font-weight: 500; fill: var(--inkt); text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
+.node .naam { font-family: var(--letter); font-size: 12px; font-weight: 700; fill: var(--stil); text-anchor: middle; dominant-baseline: middle; }
+.node.zon .bol { stroke: var(--zon); }
 .node.zon .naam { fill: var(--zon-tekst); }
-.node.bat circle { stroke: var(--bat); }
+.node.bat .bol { stroke: var(--bat); }
 .node.bat .naam { fill: var(--bat-tekst); }
-.node.net.actief circle { stroke: var(--net); }
+.node.net.actief .bol { stroke: var(--net); }
 .node.net.actief .naam { fill: var(--net-tekst); }
-.node.huis circle { fill: var(--oranje); stroke: none; }
-.node.huis .glans { fill: #FFFFFF; fill-opacity: 0.22; }
-.node.huis .waarde { font-size: 23px; font-weight: 600; fill: #20150E; }
-.node.huis .naam { fill: #20150E; font-weight: 600; font-size: 13px; }
+.node.huis .bol { stroke: var(--inkt); }
+.node.huis .naam { fill: var(--inkt); }
+:root[data-theme="dark"] .node .glans { fill-opacity: 0; }
+:root[data-theme="dark"] .node .ico-bg { fill: rgba(255, 246, 238, 0.94); }
 
 /* ===== Prijsgrafiek ===== */
 .chart { display: flex; gap: 8px; }
@@ -735,7 +745,7 @@ button.schakel[aria-checked="true"] i { left: 23px; }
 .tabs button > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
 /* Stroom: drie tabs */
-.etabs { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1fr); }
+.etabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* Overzicht: batterij */
 .row.start { justify-content: flex-start; align-items: baseline; gap: 10px; }
@@ -800,8 +810,8 @@ button.schakel[aria-checked="true"] i { left: 23px; }
 .prijs-pop b { font-size: 20px; font-weight: 600; }
 .prijs-pop b small { font-size: 11px; font-weight: 500; opacity: 0.8; }
 .prijs-pop .pop-niveau { font-weight: 700; opacity: 1; }
-.prijs-pop .pop-niveau.goedkoop { color: #4FD1A0; } .prijs-pop .pop-niveau.duur { color: #FF8F8A; }
-:root[data-theme="dark"] .prijs-pop .pop-niveau.goedkoop { color: var(--bat-tekst); } :root[data-theme="dark"] .prijs-pop .pop-niveau.duur { color: var(--duur-tekst, #C0392B); }
+.prijs-pop .pop-niveau.goedkoop { color: #6FD3E6; } .prijs-pop .pop-niveau.duur { color: #FF8F8A; }
+:root[data-theme="dark"] .prijs-pop .pop-niveau.goedkoop { color: #0B7186; } :root[data-theme="dark"] .prijs-pop .pop-niveau.duur { color: var(--duur-tekst, #C0392B); }
 
 /* Weerbericht: aanklikbaar, min/max */
 .band.weer.klikbaar { cursor: pointer; }
@@ -993,5 +1003,83 @@ button.schakel[aria-checked="true"] i { left: 23px; }
 #en-inst .keuze.rij.onder > .invoer { display: flex; align-items: center; gap: 6px; }
 #en-inst .keuze.rij.onder > .invoer select { flex: 1; max-width: none; }
 @media (min-width: 900px) and (orientation: landscape) {
-  #scherm-prijzen.met-detail > .band { display: flex; }
+  #scherm-inzicht.met-detail > .band { display: flex; }
+  .screen.met-detail > .etabs { display: none; }
 }
+
+/* ---------- 1.4: Ontwerp 6 ---------- */
+/* Tweede lettertype voor grote getallen; cijfers met vaste breedte zodat live waarden niet verspringen */
+.hero, .tile b, .grid2 .stat b, .stat b, .groot, .samenvatting b, .licht-getal, .zelf b, .beste-tijd, .adv-hero, .ruimte b,
+.kamer-temp, .kamer .doel b, .rail-rij b, .tarief, .kt-temp, .kt-temp2, .bat-groot, .prijs-pop b, .kamer-groot .stat b,
+.doel-groot, .vs-groot, .ring-tekst b, .weer-temp, .wt b {
+  font-family: var(--getal); font-variant-numeric: tabular-nums lining-nums; font-feature-settings: "tnum" 1, "lnum" 1;
+  font-variation-settings: "opsz" 48;
+}
+.hero, .adv-hero, .kamer-temp, .kt-temp, .kt-temp2, .doel-groot { font-weight: 400; }
+
+/* De band kleurt mee met de zon (data-dagdeel komt uit sun.sun) */
+.band:not(.weer) { transition: background 1.2s ease; }
+:root[data-dagdeel="ochtend"] .band:not(.weer) {
+  background: linear-gradient(140deg, rgba(255, 177, 153, 0.94) 0%, rgba(255, 154, 90, 0.94) 45%, rgba(255, 200, 107, 0.94) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 12px 32px rgba(255, 140, 90, 0.30);
+  --stil: #6B3A1E;
+}
+:root[data-dagdeel="dag"] .band:not(.weer) { background: linear-gradient(140deg, rgba(255, 150, 56, 0.92) 0%, rgba(255, 122, 26, 0.92) 55%, rgba(255, 106, 10, 0.92) 100%); }
+:root[data-dagdeel="avond"] .band:not(.weer),
+:root[data-dagdeel="nacht"] .band:not(.weer) {
+  --inkt: #FFFFFF; --stil: #FFE6EE; --bat-tekst: #A6F2D2; --duur-tekst: #FFC4D6; --zon-tekst: #FFE08A; --goedkoop-tekst: #A8EEF8;
+  --binnen: rgba(255, 255, 255, 0.16); --binnen-rand: rgba(255, 255, 255, 0.30);
+}
+:root[data-dagdeel="avond"] .band:not(.weer) {
+  background: linear-gradient(140deg, rgba(255, 122, 69, 0.95) 0%, rgba(217, 80, 127, 0.95) 52%, rgba(110, 79, 203, 0.95) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 12px 32px rgba(190, 80, 140, 0.32);
+}
+:root[data-dagdeel="nacht"] .band:not(.weer) {
+  background: linear-gradient(150deg, rgba(42, 47, 110, 0.96) 0%, rgba(30, 35, 80, 0.96) 55%, rgba(59, 42, 94, 0.96) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 32px rgba(40, 40, 110, 0.40);
+  --stil: #C9C3EE;
+}
+:root[data-dagdeel="nacht"] .band:not(.weer)::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(1.4px 1.4px at 8% 20%, #fff, transparent), radial-gradient(1px 1px at 22% 72%, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 37% 12%, #fff, transparent), radial-gradient(1px 1px at 55% 30%, #fff, transparent),
+    radial-gradient(1.3px 1.3px at 71% 14%, #fff, transparent), radial-gradient(1px 1px at 86% 64%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 93% 24%, #fff, transparent), radial-gradient(1px 1px at 64% 82%, #fff, transparent);
+  animation: twinkel 4s ease-in-out infinite;
+}
+@keyframes twinkel { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+:root[data-dagdeel="avond"] .band:not(.weer) .tile b:not(.c-goed):not(.c-duur),
+:root[data-dagdeel="nacht"] .band:not(.weer) .tile b:not(.c-goed):not(.c-duur),
+:root[data-dagdeel="avond"] .band:not(.weer) .tile span,
+:root[data-dagdeel="nacht"] .band:not(.weer) .tile span { color: #FFFFFF; }
+:root[data-dagdeel="avond"] .band:not(.weer) .pil-klein,
+:root[data-dagdeel="nacht"] .band:not(.weer) .pil-klein { color: #FFFFFF; }
+
+/* Thema 'Met de zon' in Instellingen */
+.themas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.themas .mini { width: 74px; height: 108px; }
+.mini.zon { background: linear-gradient(160deg, #FFF1E4 0%, #FFD9B8 45%, #3B2A5E 55%, #120C08 100%); }
+.mini.zon i { background: rgba(255, 255, 255, 0.55); }
+.mini.zon i:first-child { background: linear-gradient(120deg, #FF9638, #D9507F, #6E4FCB); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-dagdeel="nacht"] .band:not(.weer)::after { animation: none; }
+}
+
+/* Weerblok: vloeibaar glas en een mooiere lucht */
+.band.weer { border-radius: 30px; border: 1px solid rgba(255, 255, 255, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(255, 255, 255, 0.18), 0 14px 36px rgba(30, 60, 120, 0.30); min-height: 232px; }
+.weer-lucht { inset: auto 0 0 auto; width: 100%; height: 100%; }
+.weer-polder { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 23%; }
+.weer-scrim { position: absolute; left: -10%; top: -20%; width: 75%; height: 85%; background: radial-gradient(closest-side, rgba(8, 24, 56, 0.28), transparent); pointer-events: none; }
+.weer-inhoud { text-shadow: 0 1px 8px rgba(0, 20, 50, 0.35); }
+.band.weer .hero { font-size: 60px; font-weight: 300; letter-spacing: -0.04em; }
+.wtegel { position: relative; border-radius: 18px; padding: 9px 10px; gap: 2px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.10)); border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(255, 255, 255, 0.12), inset 0 0 18px rgba(255, 255, 255, 0.10), 0 6px 18px rgba(10, 30, 70, 0.18);
+  -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%); }
+.wtegel .wglans { position: absolute; left: -20%; top: -55%; width: 90%; height: 90%; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.45), transparent); pointer-events: none; }
+.wtegel > :not(.wglans) { position: relative; }
+.wtegel b { font-size: 17px; font-weight: 500; }
+.band.weer.nacht .wtegel { background: linear-gradient(160deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.06)); }
+.weer-meer { background: linear-gradient(160deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.14)); border: 1px solid rgba(255, 255, 255, 0.55); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 4px 12px rgba(10, 30, 70, 0.18); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); padding: 6px 12px; }
