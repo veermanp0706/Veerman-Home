@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.5.1
+
+- De kop verspringt niet meer: hij is op elk scherm even hoog, ook bij Licht met de knop ‘Alles uit’.
+
 ## 1.5.0
 
 Ontwerp 7: een rustigere indeling.

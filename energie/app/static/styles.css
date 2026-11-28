@@ -1112,3 +1112,8 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
   .weer-strook { margin: 14px 16px 0 0; width: auto; }
   .screen.met-detail > .weer-strook { display: flex; }
 }
+
+/* De kop is op elk scherm even hoog, met of zonder knop rechts (geen verspringen) */
+.screen > .kop { min-height: calc(58px + env(safe-area-inset-top)); box-sizing: border-box; }
+.kop-acties { display: flex; align-items: center; height: 40px; flex-shrink: 0; }
+.kop-acties .knop { min-height: 0; height: 36px; padding: 0 14px; display: inline-flex; align-items: center; font-size: 13.5px; }
