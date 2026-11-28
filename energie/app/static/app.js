@@ -269,7 +269,38 @@ function tekenPrijzen(d) {
   laatstePrijzen = d;
   tekenBeste();
   tekenPrijsOverlay();
+  sluitPrijsPop();
 }
+
+/* Tik op een uur in de prijsgrafiek: popup met het uur en het tarief; tik ernaast om te sluiten */
+function sluitPrijsPop() {
+  const p = $("p-pop");
+  if (p) p.hidden = true;
+  $("bars").classList.remove("gekozen");
+  document.querySelectorAll("#bars i.sel").forEach((x) => x.classList.remove("sel"));
+}
+$("bars").addEventListener("click", (e) => {
+  const d = laatstePrijzen;
+  const balk = e.target.closest("#bars i");
+  if (!d || !balk) return sluitPrijsPop();
+  e.stopPropagation();
+  const i = [...$("bars").children].indexOf(balk);
+  const h = d.uren[i];
+  if (!h || balk.classList.contains("sel")) return sluitPrijsPop();
+  document.querySelectorAll("#bars i.sel").forEach((x) => x.classList.remove("sel"));
+  balk.classList.add("sel");
+  $("bars").classList.add("gekozen");
+  const uur = parseInt(h.uur, 10);
+  const p = $("p-pop");
+  p.innerHTML = `<span>${esc(t(d.is_vandaag ? "prijs.vandaag" : "prijs.morgen"))} ${h.uur} – ${uurTekst(uur + 1)}</span>
+    <b>${euro(h.allin)}<small> /kWh</small></b><span class="pop-niveau ${h.level}">${esc(niveau(h.level))}</span>`;
+  p.hidden = false;
+  const breed = $("bars").clientWidth;
+  const x = (i + 0.5) / d.uren.length * breed;
+  p.style.left = Math.min(Math.max(x - p.offsetWidth / 2, 0), breed - p.offsetWidth) + "px";
+});
+$("p-pop").addEventListener("click", (e) => { e.stopPropagation(); sluitPrijsPop(); });
+document.addEventListener("click", () => { if (!$("p-pop").hidden) sluitPrijsPop(); });
 
 /** Over de prijsstaven: de verwachte zon (gele lijn) en het laadblok van vannacht (groen vlak), als het advies over deze dag gaat. */
 function tekenPrijsOverlay() {

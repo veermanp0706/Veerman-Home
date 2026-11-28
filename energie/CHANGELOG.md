@@ -1,5 +1,17 @@
 # Wijzigingen
 
+## 1.2.0
+
+Ontwerp 4.
+
+- Zonwering betrouwbaarder: na een opdracht vanuit de app kijkt hij na 25 seconden of de rail op de goede stand staat, en probeert hij het zo nodig tot 3 keer opnieuw. Lukt het niet, dan komt er een melding in Home Assistant.
+- Werkt samen met de nieuwe zonweringsscripts (versie 2, met `script.zonwering_gordijn`): de app herkent de scène weer aan de stand van de gordijnen.
+- Prijzen & advies: tik op een uur in de prijsgrafiek voor het tarief van dat uur (vandaag en morgen); tik ernaast om te sluiten.
+- Klimaat: kleine tegels, twee per regel, met verdieping, temperatuur, doel en luchtvochtigheid. Tik op een ruimte voor een pagina met de huidige temperatuur, luchtvochtigheid, ingestelde temperatuur en een schuif.
+- Zonwering: Links en Rechts naast elkaar. Tik op een gordijn voor een pagina met een schuif per rail; tijdens het schuiven zie je naar welk percentage de rail gaat.
+- Weerbericht: minimum- en maximumtemperatuur van vandaag in plaats van de luchtvochtigheid. Tik op het weer voor de verwachting van 7 dagen.
+- iPad liggend: deze pagina's openen in een paneel rechts.
+
 ## 1.1.0
 
 Minder is meer: Ontwerp 3.

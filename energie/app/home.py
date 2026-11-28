@@ -78,6 +78,7 @@ def _cover_stap(stap):
 
 
 class Home:
+    RAIL_WACHT = 25  # seconden tot de controle na een rail-opdracht
     def __init__(self, token, data_dir=None):
         self.token = token
         self._pad = os.path.join(data_dir, "thuis.json") if data_dir else None
@@ -90,6 +91,7 @@ class Home:
         self._locatie = None
         self._standen = {}
         self._standen_t = 0.0
+        self._rail_doel = {}
         self._states = None
         self._states_t = 0.0
         self._areas = {}
@@ -208,6 +210,8 @@ class Home:
             bft = None if wind is None else next((i for i, g in enumerate(BFT) if wind < g), 12)
             graden = self._getal(a.get("wind_bearing"))
             return {
+                "id": eid,
+                "verwachting": self._verwachting(eid, eenheid),
                 "toestand": s.get("state"),
                 "icoon": WEER.get(s.get("state"), "bewolkt"),
                 "temp": self._getal(a.get("temperature")),
@@ -218,6 +222,38 @@ class Home:
                 "wind_richting": None if graden is None else RICHTING[int((graden % 360) / 45 + 0.5) % 8],
             }
         return None
+
+    def _verwachting(self, eid, eenheid):
+        """Weersverwachting per dag (komende 7 dagen) via weather.get_forecasts. Eens per half uur."""
+        if eid == getattr(self, "_verw_id", None) and time.time() - getattr(self, "_verw_t", 0) < 1800:
+            return self._verw
+        self._verw_id, self._verw_t = eid, time.time()
+        try:
+            antwoord = json.loads(self._http("POST", "/services/weather/get_forecasts?return_response",
+                                             {"entity_id": eid, "type": "daily"}) or b"{}")
+            dagen = ((antwoord.get("service_response") or antwoord).get(eid) or {}).get("forecast") or []
+        except Exception as e:
+            log.info("weersverwachting niet beschikbaar: %s", e)
+            dagen = []
+        factor = {"m/s": 3.6, "ms": 3.6, "mph": 1.609, "kn": 1.852, "knots": 1.852}.get(eenheid, 1)
+        uit = []
+        for d in dagen[:7]:
+            wind = self._getal(d.get("wind_speed"))
+            wind = None if wind is None else wind * factor
+            graden = self._getal(d.get("wind_bearing"))
+            uit.append({
+                "datum": d.get("datetime"),
+                "icoon": WEER.get(d.get("condition"), "bewolkt"),
+                "toestand": d.get("condition"),
+                "max": self._getal(d.get("temperature")),
+                "min": self._getal(d.get("templow")),
+                "regen": self._getal(d.get("precipitation")),
+                "regenkans": self._getal(d.get("precipitation_probability")),
+                "wind_bft": None if wind is None else next((i for i, g in enumerate(BFT) if wind < g), 12),
+                "wind_richting": None if graden is None else RICHTING[int((graden % 360) / 45 + 0.5) % 8],
+            })
+        self._verw = uit
+        return uit
 
     @staticmethod
     def _zon(st):
@@ -428,6 +464,45 @@ class Home:
         return {"scenes": scenes, "actief": actief, "herkend": herkend, "kan_herkennen": bool(standen),
                 "gordijnen": gordijnen, "helper": helper is not None}
 
+    def _zet_rail(self, eid, ha_pos, poging=1):
+        """Rail zetten; na 25 s kijken of hij er is, anders opnieuw (tot 3 keer). Bluetooth hapert soms."""
+        try:
+            self.call("cover", "set_cover_position", {"entity_id": eid, "position": ha_pos})
+        except Exception as e:
+            log.info("rail %s poging %d mislukt: %s", eid, poging, e)
+            if poging == 1:
+                raise
+        with self._lock:
+            self._rail_doel[eid] = (ha_pos, poging)
+
+        def controleer():
+            with self._lock:
+                if self._rail_doel.get(eid) != (ha_pos, poging):
+                    return  # er is inmiddels een nieuwere opdracht
+                self._states_t = 0
+            try:
+                pos = self._getal((self.states().get(eid) or {}).get("attributes", {}).get("current_position"))
+            except Exception:
+                pos = None
+            if pos is not None and abs(pos - ha_pos) <= MARGE:
+                return
+            if poging < 3:
+                log.info("rail %s staat op %s i.p.v. %s, poging %d", eid, pos, ha_pos, poging + 1)
+                try:
+                    self._zet_rail(eid, ha_pos, poging + 1)
+                except Exception:
+                    pass
+            else:
+                log.warning("rail %s kwam na 3 pogingen niet op %s (staat op %s)", eid, ha_pos, pos)
+                try:
+                    self.call("persistent_notification", "create", {"title": "Zonwering reageert niet",
+                              "message": f"{eid} kwam na 3 pogingen niet op de gevraagde stand."})
+                except Exception:
+                    pass
+        t = threading.Timer(self.RAIL_WACHT, controleer)
+        t.daemon = True
+        t.start()
+
     def _script_config(self, obj):
         return json.loads(self._http("GET", f"/config/script/config/{obj}") or b"{}")
 
@@ -450,6 +525,14 @@ class Home:
                 m = STAND_VAR.search(pos)
                 if m:
                     var[m.group(0)] = eid
+            # versie 2: script.zonwering_gordijn met gordijn: du1_xxxx, product: "{{ links_product }}"
+            if (stap.get("action") or stap.get("service")) == "script.zonwering_gordijn":
+                d = stap.get("data") or {}
+                code = d.get("gordijn")
+                for veld, rail in (("product", "bottom"), ("midden", "top")):
+                    m = STAND_VAR.search(str(d.get(veld, "")))
+                    if code and m:
+                        var[m.group(0)] = f"cover.{code}_{rail}_rail"
         uit = {}
         for sid in ids:
             try:
@@ -467,6 +550,12 @@ class Home:
                 eid, pos = _cover_stap(stap)
                 if eid and isinstance(pos, (int, float)):
                     doel[eid] = pos
+                if actie == "script.zonwering_gordijn":
+                    d = stap.get("data") or {}
+                    if d.get("gordijn") and isinstance(d.get("product"), (int, float)):
+                        doel[f"cover.{d['gordijn']}_bottom_rail"] = d["product"]
+                    if d.get("gordijn") and isinstance(d.get("midden"), (int, float)):
+                        doel[f"cover.{d['gordijn']}_top_rail"] = 100 - d["midden"]
             if doel:
                 uit[sid] = doel
         self._standen = uit
@@ -516,7 +605,7 @@ class Home:
                 raise ValueError("onbekende rail: " + eid)
             pct = int(min(max(float(body["waarde"]), 0), 100))
             ha_pos = pct if m.group(2) == "bottom" else 100 - pct
-            self.call("cover", "set_cover_position", {"entity_id": eid, "position": ha_pos})
+            self._zet_rail(eid, ha_pos)
         else:
             raise ValueError("onbekende actie: " + str(soort))
         return {"ok": True}
@@ -595,6 +684,14 @@ class DemoHome(Home):
 
     def states(self):
         return self._demo
+
+    def _verwachting(self, eid, eenheid):
+        import datetime as _dt
+        vandaag = _dt.date.today()
+        rij = [("partlycloudy", 9, 4, 0, "ZW", 4), ("rainy", 8, 5, 6, "W", 5), ("cloudy", 7, 3, 1, "NW", 3), ("sunny", 6, 0, 0, "N", 2),
+               ("partlycloudy", 7, 1, 0, "O", 3), ("rainy", 9, 4, 9, "ZW", 5), ("lightning-rainy", 11, 6, 12, "ZW", 6)]
+        return [{"datum": (vandaag + _dt.timedelta(days=i)).isoformat() + "T12:00:00+00:00", "icoon": WEER[c], "toestand": c, "max": mx, "min": mn,
+                 "regen": r, "regenkans": None, "wind_bft": b, "wind_richting": w} for i, (c, mx, mn, r, w, b) in enumerate(rij)]
 
     def _script_config(self, obj):
         if obj == "zonwering_zet":

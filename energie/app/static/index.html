@@ -187,7 +187,7 @@
         </div>
         <div class="chart" id="p-chart">
           <div class="yaxis" aria-hidden="true"><span id="y-max"></span><span id="y-mid"></span><span id="y-min"></span></div>
-          <div class="bars-wrap"><svg class="bars-overlay" id="p-overlay" viewBox="0 0 240 140" preserveAspectRatio="none" aria-hidden="true"></svg><div class="bars" id="bars" role="img"></div></div>
+          <div class="bars-wrap"><div class="prijs-pop" id="p-pop" role="status" hidden></div><svg class="bars-overlay" id="p-overlay" viewBox="0 0 240 140" preserveAspectRatio="none" aria-hidden="true"></svg><div class="bars" id="bars" role="img"></div></div>
         </div>
         <div class="axis pad"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
         <div class="legend wrap pad">
@@ -279,8 +279,9 @@
     <header class="band weer" id="kl-weer"></header>
     <main class="klimaat-grid">
       <div class="schaal" role="img" data-t-aria="kl.schaal" aria-label="Kleur van 10 graden (blauw) tot 25 graden (rood)"><span>10°</span><i></i><span>25°</span></div>
-      <div class="stapel" id="kl-main"></div>
+      <div class="kamers2" id="kl-main"></div>
     </main>
+    <section class="detail" id="kl-detail" aria-live="polite" hidden></section>
   </section>
 
   <!-- LICHT -->
@@ -313,6 +314,7 @@
     </div>
     <header class="band weer" id="zw-weer"></header>
     <main class="zon-grid" id="zw-main"></main>
+    <section class="detail" id="zw-detail" aria-live="polite" hidden></section>
   </section>
 
   <!-- INSTELLINGEN -->

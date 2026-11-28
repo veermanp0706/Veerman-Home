@@ -29,6 +29,7 @@ async function verversThuis() {
 
 function thuisGetoond(naam) {
   if (naam !== "licht") sluitSheet();
+  if (pagina && pagina.scherm !== naam) sluitPagina(true);
   if (THUIS_TABS.includes(naam)) { tekenThuisTab(); verversThuis(); }
   else clearTimeout(thuisTimer);
   if (naam === "instellingen") vulAdres();
@@ -147,17 +148,19 @@ function tekenWeer(id) {
   const windI = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>';
   const pijl = w && w.wind_graden != null ? `<svg class="windpijl" width="11" height="11" viewBox="0 0 24 24" style="transform:rotate(${(w.wind_graden + 180) % 360}deg)" aria-hidden="true"><path d="M12 3l6 15-6-4-6 4z" fill="currentColor"/></svg>` : "";
   const z = d && d.zon;
+  const vv = vandaagVerwachting(w);
   const toestand = w ? ((x) => (x.startsWith("weer.") ? w.toestand : x))(t("weer." + w.toestand)) : "";
   el.innerHTML = weerAchtergrond(soort) + `<div class="weer-inhoud">
-      <div class="weer-kop"><span class="weer-adres">${esc((d && d.adres) || t("weer.buiten"))}</span>
+      <div class="weer-kop">${w && w.verwachting && w.verwachting.length && !(pagina && pagina.soort === "weer") ? `<span class="weer-meer">${esc(t("weer.dagen7"))} ›</span>` : ""}<span class="weer-adres">${esc((d && d.adres) || t("weer.buiten"))}</span>
         <span class="hero">${graden(w ? w.temp : d ? d.buiten : null)}</span><span class="weer-toestand">${esc(toestand)}</span></div>
       <div class="weer-tegels">
         ${tegel(op, t("weer.zon_op"), z ? tijdVan(z.op) : "–", z ? dagVan(z.op) : "")}
         ${tegel(onder, t("weer.zon_onder"), z ? tijdVan(z.onder) : "–", z ? dagVan(z.onder) : "")}
-        ${tegel(druppel, t("weer.vocht"), procent(w && w.vocht), esc(t("weer.lucht")))}
+        ${tegel(THERMO, t("weer.vandaag_kort"), vv && vv.min != null ? `${Math.round(vv.min)}° / ${Math.round(vv.max)}°` : "–", esc(t("weer.min_max")))}
         ${tegel(windI, t("weer.wind"), w && w.wind_bft != null ? w.wind_bft + " Bft" : "–", w ? `${pijl}${esc(w.wind_richting || "")}` : "")}
       </div></div>`;
   el.classList.toggle("nacht", soort === "nacht" || soort === "onweer");
+  el.classList.toggle("klikbaar", !!(w && w.verwachting && w.verwachting.length));
   const c = LUCHT[soort] || LUCHT.bewolkt;
   el.style.background = `linear-gradient(180deg, ${c[0]}, ${c[1]} 62%, ${c[2]})`;
 }
@@ -236,44 +239,154 @@ function kamerStatus(r) {
   return r.actie === "heating" ? t("kl.verwarmt") : t("kl.op_temp");
 }
 
+/* ---------- Detailpagina's (kamer, gordijn, weer) ---------- */
+
+let pagina = null; // { scherm: "klimaat"|"zonwering", soort: "kamer"|"gordijn"|"weer", id }
+const TERUG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
+const SLUIT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const DRUPPEL = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
+const THERMO = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>';
+const detailEl = (scherm) => $(scherm === "klimaat" ? "kl-detail" : "zw-detail");
+
+function openPagina(scherm, soort, id) {
+  if (pagina) sluitPagina(true);
+  pagina = { scherm, soort, id };
+  const el = detailEl(scherm);
+  el.hidden = false;
+  $("scherm-" + scherm).classList.add("met-detail");
+  tekenThuisTab();
+  tekenPagina();
+  if (!window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches) window.scrollTo(0, 0);
+  const knop = el.querySelector(".terug, .sluit-paneel");
+  if (knop) knop.focus({ preventScroll: true });
+}
+function sluitPagina(stil) {
+  if (!pagina) return;
+  const el = detailEl(pagina.scherm);
+  el.hidden = true;
+  el.textContent = "";
+  $("scherm-" + pagina.scherm).classList.remove("met-detail");
+  pagina = null;
+  if (!stil) tekenThuisTab();
+}
+function paginaKop(terugNaar, titel, sub) {
+  return `<div class="pagina-kop">
+      <button type="button" class="terug" data-a="sluit">${TERUG}${esc(terugNaar)}</button>
+      <button type="button" class="rond sluit-paneel" data-a="sluit" aria-label="${esc(t("li.sluiten"))}">${SLUIT}</button>
+      <h1>${esc(titel)}</h1>${sub ? `<span class="kop-sub">${esc(sub)}</span>` : ""}
+    </div>`;
+}
+function tekenPagina() {
+  if (!pagina || schuiftNu) return;
+  const el = detailEl(pagina.scherm);
+  const d = thuisData && thuisData.ok ? thuisData : null;
+  if (!d) return;
+  if (pagina.soort === "kamer") el.innerHTML = kamerPagina(d.klimaat.find((r) => r.id === pagina.id));
+  else if (pagina.soort === "gordijn") el.innerHTML = gordijnPagina(d.zonwering.gordijnen.find((g) => g.sleutel === pagina.id));
+  else el.innerHTML = weerPagina(d);
+}
+
+/* ---------- Weerbericht ---------- */
+
+function vandaagVerwachting(w) {
+  const nu = new Date().toDateString();
+  return ((w && w.verwachting) || []).find((v) => v.datum && new Date(v.datum).toDateString() === nu) || null;
+}
+
+const DAG_ICOON = {
+  zon: '<circle cx="12" cy="12" r="4.5" fill="#FFB020"/><g stroke="#FFB020" stroke-width="2" stroke-linecap="round"><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g>',
+  halfbewolkt: '<circle cx="9" cy="9" r="4" fill="#FFB020"/><path d="M8 20h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.4 1.6A3.3 3.3 0 0 0 8 20z" fill="#fff" stroke="#B9AEA4" stroke-width="1.2"/>',
+  bewolkt: '<path d="M7 19h11a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.4 1.8A3.6 3.6 0 0 0 7 19z" fill="#EFE9E3" stroke="#B9AEA4" stroke-width="1.2"/>',
+  regen: '<path d="M7 15h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.4 1.6A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#B9AEA4" stroke-width="1.2"/><g stroke="#4A8FE0" stroke-width="2" stroke-linecap="round"><path d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/></g>',
+  onweer: '<path d="M7 14h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.4 1.6A3.3 3.3 0 0 0 7 14z" fill="#D9D2CC" stroke="#9A8F86" stroke-width="1.2"/><path d="M13 14l-3 5h3l-1.5 4 5-6h-3l1.5-3z" fill="#FFB020"/>',
+  sneeuw: '<path d="M7 15h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.4 1.6A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#B9AEA4" stroke-width="1.2"/><g fill="#8DB8EE"><circle cx="9" cy="19" r="1.3"/><circle cx="13" cy="21" r="1.3"/><circle cx="17" cy="19" r="1.3"/></g>',
+  mist: '<g stroke="#B9AEA4" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M6 13h14M4 17h16"/></g>',
+  wind: '<g fill="none" stroke="#9A8F86" stroke-width="2" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></g>',
+  nacht: '<path d="M15 3a9 9 0 1 0 6 15A10 10 0 0 1 15 3z" fill="#5A6A9A"/>',
+};
+const dagIcoon = (s) => `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">${DAG_ICOON[s] || DAG_ICOON.bewolkt}</svg>`;
+
+function weerPagina(d) {
+  const w = d.weer;
+  const dagen = (w && w.verwachting) || [];
+  const lo = Math.min(...dagen.map((x) => x.min ?? x.max ?? 0)), hi = Math.max(...dagen.map((x) => x.max ?? x.min ?? 0));
+  const span = Math.max(1, hi - lo);
+  const vandaag = new Date().toDateString();
+  const rijen = dagen.map((x) => {
+    const dt = new Date(x.datum);
+    const naam = dt.toDateString() === vandaag ? t("weer.vandaag_kort")
+      : dt.toLocaleDateString(locale(), { weekday: "short", day: "numeric" }).replace(".", "");
+    const mn = x.min ?? x.max, mx = x.max ?? x.min;
+    const toestand = ((y) => (y.startsWith("weer.") ? x.toestand : y))(t("weer." + x.toestand));
+    return `<div class="dag-rij">
+      <b class="dag-naam">${esc(naam.charAt(0).toUpperCase() + naam.slice(1))}</b>
+      <span class="dag-ico" title="${esc(toestand)}">${dagIcoon(x.icoon)}</span>
+      <span class="note dag-min">${mn == null ? "–" : Math.round(mn) + "°"}</span>
+      <span class="dag-balk"><i style="left:${(((mn ?? lo) - lo) / span * 100).toFixed(0)}%;right:${(100 - ((mx ?? hi) - lo) / span * 100).toFixed(0)}%"></i></span>
+      <b class="dag-max">${mx == null ? "–" : Math.round(mx) + "°"}</b>
+      <span class="note dag-extra">${DRUPPEL} ${x.regen == null ? "–" : fmtGetal(x.regen, x.regen < 10 ? 1 : 0) + " mm"}${x.regenkans != null ? " · " + Math.round(x.regenkans) + "%" : ""}${x.wind_bft != null ? ` · ${esc(t("weer.wind"))} ${x.wind_bft} Bft ${esc(x.wind_richting || "")}` : ""}</span>
+    </div>`;
+  }).join("");
+  return paginaKop(t(pagina.scherm === "klimaat" ? "tab.klimaat" : "tab.zonwering"), t("weer.titel"), d.adres || "")
+    + `<section class="card"><h2>${esc(t("weer.komende"))}</h2>${rijen || `<p class="note">${esc(t("weer.geen_verwachting"))}</p>`}</section>`;
+}
+
 /* ---------- Klimaat ---------- */
 
 function tekenKlimaat() {
   tekenWeer("kl-weer");
+  if (pagina && pagina.scherm === "klimaat") tekenPagina();
   const main = $("kl-main");
   const d = thuisData && thuisData.ok ? thuisData : null;
   if (!d) return leegKaart(main);
   const kl = d.klimaat;
   if (!kl.length) { main.innerHTML = `<p class="card leeg">${esc(t("kl.geen"))}</p>`; return; }
-  main.innerHTML = perVerdieping(kl).map((v) => {
-    const warm = v.kamers.filter((r) => r.actie === "heating").length;
-    return `<section class="card verdieping" aria-label="${esc(v.naam)}">
-      <div class="row"><h2>${esc(v.naam)}</h2><span class="note">${warm ? esc(t(warm === 1 ? "kl.verwarmt_1" : "kl.verwarmt_n", { n: warm })) : esc(t(v.kamers.length === 1 ? "kl.ruimte_1" : "kl.ruimtes_n", { n: v.kamers.length }))}</span></div>
-      <div class="kamers">${v.kamers.map((r) => {
-        const doel = wachtTemp[r.id] ?? r.doel;
-        const uit = r.modus === "off" || !r.bereikbaar;
-        return `<div class="kamer-t${r.actie === "heating" ? " warm" : ""}${r.bereikbaar ? "" : " weg"}" style="${tempStijl(r.temp)}">
-          <div class="kt-naam"><b>${esc(r.naam)}</b><small>${esc(kamerStatus(r))}${r.vocht != null ? " · " + procent(r.vocht) : ""}</small></div>
-          <b class="kt-temp">${graden(r.temp)}</b>
-          <div class="stepper">
-            <button type="button" data-a="temp" data-id="${esc(r.id)}" data-delta="-1" aria-label="${esc(t("kl.lager", { naam: r.naam }))}" ${uit ? "disabled" : ""}>−</button>
-            <span class="stack"><small>${esc(t("kl.doel"))}</small><b>${graden(doel)}</b></span>
-            <button type="button" data-a="temp" data-id="${esc(r.id)}" data-delta="1" aria-label="${esc(t("kl.hoger", { naam: r.naam }))}" ${uit ? "disabled" : ""}>+</button>
-          </div>
-        </div>`;
-      }).join("")}</div>
-    </section>`;
-  }).join("") + `<p class="note pad-l breed">${esc(t("kl.uitleg"))}</p>`;
+  main.innerHTML = kl.map((r) => {
+    const doel = wachtTemp[r.id] ?? r.doel;
+    const gekozen = pagina && pagina.soort === "kamer" && pagina.id === r.id;
+    return `<button type="button" class="kamer-tegel${r.actie === "heating" ? " warm" : ""}${r.bereikbaar ? "" : " weg"}${gekozen ? " gekozen" : ""}" data-a="kamer" data-id="${esc(r.id)}" style="${tempStijl(r.temp)}"
+        aria-label="${esc(t("kl.tegel_aria", { naam: r.naam, temp: graden(r.temp), doel: graden(doel), vocht: procent(r.vocht) }))}">
+      <span class="kt-verd">${esc(r.verdieping || "")}</span>
+      <b class="kt-naam2">${esc(r.naam)}</b>
+      <span class="kt-temp2">${graden(r.temp)}</span>
+      <span class="kt-voet"><span>${r.bereikbaar ? (r.modus === "off" ? esc(t("kl.uit")) : `${r.actie === "heating" ? "▲ " : ""}${esc(t("kl.doel_kort"))} ${graden(doel)}`) : esc(t("th.onbereikbaar"))}</span>
+        <span class="kt-vocht">${r.vocht != null ? DRUPPEL + procent(r.vocht) : ""}</span></span>
+    </button>`;
+  }).join("") + `<p class="note pad-l breed">${esc(t("kl.uitleg2"))}</p>`;
+}
+
+function kamerPagina(r) {
+  if (!r) return paginaKop(t("tab.klimaat"), "–", "");
+  const doel = wachtTemp[r.id] ?? r.doel ?? r.temp ?? 20;
+  const uit = r.modus === "off" || !r.bereikbaar;
+  const pct = (v) => ((v - r.min) / Math.max(0.1, r.max - r.min) * 100).toFixed(1);
+  const verloop = [r.min, (r.min + r.max) / 2, r.max].map((v) => { const c = tempKleur(v); return `rgb(${c})`; });
+  return paginaKop(t("tab.klimaat"), r.naam, [r.verdieping, kamerStatus(r)].filter(Boolean).join(" · "))
+    + `<section class="kamer-groot" style="${tempStijl(r.temp)}">
+        <div class="stat"><span>${THERMO} ${esc(t("kl.nu"))}</span><b>${graden(r.temp)}</b></div>
+        <div class="stat"><span>${DRUPPEL} ${esc(t("weer.luchtvochtigheid_kort"))}</span><b>${procent(r.vocht)}</b></div>
+        <div class="stat"><span>${esc(t("kl.ingesteld"))}</span><b>${graden(r.doel)}</b></div>
+      </section>
+      <section class="card">
+        <h2>${esc(t("kl.gewenst"))}</h2>
+        <b class="doel-groot" id="kp-doel">${graden(doel)}</b>
+        <input type="range" class="schuif temp-schuif" data-pa="temp" data-id="${esc(r.id)}" min="${r.min}" max="${r.max}" step="${r.stap}" value="${doel}"
+          style="--v:${pct(doel)}%;--verloop:linear-gradient(90deg, ${verloop.join(", ")})" aria-label="${esc(t("kl.gewenst"))}" ${uit ? "disabled" : ""}>
+        <div class="schuif-as"><span>${graden(r.min)}</span><span>${graden(r.max)}</span></div>
+        <p class="note">${esc(t(uit ? (r.bereikbaar ? "kl.staat_uit" : "th.onbereikbaar") : "kl.schuif_uitleg", { stap: fmtGetal(r.stap, 1) }))}</p>
+      </section>`;
 }
 
 function stapTemp(id, richting) {
   const r = thuisData.klimaat.find((x) => x.id === id);
   if (!r) return;
   const huidig = wachtTemp[id] ?? r.doel ?? r.temp ?? 20;
-  const nieuw = Math.min(Math.max(Math.round((huidig + richting * r.stap) / r.stap) * r.stap, r.min), r.max);
+  zetTemp(id, Math.min(Math.max(Math.round((huidig + richting * r.stap) / r.stap) * r.stap, r.min), r.max));
+}
+function zetTemp(id, nieuw) {
   wachtTemp[id] = nieuw;
   tekenThuisTab();
-  later("temp:" + id, 800, async () => {
+  later("temp:" + id, 300, async () => {
     await actie({ soort: "temperatuur", id, waarde: nieuw });
     setTimeout(() => { delete wachtTemp[id]; }, 3500);
   });
@@ -354,11 +467,22 @@ function zetGroep(id, aan) {
 
 function tekenZonwering() {
   tekenWeer("zw-weer");
+  if (pagina && pagina.scherm === "zonwering") tekenPagina();
   const main = $("zw-main");
   const d = thuisData && thuisData.ok ? thuisData : null;
   if (!d) return leegKaart(main);
   const zw = d.zonwering;
   let html = "";
+  if (!zw.gordijnen.length) html += `<p class="card leeg">${esc(t("zw.geen"))}</p>`;
+  else html += `<div class="gordijn-tegels">` + zw.gordijnen.map((g) => {
+    const s = railStand(g);
+    const gekozen = pagina && pagina.soort === "gordijn" && pagina.id === g.sleutel;
+    return `<button type="button" class="card gordijn-tegel${gekozen ? " gekozen" : ""}${g.bereikbaar ? "" : " weg"}" data-a="gordijn" data-id="${esc(g.sleutel)}">
+      <b class="gt-naam">${esc(g.naam)}</b>${raam(s.rail, s.product)}
+      <span class="gt-standen">${esc(t("zw.rail"))} <b>${procent(s.rail)}</b><br>${esc(t("zw.product"))} <b>${procent(s.product)}</b></span>
+      <span class="badge ${g.bereikbaar ? "ok" : "fout"}">${esc(t(g.bereikbaar ? "zw.bereikbaar" : "th.onbereikbaar"))}</span>
+    </button>`;
+  }).join("") + `</div>`;
   if (zw.scenes.length) {
     html += `<section class="card breed" aria-label="${esc(t("zw.scenes"))}"><h2>${esc(t("zw.scenes"))}</h2><div class="scenes">`
       + zw.scenes.map((s) => {
@@ -367,26 +491,31 @@ function tekenZonwering() {
           <span>${esc(s.naam)}</span>${s.bezig ? `<span class="bezig" aria-label="${esc(t("zw.bezig"))}"></span>` : ""}</button>`;
       }).join("") + `</div>${zw.kan_herkennen ? `<p class="note info">${INFO}${esc(t(zw.actief ? (zw.herkend ? "zw.herkend" : "zw.bezig_naar") : "zw.eigen_stand", { naam: zw.actief || "" }))}</p>` : zw.helper ? "" : `<p class="note">${esc(t("zw.geen_helper"))}</p>`}</section>`;
   }
-  if (!zw.gordijnen.length) html += `<p class="card leeg">${esc(t("zw.geen"))}</p>`;
-  html += zw.gordijnen.map((g) => {
-    const s = railStand(g);
-    const rij = (label, hint, id, waarde, op, neer) => `<div class="rail-rij">
-        <div class="stack groei"><span class="note">${esc(label)}</span><b>${procent(waarde)}</b><small>${esc(hint)}</small></div>
-        <button type="button" class="rond" data-a="rail" data-id="${esc(id)}" data-delta="${op}" aria-label="${esc(t("zw.omhoog", { naam: g.naam, rail: label }))}" ${id && g.bereikbaar ? "" : "disabled"}>${PIJL_OP}</button>
-        <button type="button" class="rond" data-a="rail" data-id="${esc(id)}" data-delta="${neer}" aria-label="${esc(t("zw.omlaag", { naam: g.naam, rail: label }))}" ${id && g.bereikbaar ? "" : "disabled"}>${PIJL_NEER}</button>
-      </div>`;
-    return `<section class="card" aria-label="${esc(g.naam)}">
-      <div class="row"><h2 class="naam-groot">${esc(g.naam)}</h2><span class="badge ${g.bereikbaar ? "ok" : "fout"}">${esc(t(g.bereikbaar ? "zw.bereikbaar" : "th.onbereikbaar"))}</span></div>
-      <div class="gordijn">${raam(s.rail, s.product)}
-        <div class="stack groei rails">
-          ${rij(t("zw.rail"), t("zw.vanaf_boven"), g.boven_id, s.rail, -5, 5)}
-          ${rij(t("zw.product"), t("zw.vanaf_onder"), g.onder_id, s.product, 5, -5)}
-        </div>
-      </div>
-    </section>`;
-  }).join("");
-  html += `<p class="note pad-l breed">${esc(t("zw.uitleg"))}</p>`;
+  html += `<p class="note pad-l breed">${esc(t("zw.uitleg2"))}</p>`;
   main.innerHTML = html;
+}
+
+function gordijnPagina(g) {
+  if (!g) return paginaKop(t("tab.zonwering"), "–", "");
+  const s = railStand(g);
+  const schuif = (label, hint, id, waarde, links, rechts, soort) => `<div class="rail-schuif">
+      <div class="row"><b>${esc(label)}</b><span class="note">${esc(hint)} · ${esc(t("zw.nu", { pct: procent(soort === "rail" ? g.rail : g.product) }))}</span></div>
+      <div class="schuif-wrap"><span class="bubbel" hidden></span>
+        <input type="range" class="schuif ${soort}" data-pa="rail" data-soort="${soort}" data-id="${esc(id)}" min="0" max="100" step="1" value="${waarde ?? 0}" style="--v:${waarde ?? 0}%"
+          aria-label="${esc(label)}" ${id && g.bereikbaar ? "" : "disabled"}></div>
+      <div class="schuif-as"><span>${esc(links)}</span><span>${esc(rechts)}</span></div>
+    </div>`;
+  return paginaKop(t("tab.zonwering"), g.naam, t(g.bereikbaar ? "zw.bereikbaar" : "th.onbereikbaar"))
+    + `<section class="card gordijn-groot">${raam(s.rail, s.product)}
+        <p class="note center" id="gp-nu">${esc(t("zw.nu_beide", { rail: procent(g.rail), product: procent(g.product) }))}</p>
+        <p class="center gp-straks" id="gp-straks" hidden></p></section>
+      <section class="card">
+        <h2>${esc(t("zw.stand"))}</h2>
+        ${schuif(t("zw.rail"), t("zw.vanaf_boven"), g.boven_id, s.rail, t("zw.boven0"), t("zw.onder100"), "rail")}
+        <div class="lijn"></div>
+        ${schuif(t("zw.product"), t("zw.vanaf_onder"), g.onder_id, s.product, t("zw.dicht0"), t("zw.open100"), "product")}
+        <p class="note">${esc(t("zw.schuif_uitleg"))}</p>
+      </section>`;
 }
 
 function stapRail(id, delta) {
@@ -394,12 +523,54 @@ function stapRail(id, delta) {
   if (!g) return;
   const s = railStand(g);
   const huidig = id === g.boven_id ? s.rail : s.product;
-  const nieuw = Math.min(Math.max(Math.round(((huidig ?? 0) + delta) / 5) * 5, 0), 100);
+  zetRail(id, Math.min(Math.max(Math.round(((huidig ?? 0) + delta) / 5) * 5, 0), 100));
+}
+function zetRail(id, nieuw) {
   wachtRail[id] = nieuw;
   tekenThuisTab();
-  later("rail:" + id, 1000, async () => {
+  later("rail:" + id, 200, async () => {
     await actie({ soort: "rail", id, waarde: nieuw });
-    setTimeout(() => { delete wachtRail[id]; }, 8000); // bluetooth: de nieuwe stand komt wat later binnen
+    // de app probeert het zelf tot 3 keer; tot die tijd de gekozen stand laten zien
+    setTimeout(() => { if (wachtRail[id] === nieuw) delete wachtRail[id]; }, 30000);
+  });
+}
+
+/* Schuiven op een detailpagina: live laten zien waar het naartoe gaat, versturen bij loslaten */
+function schuifInvoer(k) {
+  k.style.setProperty("--v", ((k.value - k.min) / (k.max - k.min) * 100).toFixed(1) + "%");
+  if (k.dataset.pa === "temp") { $("kp-doel").textContent = graden(Number(k.value)); return; }
+  const wrap = k.closest(".schuif-wrap");
+  const b = wrap.querySelector(".bubbel");
+  b.hidden = false;
+  b.textContent = "→ " + k.value + "%";
+  b.style.left = `calc(${(k.value / 100 * 100).toFixed(1)}% + ${(14 - k.value * 0.28).toFixed(1)}px)`;
+  const g = thuisData.zonwering.gordijnen.find((x) => x.sleutel === pagina.id);
+  if (!g) return;
+  const rail = Number(document.querySelector('#zw-detail input[data-soort="rail"]').value);
+  const product = Number(document.querySelector('#zw-detail input[data-soort="product"]').value);
+  const r = document.querySelector("#zw-detail .gordijn-groot .raam");
+  if (r) r.outerHTML = raam(rail, product);
+  const straks = $("gp-straks");
+  straks.hidden = false;
+  straks.textContent = t("zw.straks", { rail: (k.dataset.soort === "rail" ? t("zw.rail") : t("zw.product")).toLowerCase(), pct: k.value + "%" });
+}
+function schuifLos(k) {
+  schuiftNu = false;
+  const v = Number(k.value);
+  if (k.dataset.pa === "temp") zetTemp(k.dataset.id, v);
+  else zetRail(k.dataset.id, v);
+}
+for (const id of ["kl-detail", "zw-detail"]) {
+  const el = $(id);
+  el.addEventListener("pointerdown", (e) => { if (e.target.matches("input[type=range]")) schuiftNu = true; });
+  el.addEventListener("input", (e) => { if (e.target.matches("input[type=range]")) { schuiftNu = true; schuifInvoer(e.target); } });
+  el.addEventListener("change", (e) => { if (e.target.matches("input[type=range]")) schuifLos(e.target); });
+  el.addEventListener("click", (e) => { if (e.target.closest('[data-a="sluit"]')) sluitPagina(); });
+}
+for (const id of ["kl-weer", "zw-weer"]) {
+  $(id).addEventListener("click", () => {
+    const d = thuisData && thuisData.ok ? thuisData : null;
+    if (d && d.weer && d.weer.verwachting && d.weer.verwachting.length) openPagina(id === "kl-weer" ? "klimaat" : "zonwering", "weer");
   });
 }
 
@@ -411,7 +582,9 @@ function klik(e) {
   const k = e.target.closest("[data-a]");
   if (!k || k.disabled || k.tagName === "INPUT") return;
   const a = k.dataset.a;
-  if (a === "temp") stapTemp(k.dataset.id, Number(k.dataset.delta));
+  if (a === "kamer") openPagina("klimaat", "kamer", k.dataset.id);
+  else if (a === "gordijn") openPagina("zonwering", "gordijn", k.dataset.id);
+  else if (a === "temp") stapTemp(k.dataset.id, Number(k.dataset.delta));
   else if (a === "rail") stapRail(k.dataset.id, Number(k.dataset.delta));
   else if (a === "groep") { const g = vindGroep(k.dataset.id); if (g) zetGroep(g.id, !groepStand(g).aan); }
   else if (a === "sheet") openSheet(k.dataset.id);
@@ -436,7 +609,7 @@ for (const id of ["kl-main", "li-main", "zw-main", "li-uit", "li-sheet-scenes"])
 $("li-uit").dataset.a = "alles_uit";
 $("li-sheet-sluit").addEventListener("click", sluitSheet);
 $("li-sheet-achter").addEventListener("click", sluitSheet);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") sluitSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { sluitSheet(); sluitPagina(); } });
 
 const liMain = $("li-main");
 liMain.addEventListener("pointerdown", (e) => { if (e.target.matches("input[type=range]")) schuiftNu = true; });
