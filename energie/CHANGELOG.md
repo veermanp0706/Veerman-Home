@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.2.1
+
+- Zonwering: het hulpscript `script.zonwering_gordijn` staat niet meer tussen de scènes.
+
 ## 1.2.0
 
 Ontwerp 4.

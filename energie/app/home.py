@@ -14,7 +14,7 @@ import time
 log = logging.getLogger("thuis")
 
 RAIL = re.compile(r"^cover\.(.+)_(top|bottom)_rail$")
-ZONWERING_SCRIPT = re.compile(r"^script\.zonwering_(?!zet$)\w+$")
+ZONWERING_SCRIPT = re.compile(r"^script\.zonwering_(?!(?:zet|gordijn)$)\w+$")
 SCENE_HELPER = "input_text.zonwering_scene"
 # Volgorde van de zonwering-scènes zoals in de PowerView-app; onbekende namen komen erachter
 SCENE_VOLGORDE = ["overdag 1", "overdag 2", "avond 1", "avond 2", "iemand naar binnen of buiten", "alles open", "alles dicht"]
