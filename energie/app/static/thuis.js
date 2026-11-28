@@ -195,6 +195,36 @@ function tekenWeer(id) {
   el.style.background = `linear-gradient(180deg, ${c[0]}, ${c[1]} 62%, ${c[2]})`;
 }
 
+/** Smalle weerregel voor Zonwering en Licht: alleen wat daar telt. Tik voor 7 dagen. */
+function tekenWeerStrook(id, voor) {
+  const el = $(id);
+  const d = thuisData && thuisData.ok ? thuisData : null;
+  const w = d && d.weer;
+  const soort = w ? w.icoon : "bewolkt";
+  const z = d && d.zon;
+  const toestand = w ? ((x) => (x.startsWith("weer.") ? w.toestand : x))(t("weer." + w.toestand)) : "";
+  let regel = "";
+  if (voor === "zonwering") {
+    regel = [z && z.onder ? t("weer.strook_onder", { tijd: tijdVan(z.onder) }) : "", w && w.wind_bft != null ? t("weer.strook_wind", { bft: w.wind_bft, richting: w.wind_richting || "" }) : ""].filter(Boolean).join(" · ");
+  } else if (z && z.op && z.onder) {
+    const nu = Date.now(), op = Date.parse(z.op), onder = Date.parse(z.onder);
+    if (onder > nu && onder < op) {
+      const min = Math.max(0, Math.round((onder - nu) / 60000));
+      const over = min >= 90 ? t("weer.over_uur", { n: Math.round(min / 60) }) : t("weer.over_min", { n: min });
+      regel = t("weer.strook_licht", { tijd: tijdVan(z.onder), over });
+    } else {
+      regel = t("weer.strook_op", { tijd: tijdVan(z.op) });
+    }
+  }
+  const c = LUCHT[soort] || LUCHT.bewolkt;
+  el.style.background = `linear-gradient(120deg, ${c[0]}, ${c[1]})`;
+  el.classList.toggle("klikbaar", !!(w && w.verwachting && w.verwachting.length));
+  el.setAttribute("aria-label", t("weer.strook_aria", { toestand, temp: graden(w ? w.temp : null) }));
+  el.innerHTML = `<i class="ws-glans" aria-hidden="true"></i><span class="hero weer-temp">${graden(w ? w.temp : d ? d.buiten : null)}</span>
+    <span class="ws-tekst"><b>${esc(toestand || t("weer.buiten"))}</b><span>${esc(regel)}</span></span>
+    <span class="ws-icoon" aria-hidden="true">${dagIcoon(soort)}</span><span class="ws-pijl" aria-hidden="true">›</span>`;
+}
+
 /** Kleur bij een temperatuur: 10° blauw → 25° rood (zelfde stappen als het ontwerp). */
 const TEMP_STOPS = [[10, [47, 111, 214]], [13.5, [141, 184, 238]], [17, [243, 231, 218]], [21, [242, 163, 107]], [25, [217, 68, 63]]];
 function tempKleur(v) {
@@ -276,7 +306,7 @@ const TERUG = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" strok
 const SLUIT = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 const DRUPPEL = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
 const THERMO = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>';
-const detailEl = (scherm) => $(scherm === "klimaat" ? "kl-detail" : "zw-detail");
+const detailEl = (scherm) => $({ klimaat: "kl-detail", zonwering: "zw-detail", licht: "li-detail" }[scherm]);
 
 function openPagina(scherm, soort, id) {
   if (pagina) sluitPagina(true);
@@ -357,7 +387,7 @@ function weerPagina(d) {
       <span class="note dag-extra">${DRUPPEL} ${x.regen == null ? "–" : fmtGetal(x.regen, x.regen < 10 ? 1 : 0) + " mm"}${x.regenkans != null ? " · " + Math.round(x.regenkans) + "%" : ""}${x.wind_bft != null ? ` · ${esc(t("weer.wind"))} ${x.wind_bft} Bft ${esc(x.wind_richting || "")}` : ""}</span>
     </div>`;
   }).join("");
-  return paginaKop(t(pagina.scherm === "klimaat" ? "tab.klimaat" : "tab.zonwering"), t("weer.titel"), d.adres || "")
+  return paginaKop(t("tab." + pagina.scherm), t("weer.titel"), d.adres || "")
     + `<section class="card"><h2>${esc(t("weer.komende"))}</h2>${rijen || `<p class="note">${esc(t("weer.geen_verwachting"))}</p>`}</section>`;
 }
 
@@ -444,6 +474,8 @@ function groepKaart(g) {
 }
 
 function tekenLicht() {
+  tekenWeerStrook("li-strook", "licht");
+  if (pagina && pagina.scherm === "licht") tekenPagina();
   const main = $("li-main");
   const d = thuisData && thuisData.ok ? thuisData : null;
   const li = d ? d.licht : null;
@@ -496,7 +528,7 @@ function zetGroep(id, aan) {
 /* ---------- Zonwering ---------- */
 
 function tekenZonwering() {
-  tekenWeer("zw-weer");
+  tekenWeerStrook("zw-strook", "zonwering");
   if (pagina && pagina.scherm === "zonwering") tekenPagina();
   const main = $("zw-main");
   const d = thuisData && thuisData.ok ? thuisData : null;
@@ -590,17 +622,17 @@ function schuifLos(k) {
   if (k.dataset.pa === "temp") zetTemp(k.dataset.id, v);
   else zetRail(k.dataset.id, v);
 }
-for (const id of ["kl-detail", "zw-detail"]) {
+for (const id of ["kl-detail", "zw-detail", "li-detail"]) {
   const el = $(id);
   el.addEventListener("pointerdown", (e) => { if (e.target.matches("input[type=range]")) schuiftNu = true; });
   el.addEventListener("input", (e) => { if (e.target.matches("input[type=range]")) { schuiftNu = true; schuifInvoer(e.target); } });
   el.addEventListener("change", (e) => { if (e.target.matches("input[type=range]")) schuifLos(e.target); });
   el.addEventListener("click", (e) => { if (e.target.closest('[data-a="sluit"]')) sluitPagina(); });
 }
-for (const id of ["kl-weer", "zw-weer"]) {
+for (const [id, scherm] of [["kl-weer", "klimaat"], ["zw-strook", "zonwering"], ["li-strook", "licht"]]) {
   $(id).addEventListener("click", () => {
     const d = thuisData && thuisData.ok ? thuisData : null;
-    if (d && d.weer && d.weer.verwachting && d.weer.verwachting.length) openPagina(id === "kl-weer" ? "klimaat" : "zonwering", "weer");
+    if (d && d.weer && d.weer.verwachting && d.weer.verwachting.length) openPagina(scherm, "weer");
   });
 }
 

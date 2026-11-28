@@ -28,7 +28,7 @@ Eén app voor je huis: energie (Enphase-zonnepanelen en -batterij, met de echte 
 
 ## Enphase-instellingen en vergelijkingen
 
-De app kan de batterij niet zelf instellen. Leg in **Instellingen → Enphase-instellingen** vast wat er in de Enphase-app staat: de modus (Zelfverbruik of AI-optimalisatie), het laden van het net en de reserve, met de eerste dag waarop het zo stond. Het advies, ‘Hoe goed is het advies?’ en de vergelijkingen hieronder rekenen met die instellingen, ook als je een advies niet opvolgt. Als de gateway de modus doorgeeft, laat de app zien of die overeenkomt.
+De app kan de batterij niet zelf instellen. Leg in **Instellingen → Stroom → Enphase-instellingen** vast wat er in de Enphase-app staat: de modus (Zelfverbruik of AI-optimalisatie), het laden van het net en de reserve, met de eerste dag waarop het zo stond. Het advies, ‘Hoe goed is het advies?’ en de vergelijkingen hieronder rekenen met die instellingen, ook als je een advies niet opvolgt. Als de gateway de modus doorgeeft, laat de app zien of die overeenkomt.
 
 Op **Stroom → Inzicht**:
 

@@ -1296,21 +1296,28 @@ $("m-test").addEventListener("click", async () => {
 /* ---------- Navigatie ---------- */
 
 // Hoofdmenu: Stroom · Klimaat · Licht · Zonwering · Instellingen. Stroom heeft drie tabbladen.
-const ENERGIE = ["overzicht", "prijzen", "inzicht", "systeem"];
-const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "prijzen", thuis: "overzicht" };
-const TABS = [...ENERGIE, "klimaat", "licht", "zonwering", "instellingen"];
-let laatsteEnergie = "overzicht";
-try { const e = localStorage.getItem("energie"); const v = OUD[e] || e; if (ENERGIE.includes(v)) laatsteEnergie = v; } catch (e) { /* geen opslag */ }
-
+// Drie werelden met elk drie onderdelen; de app onthoudt per wereld waar je was
+const GROEPEN = {
+  energie: ["overzicht", "prijzen", "inzicht"],
+  huis: ["klimaat", "zonwering", "licht"],
+  instellingen: ["instellingen", "inst-stroom", "systeem"],
+};
+const ENERGIE = GROEPEN.energie;
+const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "prijzen", thuis: "klimaat" };
+const TABS = Object.values(GROEPEN).flat();
+const laatste = { energie: "overzicht", huis: "klimaat", instellingen: "instellingen" };
+for (const g of Object.keys(GROEPEN)) {
+  try { const v = localStorage.getItem("laatste-" + g) || (g === "energie" ? localStorage.getItem("energie") : null);
+    if (GROEPEN[g].includes(OUD[v] || v)) laatste[g] = OUD[v] || v; } catch (e) { /* geen opslag */ }
+}
 function hoofdVan(naam) {
-  if (ENERGIE.includes(naam)) return "energie";
-  if (naam === "instellingen") return "instellingen";
-  return naam;
+  return Object.keys(GROEPEN).find((g) => GROEPEN[g].includes(naam)) || "energie";
 }
 
 function toon(naam) {
   if (OUD[naam]) naam = OUD[naam];
-  if (naam === "energie") naam = laatsteEnergie;
+  if (GROEPEN[naam] && !GROEPEN[naam].includes(naam)) naam = laatste[naam];
+  if (!TABS.includes(naam)) naam = "overzicht";
   tab = naam;
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "scherm-" + naam;
   const actief = hoofdVan(naam);
@@ -1325,13 +1332,15 @@ function toon(naam) {
   if (naam === "inzicht") verversInzicht();
   if (naam === "overzicht") { sluitDetail(); verversHistorie(); verversSysteem(); laadAdvies().then(() => laatsteSysteem && tekenSysteem(laatsteSysteem)); }
   if (naam === "systeem") { verversSysteem(); verversStatus(); }
-  if (naam === "instellingen") { pasTaalToe(); if (!laatsteStatus) verversStatus(); laadMeldingen(); laadAdvies().then(vulAdviesInstellingen); }
+  if (naam === "instellingen") { pasTaalToe(); if (!laatsteStatus) verversStatus(); laadMeldingen(); }
+  if (naam === "inst-stroom") laadAdvies().then(vulAdviesInstellingen);
   if (typeof thuisGetoond === "function") thuisGetoond(naam);
-  if (ENERGIE.includes(naam)) { laatsteEnergie = naam; try { localStorage.setItem("energie", naam); } catch (e) { /* geen opslag */ } }
+  laatste[actief] = naam;
+  try { localStorage.setItem("laatste-" + actief, naam); } catch (e) { /* geen opslag */ }
   if (TABS.includes(naam)) { try { localStorage.setItem("scherm", naam); } catch (e) { /* geen opslag */ } }
 }
 
-document.querySelectorAll(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => toon(b.dataset.tab)));
+document.querySelectorAll(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => toon(laatste[b.dataset.tab] || b.dataset.tab)));
 document.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => toon(b.dataset.sub)));
 document.querySelectorAll("[data-dag]").forEach((b) =>
   b.addEventListener("click", () => {

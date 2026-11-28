@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 1.5.0
+
+Ontwerp 7: een rustigere indeling.
+
+- Onderin nog drie knoppen: Stroom, Huis en Instellingen. Elk heeft drie onderdelen bovenin, en de app onthoudt per knop waar je het laatst was.
+- Stroom: Overzicht, Prijzen en Inzicht.
+- Huis: Klimaat, Zonwering en Licht. Het grote weerblok staat bij Klimaat; Zonwering en Licht hebben een smalle weerregel (zon onder en wind, of hoe lang het nog licht is). Tik erop voor 7 dagen.
+- Instellingen: Algemeen (weergave, taal, woning, meldingen), Stroom (Enphase-instellingen en de panelen voor het advies) en Systeem (panelen, batterij, gateway; stond eerst bij Stroom).
+- iPad: de zijbalk heeft drie groepen met elk drie onderdelen.
+
 ## 1.4.0
 
 Ontwerp 6.
