@@ -43,8 +43,21 @@ async function vulAdres() {
     const veld = $("i-adres");
     if (document.activeElement !== veld) veld.value = d.adres_eigen || "";
     veld.placeholder = d.adres || "";
+    const bronnen = d.weerbronnen || [];
+    const keus = $("i-weer");
+    keus.innerHTML = `<option value="">${esc(t("inst.weer_auto", { naam: d.weer ? (bronnen.find((b) => b.id === d.weer.id) || {}).naam || d.weer.id : "–" }))}</option>`
+      + bronnen.map((b) => `<option value="${esc(b.id)}">${esc(b.naam)}</option>`).join("");
+    keus.value = d.weer_keus || "";
+    $("i-weer-tip").hidden = bronnen.some((b) => b.id.includes("buienradar"));
   } catch (e) { /* later */ }
 }
+$("i-weer").addEventListener("change", async (e) => {
+  try {
+    await fetch("api/thuis/instellingen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ weer: e.target.value }) });
+    thuisData = null;
+    vulAdres();
+  } catch (err) { melding(t("th.actie_mis", { fout: err.message })); }
+});
 $("i-adres").addEventListener("change", async (e) => {
   try {
     await fetch("api/thuis/instellingen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ adres: e.target.value }) });
@@ -272,7 +285,7 @@ function groepStand(g) {
   return { aan: w.aan ?? g.aan, helderheid: w.helderheid ?? g.helderheid };
 }
 
-/** Raampje met de stof tussen de middelste rail (vanaf boven) en de onderste rail (vanaf onder). */
+/** Raampje met de stof tussen de bovenste rail (vanaf boven) en de onderste rail (vanaf onder). */
 function raam(rail, product) {
   const boven = Math.min(Math.max(rail ?? 0, 0), 100);
   const onder = Math.min(Math.max(100 - (product ?? 100), boven), 100);

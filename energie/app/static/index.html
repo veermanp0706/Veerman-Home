@@ -416,6 +416,9 @@
       <section class="card list" aria-labelledby="kop-woning">
         <label class="keuze rij"><span class="stack"><b data-t="inst.adres">Adres</b><small data-t="inst.adres_uitleg">Staat bovenaan bij Klimaat en Zonwering</small></span>
           <input type="text" id="i-adres" class="veld" autocomplete="off" maxlength="80"></label>
+        <label class="keuze rij"><span class="stack"><b data-t="inst.weerbron">Weerbron</b><small data-t="inst.weerbron_uitleg">Waar het weer en de 7-daagse verwachting vandaan komen</small></span>
+          <select id="i-weer"></select></label>
+        <p class="note pad-y" id="i-weer-tip" data-t="inst.weerbron_tip" hidden>Tip: voeg in Home Assistant de integratie Buienradar toe (gratis, geen account). Die gebruikt metingen van het dichtstbijzijnde KNMI-weerstation, dus regen is ook echt regen. Kies hem daarna hier.</p>
       </section>
 
       <h2 class="sectie" id="kop-meldingen" data-t="inst.meldingen">Meldingen</h2>

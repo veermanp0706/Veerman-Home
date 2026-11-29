@@ -62,7 +62,7 @@ de app vindt de apparaten zelf:
   Hue-scènes (`scene.*`) staan bovenaan.
 - **Zonwering**: zonweringen met twee rails (`cover.*_top_rail` en `cover.*_bottom_rail`) en de
   scènes uit de scripts `script.zonwering_*`. De actieve scène staat in de tekst-helper
-  `input_text.zonwering_scene`. Percentages zoals in PowerView: de middelste rail vanaf boven,
-  het product (onderste rail) vanaf onder.
+  `input_text.zonwering_scene`. Percentages zoals in PowerView: de bovenste rail vanaf boven,
+  de onderste rail vanaf onder.
 
 Werken deze schermen niet, controleer dan of **Home Assistant API** aan staat bij de app.

@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.5.3
+
+- Zonwering: ‘Middelste rail’ en ‘Product’ heten nu ‘Bovenste rail’ en ‘Onderste rail’.
+- Weer: kies zelf de weerbron (Instellingen → Algemeen → Woning → Weerbron). Staat Buienradar in Home Assistant, dan kiest de app die automatisch; die gebruikt metingen van het dichtstbijzijnde KNMI-weerstation. Eerder pakte de app de eerste weerbron op alfabet, meestal ‘Forecast Thuis’ van het Noorse Met.no.
+
 ## 1.5.2
 
 - Inzicht: ‘Hoe goed is het advies?’ heet nu ‘Wat had het nachtadvies opgeleverd?’, met een duidelijkere uitleg en het aantal nagerekende dagen.

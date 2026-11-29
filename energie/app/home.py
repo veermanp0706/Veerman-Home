@@ -163,6 +163,10 @@ class Home:
     def bewaar(self, nieuw):
         if "adres" in nieuw:
             self.cfg["adres"] = str(nieuw.get("adres") or "").strip()[:80]
+        if "weer" in nieuw:
+            w = str(nieuw.get("weer") or "")
+            self.cfg["weer"] = w if w.startswith("weather.") else ""
+            self._verw_t = 0
         if self._pad:
             with open(self._pad, "w") as f:
                 json.dump(self.cfg, f)
@@ -189,14 +193,30 @@ class Home:
             "zon": self._zon(st),
             "buiten": self._buiten(st),
             "weer": self._weer(st),
+            "weerbronnen": self._weerbronnen(st),
+            "weer_keus": self.cfg.get("weer") or "",
             "klimaat": self._klimaat(st, ar),
             "licht": self._licht(st, ar),
             "zonwering": self._zonwering(st),
         }
 
+    @staticmethod
+    def _weerbronnen(st):
+        return [{"id": eid, "naam": (s.get("attributes") or {}).get("friendly_name") or eid}
+                for eid, s in sorted(st.items()) if eid.startswith("weather.") and s.get("state") not in ("unavailable", "unknown")]
+
+    def _weer_id(self, st):
+        """De gekozen weerbron; anders Buienradar als die er is (KNMI-metingen dichtbij), anders de eerste."""
+        bronnen = [b["id"] for b in self._weerbronnen(st)]
+        keus = self.cfg.get("weer")
+        if keus in bronnen:
+            return keus
+        return next((b for b in bronnen if "buienradar" in b), bronnen[0] if bronnen else None)
+
     def _weer(self, st):
+        gekozen = self._weer_id(st)
         for eid, s in sorted(st.items()):
-            if not eid.startswith("weather.") or s.get("state") in ("unavailable", "unknown"):
+            if eid != gekozen:
                 continue
             a = s.get("attributes") or {}
             wind = self._getal(a.get("wind_speed"))
@@ -269,10 +289,8 @@ class Home:
             return None
 
     def _buiten(self, st):
-        for eid, s in st.items():
-            if eid.startswith("weather.") and s.get("state") not in ("unavailable", "unknown"):
-                return self._getal((s.get("attributes") or {}).get("temperature"))
-        return None
+        eid = self._weer_id(st)
+        return self._getal(((st.get(eid) or {}).get("attributes") or {}).get("temperature")) if eid else None
 
     def _klimaat(self, st, ar):
         vocht_per_ruimte = {}
@@ -627,7 +645,10 @@ class DemoHome(Home):
                 self._areas[eid] = area
 
         zet("sun.sun", "above_horizon", next_rising="2026-11-27T07:24:00+00:00", next_setting="2026-11-26T15:37:00+00:00")
-        zet("weather.forecast_home", "partlycloudy", temperature=7.8, humidity=86, wind_speed=24.1, wind_speed_unit="km/h", wind_bearing=225)
+        zet("weather.forecast_home", "partlycloudy", temperature=7.8, humidity=86, wind_speed=24.1, wind_speed_unit="km/h", wind_bearing=225,
+            friendly_name="Forecast Thuis")
+        zet("weather.buienradar", "rainy", temperature=6.4, humidity=93, wind_speed=5.2, wind_speed_unit="m/s", wind_bearing=230,
+            friendly_name="Buienradar")
         self._floors = [
             {"naam": "Begane grond", "ruimtes": ["Schuur", "Meterkast", "Keuken", "Eettafel", "Woonkamer", "Achtertuin"]},
             {"naam": "Eerste verdieping", "ruimtes": ["Badkamer", "Slaapkamer Lotte", "Slaapkamer Sander", "Logeerkamer"]},
