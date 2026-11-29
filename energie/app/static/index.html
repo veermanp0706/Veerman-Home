@@ -242,12 +242,12 @@
     </nav>
     <main class="pa-grid inzicht-grid">
       <section class="card" id="hoe-goed" data-t-aria="adv.hoe_goed" aria-label="Hoe goed is het advies">
-        <h2 data-t="adv.hoe_goed">Hoe goed is het advies?</h2>
+        <h2 data-t="adv.hoe_goed">Wat had het nachtadvies opgeleverd?</h2>
         <div class="grid2">
-          <div class="stat"><span data-t="adv.bespaard_maand">Deze maand bespaard</span><b class="c-bat" id="a-ev-euro">–</b><small data-t="adv.tov_schema">t.o.v. je vaste schema</small></div>
-          <div class="stat"><span data-t="adv.zonverwachting">Zonverwachting</span><b id="a-ev-zon">–</b><small data-t="adv.afwijking">gemiddelde afwijking</small></div>
+          <div class="stat"><span data-t="adv.bespaard_maand">Deze maand</span><b class="c-bat" id="a-ev-euro">–</b><small id="a-ev-dagen">–</small></div>
+          <div class="stat"><span data-t="adv.zonverwachting">Zonverwachting</span><b id="a-ev-zon">–</b><small data-t="adv.afwijking">zat er gemiddeld naast</small></div>
         </div>
-        <p class="note" data-t="adv.ev_uitleg">De app rekent elke afgelopen dag opnieuw door met wat er echt gebeurde, en vergelijkt het advies met je vaste schema. De zonverwachting wordt bijgesteld aan de werkelijke opbrengst van je panelen.</p>
+        <p class="note" data-t="adv.ev_uitleg">Elke dag rekent de app de afgelopen dag na met je echte verbruik, zon en prijzen. Twee keer: met het nachtadvies van die dag, en met je eigen schema zoals vastgelegd in Instellingen → Stroom. Het verschil telt hier op: zoveel had je bespaard als je elk advies had opgevolgd. Volgde je het advies, dan is het verschil die dag nul.</p>
       </section>
       <section class="card tik" id="vs-kaart" role="button" tabindex="0" data-pagina="vast" hidden></section>
       <section class="card tik" id="ai-kaart" role="button" tabindex="0" data-pagina="ai" hidden></section>
@@ -474,6 +474,15 @@
       </section>
       <h2 class="sectie" id="kop-en-log" data-t="en.geschiedenis">Eerder vastgelegd</h2>
       <section class="card list" aria-labelledby="kop-en-log" id="en-log"></section>
+
+      <h2 class="sectie" id="kop-vast" data-t="vt.titel">Vergelijken met een vast contract</h2>
+      <section class="card list" aria-labelledby="kop-vast">
+        <label class="keuze rij"><span class="stack"><b data-t="c27.a_tarief">Stroomprijs</b><small data-t="c27.a_tarief_u">Per kWh, alles erin (incl. belasting)</small></span>
+          <input type="text" id="vt-tarief" class="veld" inputmode="decimal" placeholder="0,000"></label>
+        <label class="keuze rij"><span class="stack"><b data-t="c27.a_terug">Terugleververgoeding</b><small data-t="c27.a_terug_u">Per kWh, min eventuele terugleverkosten</small></span>
+          <input type="text" id="vt-terug" class="veld" inputmode="decimal" placeholder="0,000"></label>
+        <p class="note pad-y" data-t="vt.uitleg">Vul de bedragen in van een vast of variabel contract dat je overweegt. Stroom → Inzicht → Na 1 januari 2027 rekent dan uit wat dat contract zou kosten met jouw verbruik en zon. Laat leeg om niet te vergelijken.</p>
+      </section>
 
       <h2 class="sectie" id="kop-advies" data-t="adv.panelen">Zonnepanelen voor het advies</h2>
       <section class="card list" aria-labelledby="kop-advies" id="adv-inst">

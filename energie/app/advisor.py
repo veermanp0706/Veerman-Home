@@ -34,7 +34,7 @@ NACHT = (0, 7)           # laadschema valt tussen 00:00 en 07:00
 STANDAARD = {
     "schema_start": 2, "schema_eind": 4, "schema_limiet": 100,
     "azimut": 205, "helling": 30, "kwp": 3.33, "reserve": 5,
-    "c2027_tarief": 0.26, "c2027_terug": 0.05,   # aannames vast contract na 2027 (euro per kWh)
+    "vast_tarief": None, "vast_terug": None,   # vast contract om mee te vergelijken (euro per kWh), zelf in te vullen
 }
 MODI = ("zelfverbruik", "ai")   # zoals in de Enphase-app: Zelfconsumptie of AI-optimalisatie
 
@@ -90,11 +90,15 @@ class Advisor(threading.Thread):
         with self.lock:
             for k, v in nieuw.items():
                 # het laadschema en de reserve komen uit het logboek van Enphase-instellingen
+                if k in ("vast_tarief", "vast_terug"):
+                    if v is None or v == "":
+                        self.cfg[k] = None
+                    elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                        self.cfg[k] = max(0.0, min(2.0, float(v))) if k == "vast_tarief" else max(-1.0, min(2.0, float(v)))
+                    continue
                 if k in STANDAARD and not k.startswith("schema_") and k != "reserve" and isinstance(v, (int, float)) \
                         and not isinstance(v, bool):
                     self.cfg[k] = v
-            self.cfg["c2027_tarief"] = max(0.0, min(2.0, float(self.cfg["c2027_tarief"])))
-            self.cfg["c2027_terug"] = max(-1.0, min(2.0, float(self.cfg["c2027_terug"])))
             self._cache.pop("contract", None)
             self._bewaar()
         self.zon_t = 0  # dak gewijzigd: verwachting opnieuw ophalen

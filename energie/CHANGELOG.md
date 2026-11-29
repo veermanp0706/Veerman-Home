@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 1.5.2
+
+- Inzicht: ‘Hoe goed is het advies?’ heet nu ‘Wat had het nachtadvies opgeleverd?’, met een duidelijkere uitleg en het aantal nagerekende dagen.
+- Na 1 januari 2027: het vaste tarief vul je zelf in (Instellingen → Stroom → Vergelijken met een vast contract, of op de pagina zelf). Er staat geen aangenomen tarief meer; zonder tarief zie je alleen dynamisch.
+- Na 1 januari 2027: de periode toont de eerste en laatste dag met metingen, plus het aantal dagen.
+
 ## 1.5.1
 
 - De kop verspringt niet meer: hij is op elk scherm even hoog, ook bij Licht met de knop ‘Alles uit’.

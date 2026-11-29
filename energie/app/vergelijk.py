@@ -157,9 +157,9 @@ def contract_2027(adv, vandaag=None):
     vandaag = vandaag or dt.datetime.now(TZ).date()
     eerste = dt.date(vandaag.year, 1, 1)
     laatste = vandaag - dt.timedelta(days=1)
-    tarief, terug = float(adv.cfg["c2027_tarief"]), float(adv.cfg["c2027_terug"])
+    tarief, terug = adv.cfg.get("vast_tarief"), adv.cfg.get("vast_terug")
     uren, dagen = reeks(adv, eerste, laatste, regels_jaar=2027)
-    basis = {"van": dagen[0].isoformat() if dagen else eerste.isoformat(), "tot": laatste.isoformat(), "dagen": len(dagen),
+    basis = {"van": dagen[0].isoformat() if dagen else None, "tot": dagen[-1].isoformat() if dagen else None, "dagen": len(dagen),
              "aannames": {"tarief": tarief, "terug": terug}}
     if len(dagen) < 14:
         return {**basis, "status": "te_weinig"}
@@ -187,8 +187,10 @@ def contract_2027(adv, vandaag=None):
 
     dyn = sim(uren, laad)
     dyn_zonder = sim(uren, set())
-    vast_uren = [{**u, "allin": tarief, "terug": terug} for u in uren]
-    vast = sim(vast_uren, set())
+    vast = None
+    if tarief is not None:
+        vast_uren = [{**u, "allin": tarief, "terug": terug or 0.0} for u in uren]
+        vast = sim(vast_uren, set())
     # ter vergelijking: hetzelfde jaar met de regels van nu (saldering)
     nu_uren, _ = reeks(adv, eerste, laatste)
     nu_uren = [u for u in nu_uren if u["dag"] in set(dagen)]
@@ -200,13 +202,12 @@ def contract_2027(adv, vandaag=None):
     opties = [
         {"id": "dynamisch", "totaal": round(dyn[0], 2), "maand": pm(dyn[0])},
         {"id": "dynamisch_zonder", "totaal": round(dyn_zonder[0], 2), "maand": pm(dyn_zonder[0])},
-        {"id": "vast", "totaal": round(vast[0], 2), "maand": pm(vast[0])},
-    ]
+    ] + ([{"id": "vast", "totaal": round(vast[0], 2), "maand": pm(vast[0])}] if vast else [])
     beste = min(opties, key=lambda o: o["totaal"])
     return {
         **basis, "status": "ok", "opties": opties, "beste": beste["id"],
         # positief: dynamisch (met of zonder nachtladen, wat het goedkoopst was) is goedkoper dan vast
-        "verschil_maand": round(pm(vast[0]) - min(pm(dyn[0]), pm(dyn_zonder[0])), 2),
+        "verschil_maand": round(pm(vast[0]) - min(pm(dyn[0]), pm(dyn_zonder[0])), 2) if vast else None,
         "met_saldering": {"totaal": round(met_sal[0], 2), "maand": pm(met_sal[0])},
         "import_kwh": round(imp), "export_kwh": round(exp),
         "zon_kwh": round(sum(u["zon"] for u in uren)), "verbruik_kwh": round(sum(u["verbruik"] for u in uren)),

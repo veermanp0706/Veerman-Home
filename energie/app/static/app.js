@@ -929,6 +929,7 @@ function tekenAdvies() {
 function tekenEvaluatie() {
   const e = advies && advies.evaluatie;
   $("a-ev-euro").textContent = e && e.besparing_maand != null ? euro2(e.besparing_maand) : "–";
+  $("a-ev-dagen").textContent = e && e.dagen ? t("adv.over_dagen", { n: e.dagen }) : t("adv.nog_geen_dagen");
   $("a-ev-zon").textContent = e && e.zon_afwijking != null ? "± " + e.zon_afwijking + "%" : "–";
 }
 
@@ -936,6 +937,7 @@ function tekenEvaluatie() {
 function vulAdviesInstellingen() {
   const c = advies && advies.instellingen;
   vulEnphase();
+  vulVastTarief();
   if (!c) return;
   $("ai-kwp").value = c.kwp;
   $("ai-azimut").value = c.azimut;
@@ -943,10 +945,10 @@ function vulAdviesInstellingen() {
 }
 
 async function bewaarAdviesInstellingen(extra) {
-  const body = extra && extra.c2027_tarief != null ? extra : {
+  const body = extra && "vast_tarief" in extra ? extra : {
     kwp: parseFloat($("ai-kwp").value), azimut: parseInt($("ai-azimut").value, 10), helling: parseInt($("ai-helling").value, 10),
   };
-  for (const k of Object.keys(body)) if (!Number.isFinite(body[k])) delete body[k];
+  for (const k of Object.keys(body)) if (!Number.isFinite(body[k]) && !(k.startsWith("vast_") && body[k] === null)) delete body[k];
   try {
     const r = await fetch("api/advies/instellingen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (r.ok) { advies = await r.json(); adviesT = Date.now(); }
@@ -1115,13 +1117,15 @@ function tekenVergelijkKaarten() {
     if (c.status !== "ok") inhoud = `<p class="note">${esc(c.status === "fout" ? t("vs.fout") : t("c27.te_weinig"))}</p>`;
     else {
       const per = Object.fromEntries(c.opties.map((o) => [o.id, o]));
-      const kop = c.verschil_maand >= 1 ? t("c27.dyn_beter", { bedrag: euro2(c.verschil_maand) })
+      const kop = !per.vast ? t("c27.dyn_kop", { bedrag: euro2(Math.min(per.dynamisch.maand, per.dynamisch_zonder.maand)) })
+        : c.verschil_maand >= 1 ? t("c27.dyn_beter", { bedrag: euro2(c.verschil_maand) })
         : c.verschil_maand <= -1 ? t("c27.vast_beter", { bedrag: euro2(-c.verschil_maand) }) : t("c27.gelijk");
       inhoud = `<b class="vs-groot">${esc(kop)}</b>
         <div class="vs-twee"><span class="note">${esc(t("c27.dyn"))}</span><span>${esc(t("c27.met_schema"))}</span><b>${euro2(per.dynamisch.maand)}</b>
           <span class="note"></span><span>${esc(t("c27.zonder"))}</span><b>${euro2(per.dynamisch_zonder.maand)}</b>
-          <span class="note">${esc(t("c27.vast"))}</span><span>${esc(t("c27.vast_k", { tarief: euro(c.aannames.tarief, 2) }))}</span><b>${euro2(per.vast.maand)}</b></div>
-        <p class="note">${esc(t("c27.kaart_uitleg", { van: datumKort(c.van), tot: datumKort(c.tot) }))}</p>`;
+          ${per.vast ? `<span class="note">${esc(t("c27.vast"))}</span><span>${esc(t("c27.vast_k", { tarief: euro(c.aannames.tarief, 3) }))}</span><b>${euro2(per.vast.maand)}</b>`
+            : `<span class="note">${esc(t("c27.vast"))}</span><span class="c27-invullen">${esc(t("c27.vast_leeg"))}</span><b>–</b>`}</div>
+        <p class="note">${esc(t("c27.kaart_uitleg", { n: c.dagen, van: datumKort(c.van), tot: datumKort(c.tot) }))}</p>`;
     }
     kc.innerHTML = `<div class="row"><h2>${esc(t("c27.titel"))}</h2></div>${inhoud}`;
     kc.setAttribute("aria-label", t("c27.titel"));
@@ -1183,8 +1187,8 @@ function tekenPaPagina() {
     const c = v.contract;
     const kop = paginaKop(terug, t("c27.titel"), c && c.status === "ok" ? t("c27.sub", { van: datumKort(c.van), tot: datumKort(c.tot) }) : "");
     const aannames = `<section class="card list"><h2>${esc(t("c27.aannames"))}</h2>
-        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_tarief"))}</b><small>${esc(t("c27.a_tarief_u"))}</small></span><input id="c27-tarief" type="number" step="0.001" min="0" max="2" inputmode="decimal" value="${c ? c.aannames.tarief : ""}"></label>
-        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_terug"))}</b><small>${esc(t("c27.a_terug_u"))}</small></span><input id="c27-terug" type="number" step="0.001" min="-1" max="2" inputmode="decimal" value="${c ? c.aannames.terug : ""}"></label>
+        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_tarief"))}</b><small>${esc(t("c27.a_tarief_u"))}</small></span><input id="c27-tarief" type="number" step="0.001" min="0" max="2" inputmode="decimal" value="${c && c.aannames.tarief != null ? c.aannames.tarief : ""}" placeholder="0,000"></label>
+        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_terug"))}</b><small>${esc(t("c27.a_terug_u"))}</small></span><input id="c27-terug" type="number" step="0.001" min="-1" max="2" inputmode="decimal" value="${c && c.aannames.terug != null ? c.aannames.terug : ""}" placeholder="0,000"></label>
         <p class="note pad-y">${esc(t("c27.a_uitleg"))}</p></section>`;
     if (!c || c.status !== "ok") { el.innerHTML = kop + `<p class="card leeg">${esc(t("c27.te_weinig"))}</p>` + aannames; return; }
     const naam = { dynamisch: t("c27.r_dyn"), dynamisch_zonder: t("c27.r_dyn_zonder"), vast: t("c27.r_vast") };
@@ -1240,12 +1244,25 @@ $("pa-detail").addEventListener("click", async (e) => {
 });
 $("pa-detail").addEventListener("change", async (e) => {
   if (e.target.id !== "c27-tarief" && e.target.id !== "c27-terug") return;
-  const tarief = parseFloat($("c27-tarief").value), terug = parseFloat($("c27-terug").value);
-  if (!Number.isFinite(tarief) || !Number.isFinite(terug)) return;
-  await bewaarAdviesInstellingen({ c2027_tarief: tarief, c2027_terug: terug });
+  await bewaarVastTarief($("c27-tarief").value, $("c27-terug").value);
+});
+
+// Vast contract om mee te vergelijken (Instellingen → Stroom, en op de pagina Na 1 januari 2027)
+const getalOfNiets = (v) => { const x = parseFloat(String(v).replace(",", ".")); return Number.isFinite(x) ? x : null; };
+async function bewaarVastTarief(tarief, terug) {
+  await bewaarAdviesInstellingen({ vast_tarief: getalOfNiets(tarief), vast_terug: getalOfNiets(terug) });
+  vulVastTarief();
   await laadVergelijking(true);
   tekenVergelijkKaarten();
-});
+}
+function vulVastTarief() {
+  const c = advies && advies.instellingen;
+  if (!c) return;
+  for (const [id, k] of [["vt-tarief", "vast_tarief"], ["vt-terug", "vast_terug"]]) {
+    if (document.activeElement !== $(id)) $(id).value = c[k] != null ? String(c[k]).replace(".", ",") : "";
+  }
+}
+for (const id of ["vt-tarief", "vt-terug"]) $(id).addEventListener("change", () => bewaarVastTarief($("vt-tarief").value, $("vt-terug").value));
 
 /* ---------- Meldingen ---------- */
 
