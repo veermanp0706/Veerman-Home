@@ -777,7 +777,10 @@ const jaNee = (v, ja = "ja", nee = "nee") => (v === true ? t(ja) : v === false ?
 
 function tekenStatus(d) {
   laatsteStatus = d;
+  // Stip bij Instellingen (daar staat Systeem): geel = let op, roze = storing
   $("tab-melding").hidden = d.niveau === "ok";
+  $("tab-melding").classList.toggle("let_op", d.niveau !== "fout");
+  $("tab-melding").title = d.niveau === "ok" ? "" : t("status.stip");
   const ic = $("s-icoon");
   ic.className = "s-icoon " + d.niveau;
   ic.innerHTML = ICOON[d.niveau] || "";

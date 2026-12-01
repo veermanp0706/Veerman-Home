@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.5.4
+
+- De stip voor een systeemmelding staat nu bij Instellingen (waar Systeem sinds 1.5.0 staat), niet meer bij Stroom. Geel = let op, roze = storing.
+
 ## 1.5.3
 
 - Zonwering: ‘Middelste rail’ en ‘Product’ heten nu ‘Bovenste rail’ en ‘Onderste rail’.

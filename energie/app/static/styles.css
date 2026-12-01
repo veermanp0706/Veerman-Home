@@ -1118,3 +1118,5 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .kop-acties { display: flex; align-items: center; height: 40px; flex-shrink: 0; }
 .kop-acties .knop { min-height: 0; height: 36px; padding: 0 14px; display: inline-flex; align-items: center; font-size: 13.5px; }
 .c27-invullen { font-size: 12px; color: var(--stil); }
+
+.stip-melding.let_op { background: var(--zon); }

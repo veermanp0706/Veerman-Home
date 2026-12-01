@@ -633,6 +633,7 @@ const TEKSTEN = {
     "inst.weerbron_uitleg": "Waar het weer en de 7-daagse verwachting vandaan komen",
     "inst.weer_auto": "Automatisch ({naam})",
     "inst.weerbron_tip": "Tip: voeg in Home Assistant de integratie Buienradar toe (gratis, geen account). Die gebruikt metingen van het dichtstbijzijnde KNMI-weerstation, dus regen is ook echt regen. Kies hem daarna hier.",
+    "status.stip": "Systeem heeft een melding: kijk bij Instellingen → Systeem",
   },
 
   en: {
@@ -1266,6 +1267,7 @@ const TEKSTEN = {
     "inst.weerbron_uitleg": "Where the weather and 7-day forecast come from",
     "inst.weer_auto": "Automatic ({naam})",
     "inst.weerbron_tip": "Tip: add the Buienradar integration in Home Assistant (free, no account). It uses measurements from the nearest KNMI weather station. Then choose it here.",
+    "status.stip": "System has a notice: see Settings → System",
   },
 };
 
