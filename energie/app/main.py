@@ -19,13 +19,14 @@ import history
 import home
 import i18n
 import system
+import voorspelling
 from gateway import DemoGateway, Gateway
 from prices import PriceService
 from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.5.8"
+VERSION = "1.6.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -59,6 +60,7 @@ STATIC = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
     "/thuis.js": ("thuis.js", "text/javascript; charset=utf-8"),
+    "/voorspelling.js": ("voorspelling.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -419,6 +421,19 @@ def make_handler(app):
                         except Exception as e:
                             app.advisor.fout = str(e)
                     return self._json(app.advisor.api())
+                if path == "/api/voorspelling":
+                    if not app.advisor:
+                        return self._json({"fout": "gateway niet ingesteld"})
+                    if not app.advisor.plan:
+                        try:
+                            app.advisor.ververs()
+                        except Exception as e:
+                            app.advisor.fout = str(e)
+                    try:
+                        return self._json(voorspelling.bouw(app.advisor))
+                    except Exception as e:
+                        log.exception("voorspelling")
+                        return self._json({"fout": str(e)})
                 if path == "/api/advies/vergelijk":
                     if not app.advisor:
                         return self._json({"fout": "gateway niet ingesteld"})

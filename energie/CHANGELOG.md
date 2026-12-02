@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 1.6.0
+
+- Nieuw: **Stroom → Voorspelling**, in plaats van Prijzen en Inzicht. Stroom heeft nu twee onderdelen: Overzicht · Voorspelling.
+  - Bovenaan het advies voor vannacht, met een zin uitleg, wat de dag naar verwachting kost en wat het scheelt. Zijn de prijzen van morgen nog niet bekend, dan zie je de rest van vandaag.
+  - ‘Uur voor uur’ voor vandaag en morgen: prijs, verwacht verbruik en zon, en de lading van de batterij onder elkaar. Tik op een uur voor de details.
+  - ‘Zo gaat de batterij’: wanneer hij laadt, levert en op reserve staat.
+  - ‘Waar de voorspelling op rust’: je verbruik van de laatste 4 keer dezelfde weekdag, de zon en de prijzen.
+  - ‘Klopte het gisteren?’: wat de app verwachtte naast wat er echt gebeurde (vanaf de tweede dag).
+  - Beste moment voor apparaten, en onderaan ‘Verder vooruit kijken’: vast laadschema, 2027 en de AI-modus.
+
 ## 1.5.8
 
 - Historie: uren zonder eigen metingen worden beter gereconstrueerd als Home Assistant geen batterijgegevens heeft (zoals bij jou). De verbruiksteller van Enphase in Home Assistant telt dan zonder batterij en wordt niet meer gebruikt. In plaats daarvan:

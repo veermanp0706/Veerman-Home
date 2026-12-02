@@ -38,10 +38,9 @@
       <div class="kop-tekst"><h1 id="titel-overzicht" data-t="tab.stroom">Stroom</h1></div>
       <div class="kop-acties"><div class="live" id="live"><span class="dot"></span><span id="live-tekst" data-t="live.verbinden">Verbinden…</span></div></div>
     </div>
-    <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
+    <nav class="etabs glas twee" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
-      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
+      <button type="button" data-sub="voorspelling" data-t="et.voorspelling">Voorspelling</button>
     </nav>
     <header class="band">
       <div class="row end">
@@ -165,51 +164,52 @@
     </main>
   </section>
 
-  <!-- ENERGIE: PRIJZEN -->
-  <section class="screen" id="scherm-prijzen" aria-labelledby="titel-prijzen" hidden>
+  <!-- ENERGIE: VOORSPELLING -->
+  <section class="screen" id="scherm-voorspelling" aria-labelledby="titel-voorspelling" hidden>
     <div class="kop">
-      <div class="kop-tekst"><h1 id="titel-prijzen" data-t="tab.stroom">Stroom</h1></div>
+      <div class="kop-tekst"><h1 id="titel-voorspelling" data-t="tab.stroom">Stroom</h1></div>
       <div class="kop-acties"></div>
     </div>
-    <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
+    <nav class="etabs glas twee" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
-      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
+      <button type="button" data-sub="voorspelling" data-t="et.voorspelling">Voorspelling</button>
     </nav>
-    <header class="band">
-      <div class="row"><span class="sub" id="a-nacht"></span><span class="pil-klein" id="a-sinds" hidden></span></div>
-      <b class="adv-hero" id="a-kop">–</b>
-      <div class="tiles">
-        <div class="tile"><span data-t="adv.laden">Laden</span><b id="a-kwh">–</b></div>
-        <div class="tile"><span data-t="adv.gem_prijs">Gem. prijs</span><b id="a-prijs">–</b></div>
-        <div class="tile"><span data-t="adv.vs_schema">vs. je schema</span><b id="a-besparing">–</b></div>
-      </div>
+    <header class="band" id="vs-band">
+      <div class="row"><span class="sub" id="vs-label" data-t="vs2.advies_nacht">Advies voor vannacht</span><span class="pil-klein" id="vs-pil" hidden></span></div>
+      <b class="adv-hero" id="vs-kop">–</b>
+      <p class="band-uitleg" id="vs-uitleg"></p>
+      <div class="tiles" id="vs-tegels"></div>
     </header>
-    <main class="pa-grid">
-      <p class="card leeg" id="a-leeg" hidden></p>
-      <section class="card" id="p-grafiek" data-t-aria="prijs.peruur" aria-label="Prijs per uur">
-        <div class="row"><h2 data-t="prijs.peruur">Prijs per uur</h2><span class="note" data-t="prijs.allin">all-in per kWh</span></div>
+    <main class="vs-grid">
+      <p class="card leeg" id="vs-leeg" hidden></p>
+      <section class="card" id="vs-uur" data-t-aria="vs2.uur_voor_uur" aria-label="Uur voor uur">
+        <div class="row"><h2 data-t="vs2.uur_voor_uur">Uur voor uur</h2><span class="note" id="vs-uur-dag"></span></div>
         <div class="segment donker" role="group" data-t-aria="prijs.dagkiezen" aria-label="Dag kiezen">
-          <button type="button" data-dag="vandaag" aria-pressed="true" data-t="prijs.vandaag">Vandaag</button>
-          <button type="button" data-dag="morgen" aria-pressed="false" data-t="prijs.morgen">Morgen</button>
+          <button type="button" data-vdag="vandaag" aria-pressed="false" data-t="prijs.vandaag">Vandaag</button>
+          <button type="button" data-vdag="morgen" aria-pressed="false" data-t="prijs.morgen">Morgen</button>
         </div>
-        <p class="note" id="p-leeg" hidden></p>
-        <div class="grid3 prijs-mini" id="p-mini">
-          <div class="stat"><span data-t="prijs.goedkoopst">Goedkoopst</span><b class="c-goed" id="p-laag">–</b><small id="p-laag-uur"></small></div>
-          <div class="stat"><span data-t="prijs.gemiddeld">Gemiddeld</span><b id="p-gem">–</b><small data-t="prijs.heledag">hele dag</small></div>
-          <div class="stat"><span data-t="prijs.duurst">Duurst</span><b class="c-duur" id="p-hoog">–</b><small id="p-hoog-uur"></small></div>
-        </div>
-        <div class="chart" id="p-chart">
-          <div class="yaxis" aria-hidden="true"><span id="y-max"></span><span id="y-mid"></span><span id="y-min"></span></div>
-          <div class="bars-wrap"><div class="prijs-pop" id="p-pop" role="status" hidden></div><svg class="bars-overlay" id="p-overlay" viewBox="0 0 240 140" preserveAspectRatio="none" aria-hidden="true"></svg><div class="bars" id="bars" role="img"></div></div>
-        </div>
-        <div class="axis pad"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
-        <div class="legend wrap pad">
+        <div class="vs-grafiek" id="vs-grafiek" role="img"></div>
+        <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <div class="vs-pop" id="vs-pop" role="status" hidden></div>
+        <div class="legend wrap">
           <span><i class="sw goedkoop"></i><span data-t="niveau.goedkoop">Goedkoop</span></span><span><i class="sw normaal"></i><span data-t="niveau.normaal">Normaal</span></span><span><i class="sw duur"></i><span data-t="niveau.duur">Duur</span></span>
-          <span id="p-leg-zon" hidden><i class="lijn-sw c-bg-zon"></i><span data-t="prijs.zon_verwacht">Zon verwacht</span></span>
-          <span id="p-leg-laden" hidden><i class="sw c-bg-laden"></i><span data-t="prijs.laden_nacht">Laden vannacht</span></span>
-          <span id="p-leg-beste"><i class="sw omlijnd"></i><span data-t="prijs.beste_kort">Beste moment</span></span>
+          <span><i class="lijn-sw c-bg-inkt"></i><span data-t="vs2.verbruik">Verbruik</span></span><span><i class="lijn-sw c-bg-zon"></i><span data-t="vs2.zon">Zon</span></span><span><i class="lijn-sw c-bg-bat"></i><span data-t="vs2.batterij">Batterij</span></span>
         </div>
+        <p class="note" data-t="vs2.tik_uur">Tik op een uur voor de details. Lichte uren zijn al voorbij en gemeten.</p>
+      </section>
+      <section class="card" id="vs-bat" data-t-aria="vs2.zo_batterij" aria-label="Zo gaat de batterij">
+        <h2 id="vs-bat-titel">–</h2>
+        <div class="vs-balk" id="vs-balk" aria-hidden="true"></div>
+        <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <div id="vs-bat-rijen"></div>
+      </section>
+      <section class="card" id="vs-basis" data-t-aria="vs2.basis" aria-label="Waar de voorspelling op rust">
+        <h2 data-t="vs2.basis">Waar de voorspelling op rust</h2>
+        <div id="vs-basis-rijen"></div>
+      </section>
+      <section class="card" id="vs-gisteren" data-t-aria="vs2.gisteren" aria-label="Klopte het gisteren?" hidden>
+        <h2 data-t="vs2.gisteren">Klopte het gisteren?</h2>
+        <div id="vs-gisteren-inhoud"></div>
       </section>
       <section class="card" id="p-beste" data-t-aria="prijs.beste" aria-label="Beste moment voor apparaten">
         <h2 data-t="prijs.beste">Beste moment voor apparaten</h2>
@@ -221,37 +221,12 @@
         <div class="row end"><b class="beste-tijd" id="p-beste-tijd">–</b><span class="c-goed beste-prijs" id="p-beste-prijs"></span></div>
         <p class="note" id="p-beste-dag"></p>
       </section>
-      <section class="card" id="a-waarom" data-t-aria="adv.waarom" aria-label="Waarom">
-        <h2 data-t="adv.waarom">Waarom dit advies</h2>
-        <dl class="kv" id="a-rijen"></dl>
-        <p class="note" id="a-uitleg"></p>
+      <section class="card" id="vs-verder" data-t-aria="vs2.verder" aria-label="Verder vooruit kijken">
+        <h2 data-t="vs2.verder">Verder vooruit kijken</h2>
+        <button type="button" class="vs-rij tik" data-pagina="vast"><span class="stack"><b data-t="vs.titel">Een vast laadschema</b><span class="note" id="vs-rij-vast"></span></span><span class="pijl" aria-hidden="true">›</span></button>
+        <button type="button" class="vs-rij tik" data-pagina="contract"><span class="stack"><b data-t="c27.titel">Na 1 januari 2027</b><span class="note" id="vs-rij-contract"></span></span><span class="pijl" aria-hidden="true">›</span></button>
+        <button type="button" class="vs-rij tik" data-pagina="ai"><span class="stack"><b data-t="ai.titel">De AI-modus van Enphase</b><span class="note" id="vs-rij-ai"></span></span><span class="pijl" aria-hidden="true">›</span></button>
       </section>
-    </main>
-  </section>
-
-  <!-- ENERGIE: INZICHT -->
-  <section class="screen" id="scherm-inzicht" aria-labelledby="titel-inzicht" hidden>
-    <div class="kop">
-      <div class="kop-tekst"><h1 id="titel-inzicht" data-t="tab.stroom">Stroom</h1></div>
-      <div class="kop-acties"></div>
-    </div>
-    <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
-      <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
-      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
-    </nav>
-    <main class="pa-grid inzicht-grid">
-      <section class="card" id="hoe-goed" data-t-aria="adv.hoe_goed" aria-label="Hoe goed is het advies">
-        <h2 data-t="adv.hoe_goed">Wat had het nachtadvies opgeleverd?</h2>
-        <div class="grid2">
-          <div class="stat"><span data-t="adv.bespaard_maand">Deze maand</span><b class="c-bat" id="a-ev-euro">–</b><small id="a-ev-dagen">–</small></div>
-          <div class="stat"><span data-t="adv.zonverwachting">Zonverwachting</span><b id="a-ev-zon">–</b><small data-t="adv.afwijking">zat er gemiddeld naast</small></div>
-        </div>
-        <p class="note" data-t="adv.ev_uitleg">Elke dag rekent de app de afgelopen dag na met je echte verbruik, zon en prijzen. Twee keer: met het nachtadvies van die dag, en met je eigen schema zoals vastgelegd in Instellingen → Stroom. Het verschil telt hier op: zoveel had je bespaard als je elk advies had opgevolgd. Volgde je het advies, dan is het verschil die dag nul.</p>
-      </section>
-      <section class="card tik" id="vs-kaart" role="button" tabindex="0" data-pagina="vast" hidden></section>
-      <section class="card tik" id="ai-kaart" role="button" tabindex="0" data-pagina="ai" hidden></section>
-      <section class="card tik" id="c27-kaart" role="button" tabindex="0" data-pagina="contract" hidden></section>
     </main>
     <section class="detail" id="pa-detail" aria-live="polite" hidden></section>
   </section>
@@ -504,8 +479,7 @@
     <button type="button" data-tab="energie"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span data-t="tab.stroom">Stroom</span></button>
     <div class="submenu" aria-label="Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="prijzen" data-t="et.prijzen">Prijzen</button>
-      <button type="button" data-sub="inzicht" data-t="et.inzicht">Inzicht</button>
+      <button type="button" data-sub="voorspelling" data-t="et.voorspelling">Voorspelling</button>
     </div>
     <button type="button" data-tab="huis"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></span><span data-t="tab.huis">Huis</span></button>
     <div class="submenu" aria-label="Huis">
@@ -523,6 +497,7 @@
 </div>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+<script src="voorspelling.js"></script>
 <script src="thuis.js"></script>
 </body>
 </html>
