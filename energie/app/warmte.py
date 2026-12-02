@@ -43,7 +43,10 @@ DIENSTEN = {
                 "Consumption_CW.WebBlocks.OverviewMecomsData_DumbMeter.mvc.js", "MainFlow.Consumption"),
 }
 
-STANDAARD = {"gebruikersnaam": "", "wachtwoord": "", "prijs_gj": 40.97, "vast_jaar": 649.39}
+# Tarieven per periode: SVP past ze elk jaar per 1 januari aan. Het vastrecht is een prijs per dag.
+# Standaard de tariefkaart van SVP 2026 (€ 649,39 per jaar = € 1,7792 per dag).
+STANDAARD = {"gebruikersnaam": "", "wachtwoord": "",
+             "tarieven": [{"vanaf": "2026-01-01", "prijs_gj": 40.97, "vast_dag": 1.7792}]}
 HISTORIE_PAUZE = 15        # seconden tussen twee dagen historie
 HISTORIE_PER_UUR = 40      # hoogstens zoveel dagen historie per uur
 LEEG_STOP = 21             # zoveel lege dagen achter elkaar: daar begint de historie
@@ -193,6 +196,12 @@ class Warmte(threading.Thread):
                 self.cfg.update(json.load(f))
         except (OSError, ValueError):
             pass
+        if "prijs_gj" in self.cfg or "vast_jaar" in self.cfg:  # instellingen van 1.7.0 omzetten
+            oud = {"vanaf": "2026-01-01", "prijs_gj": float(self.cfg.pop("prijs_gj", 40.97) or 0),
+                   "vast_dag": round(float(self.cfg.pop("vast_jaar", 649.39) or 0) / 365, 4)}
+            if not self.cfg.get("tarieven") or self.cfg["tarieven"] == STANDAARD["tarieven"]:
+                self.cfg["tarieven"] = [oud]
+        self.cfg["tarieven"] = sorted(self.cfg.get("tarieven") or STANDAARD["tarieven"], key=lambda x: x["vanaf"])
         self.db = sqlite3.connect(os.path.join(data_dir, "warmte.db"), check_same_thread=False)
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS uur (ts INTEGER PRIMARY KEY, gj REAL);
@@ -231,12 +240,17 @@ class Warmte(threading.Thread):
                 self.cfg[k] = v
         if nieuw.get("wis"):
             self.cfg["gebruikersnaam"] = self.cfg["wachtwoord"] = ""
-        for k in ("prijs_gj", "vast_jaar"):
-            if k in nieuw:
+        if isinstance(nieuw.get("tarieven"), list):
+            tarieven = {}
+            for x in nieuw["tarieven"]:
                 try:
-                    self.cfg[k] = max(0.0, float(str(nieuw[k]).replace(",", ".")))
-                except ValueError:
-                    pass
+                    vanaf = dt.date.fromisoformat(str(x.get("vanaf"))).isoformat()
+                    tarieven[vanaf] = {"vanaf": vanaf, "prijs_gj": max(0.0, _getal(x.get("prijs_gj"))),
+                                       "vast_dag": max(0.0, _getal(x.get("vast_dag")))}
+                except (ValueError, TypeError):
+                    continue
+            if tarieven:
+                self.cfg["tarieven"] = sorted(tarieven.values(), key=lambda x: x["vanaf"])
         with open(self.pad_cfg, "w", encoding="utf-8") as f:
             json.dump(self.cfg, f)
         try:
@@ -474,15 +488,26 @@ class Warmte(threading.Thread):
         return {"punten": [{"temp": x, "gj": y} for x, y in pts], "per_graad": round(-b, 4), "bij_nul": round(max(a, 0), 3),
                 "a": round(a, 4), "b": round(b, 5)}
 
+    def tarief_op(self, d):
+        t = self.cfg["tarieven"]
+        geldig = [x for x in t if x["vanaf"] <= d.isoformat()]
+        return geldig[-1] if geldig else t[0]
+
+    def _kosten(self, per_dag, tot_vandaag):
+        """Warmte- en vaste kosten over dagen {datum: gj}; vastrecht alleen voor dagen tot en met vandaag."""
+        warmte = sum((gj or 0) * self.tarief_op(d)["prijs_gj"] for d, gj in per_dag.items())
+        vast = sum(self.tarief_op(d)["vast_dag"] for d in per_dag if d <= tot_vandaag)
+        return round(warmte, 2), round(vast, 2)
+
     def api(self, periode="dag", datum=None):
         vandaag = dt.datetime.now(TZ).date()
         try:
             d = dt.date.fromisoformat(datum) if datum else vandaag
         except ValueError:
             d = vandaag
-        prijs = float(self.cfg.get("prijs_gj") or 0)
-        uit = {"status": self.status, "fout": self.fout, "ingesteld": self.ingesteld() or self.demo, "prijs_gj": prijs,
-               "vast_jaar": self.cfg.get("vast_jaar"), "periode": periode, "datum": d.isoformat(),
+        tarief = self.tarief_op(d)
+        uit = {"status": self.status, "fout": self.fout, "ingesteld": self.ingesteld() or self.demo,
+               "prijs_gj": tarief["prijs_gj"], "vast_dag": tarief["vast_dag"], "periode": periode, "datum": d.isoformat(),
                "bijgewerkt": self._bijgewerkt(), "verzoeken_24u": len([t for t in self.verzoeken if t > time.time() - 86400])}
         if periode == "maand":
             van = d.replace(day=1)
@@ -490,6 +515,7 @@ class Warmte(threading.Thread):
             dagen = self._per_dag(van, tot)
             uit["staven"] = [{"label": str(x.day), "datum": x.isoformat(), "gj": dagen.get(x, (None, None))[0],
                               "temp": dagen.get(x, (None, None))[1]} for x in _dagen(van, tot)]
+            per_dag = {x: dagen[x][0] for x in dagen}
             # vergelijken met dezelfde dagen vorig jaar (een lopende maand alleen tot en met vandaag)
             vorig_van = van.replace(year=van.year - 1)
             vorig_tot = (vorig_van + dt.timedelta(days=32)).replace(day=1)
@@ -501,15 +527,21 @@ class Warmte(threading.Thread):
             uit["vorig_jaar"] = round(sum(v[0] for v in vorig.values()), 3) if len(vorig) >= min(nodig, 20) and (not lopend or vandaag.day >= 3) else None
             uit["vorig_jaar_tot_dag"] = vandaag.day if lopend else None
         elif periode == "jaar":
-            van, tot = dt.date(d.year, 1, 1), dt.date(d.year + 1, 1, 1)
+            # stookjaar van SVP: 1 maart tot 1 maart
+            van = stookjaar_begin(d)
+            tot = dt.date(van.year + 1, 3, 1)
             dagen = self._per_dag(van, tot)
             maanden = []
-            for m in range(1, 13):
-                sel = [v for k, v in dagen.items() if k.month == m]
+            for i in range(12):
+                m = (2 + i) % 12 + 1
+                jaar = van.year if m >= 3 else van.year + 1
+                sel = [v for k, v in dagen.items() if k.month == m and k.year == jaar]
                 temps = [v[1] for v in sel if v[1] is not None]
-                maanden.append({"label": str(m), "maand": m, "gj": round(sum(v[0] for v in sel), 3) if sel else None,
+                maanden.append({"label": str(m), "maand": m, "jaar": jaar, "gj": round(sum(v[0] for v in sel), 3) if sel else None,
                                 "temp": round(sum(temps) / len(temps), 1) if temps else None})
             uit["staven"] = maanden
+            uit["stookjaar"] = {"van": van.isoformat(), "tot": tot.isoformat()}
+            per_dag = {x: dagen[x][0] for x in dagen}
         else:
             s = int(dt.datetime.combine(d, dt.time(0), TZ).timestamp())
             w, t = self._uren(s, s + 25 * 3600)
@@ -518,6 +550,7 @@ class Warmte(threading.Thread):
                 ts = int(dt.datetime.combine(d, dt.time(h), TZ).timestamp())
                 uren.append({"label": f"{h:02d}", "uur": h, "gj": w.get(ts), "temp": t.get(ts)})
             uit["staven"] = uren
+            per_dag = {d: sum((x["gj"] or 0) for x in uren)} if any(x["gj"] is not None for x in uren) else {}
             gist = self._per_dag(d - dt.timedelta(days=1), d).get(d - dt.timedelta(days=1))
             uit["gisteren"] = gist[0] if gist else None
             if d == vandaag:
@@ -527,10 +560,24 @@ class Warmte(threading.Thread):
         geldig = [x["gj"] for x in uit["staven"] if x["gj"] is not None]
         temps = [x["temp"] for x in uit["staven"] if x.get("temp") is not None]
         uit["totaal"] = round(sum(geldig), 3) if geldig else None
-        uit["kosten"] = round(uit["totaal"] * prijs, 2) if uit["totaal"] is not None else None
+        for x in uit["staven"]:
+            if x["gj"] is None:
+                x["kosten"] = None
+            elif periode == "jaar":
+                x["kosten"] = None  # per maand: hieronder
+            else:
+                x["kosten"] = round(x["gj"] * self.tarief_op(dt.date.fromisoformat(x["datum"]) if "datum" in x else d)["prijs_gj"], 3)
+        if periode == "jaar":
+            for x in uit["staven"]:
+                sel = {k: v for k, v in per_dag.items() if k.month == x["maand"] and k.year == x["jaar"]}
+                x["kosten"] = self._kosten(sel, vandaag)[0] if sel else None
+        warmte_k, vast_k = self._kosten(per_dag, vandaag)
+        uit["kosten"] = warmte_k if uit["totaal"] is not None else None
+        uit["vast"] = vast_k if per_dag else None
         uit["temp_gem"] = round(sum(temps) / len(temps), 1) if temps else None
         uit["regressie"] = self._regressie(vandaag)
-        uit["jaren"] = self._jaren(vandaag, prijs)
+        uit["jaren"] = self._jaren(vandaag)
+        uit["tarieven"] = self.cfg["tarieven"]
         return uit
 
     def _bijgewerkt(self):
@@ -538,16 +585,22 @@ class Warmte(threading.Thread):
             r = self.db.execute("SELECT MAX(opgehaald) FROM dag").fetchone()
         return dt.datetime.fromtimestamp(r[0], TZ).strftime("%H:%M") if r and r[0] else None
 
-    def _jaren(self, vandaag, prijs):
+    def _jaren(self, vandaag):
         standen = self._meta("standen") or []
         jaren = [{"van": s["van"], "tot": s["tot"], "gj": round(s["gj"], 3)} for s in standen if s["gj"] > 0]
-        begin = dt.date.fromisoformat(standen[-1]["tot"]) if standen else dt.date(vandaag.year if vandaag.month >= 3 else vandaag.year - 1, 3, 1)
+        # het lopende stookjaar: vanaf de laatste meterstand (meestal 1 maart)
+        begin = stookjaar_begin(vandaag)
+        if standen and dt.date.fromisoformat(standen[-1]["tot"]) <= vandaag:
+            begin = max(begin, dt.date.fromisoformat(standen[-1]["tot"])) if dt.date.fromisoformat(standen[-1]["tot"]) > begin - dt.timedelta(days=60) else begin
         dagen = self._per_dag(begin, vandaag + dt.timedelta(days=1))
+        per_dag = {d: v[0] for d, v in dagen.items()}
+        # vastrecht telt elke dag, ook dagen zonder gegevens
+        for d in _dagen(begin, vandaag + dt.timedelta(days=1)):
+            per_dag.setdefault(d, 0.0)
+        warmte_k, vast_k = self._kosten(per_dag, vandaag)
         lopend = round(sum(v[0] for v in dagen.values()), 3) if dagen else None
-        vast = float(self.cfg.get("vast_jaar") or 0)
-        dagen_sinds = (vandaag - begin).days + 1
-        return {"standen": jaren[-6:], "lopend": {"van": begin.isoformat(), "gj": lopend,
-                "kosten": round((lopend or 0) * prijs + vast * dagen_sinds / 365, 2) if lopend is not None else None}}
+        return {"standen": jaren[-6:], "lopend": {"van": begin.isoformat(), "gj": lopend, "warmte": warmte_k, "vast": vast_k,
+                "kosten": round(warmte_k + vast_k, 2) if lopend is not None else None}}
 
     def samenvatting(self):
         """Voor het blok op Klimaat."""
@@ -589,6 +642,15 @@ class Warmte(threading.Thread):
         self._meta("standen", [{"van": f"{j}-03-01", "tot": f"{j + 1}-03-01", "gj": g}
                                for j, g in ((2020, 30.514), (2021, 23.576), (2022, 20.84), (2023, 21.09), (2024, 20.92), (2025, 17.508))])
         self.db.commit()
+
+
+def _getal(v):
+    return float(str(v).replace(",", ".").strip())
+
+
+def stookjaar_begin(d):
+    """SVP rekent van 1 maart tot 1 maart."""
+    return dt.date(d.year if d.month >= 3 else d.year - 1, 3, 1)
 
 
 def _dagen(van, tot):

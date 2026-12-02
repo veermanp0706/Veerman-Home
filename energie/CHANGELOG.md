@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 1.7.1
+
+- Warmte:
+  - Tarieven per periode: SVP past de prijs per GJ en het vastrecht elk jaar per 1 januari aan. Bij Instellingen → Algemeen → Stadsverwarming voeg je een tarief toe vanaf de dag dat het geldt (bijvoorbeeld 1 januari 2027). Elke dag rekent met het tarief dat die dag gold.
+  - Het vastrecht is een prijs per dag (standaard € 1,7792, de tariefkaart van SVP 2026). Instellingen van 1.7.0 worden vanzelf omgezet.
+  - ‘Jaar’ loopt nu van 1 maart tot 1 maart, zoals SVP afrekent. De kosten tot nu tellen het vastrecht per dag mee.
+  - De vergelijking met vorig jaar in een lopende maand gaat over dezelfde dagen.
+  - ‘Warmte en buitentemperatuur’ verschijnt meestal binnen een paar uur na het koppelen (de tekst zei ten onrechte ‘na een week of twee’).
+- Grafieken: alle grafieken hebben nu een y-as met eenheid. Grafieken met twee soorten gegevens hebben een as links en rechts (warmte in GJ links, buitentemperatuur in °C rechts). In ‘Uur voor uur’ heeft elke rij zijn eigen as: prijs (€/kWh, vanaf 0), verbruik en zon (kWh) en batterij (%).
+
 ## 1.7.0
 
 - Nieuw: **Warmte** van Stadsverwarming Purmerend, als onderdeel van Huis → Klimaat.

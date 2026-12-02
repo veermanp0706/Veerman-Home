@@ -21,14 +21,17 @@ async function verversWarmteBlok() {
 }
 
 function staafSvg(waarden, opts = {}) {
-  const W = opts.w || 320, H = opts.h || 44, n = waarden.length, bw = W / n;
-  const max = Math.max(opts.min || 0.005, ...waarden.map((v) => v || 0)) * 1.12;
-  const g = [`<svg viewBox="0 0 ${W} ${H + 2}" class="w-svg" style="width:100%;height:auto;display:block" aria-hidden="true">`];
+  const W = opts.w || 320, H = opts.h || 76, n = waarden.length;
+  const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n, Y0 = 18, Y1 = H - 2;
+  const a = netteTicks(0, Math.max(opts.min || 0.01, ...waarden.map((v) => v || 0)), 2);
+  const g = [`<svg viewBox="0 0 ${W} ${H}" class="w-svg" style="width:100%;height:auto;display:block" aria-hidden="true">`];
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, a.stap < 0.01 ? 3 : 2) });
   waarden.forEach((v, i) => {
     if (v == null) return;
-    const h = Math.max(1.5, (v / max) * (H - 4));
-    g.push(`<rect x="${(i * bw + bw * 0.14).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="w-staaf"/>`);
+    const h = Math.max(1.5, (v / a.hi) * (Y1 - Y0));
+    g.push(`<rect x="${(X0 + i * bw + bw * 0.14).toFixed(1)}" y="${(Y1 - h).toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="w-staaf"/>`);
   });
+  g.push(`<text x="0" y="9" class="as-eenheid">GJ</text>`);
   g.push("</svg>");
   return g.join("");
 }
@@ -57,8 +60,8 @@ function tekenWarmteBlok() {
       <div class="stat"><span>${esc(t("w.kost"))}</span><b>${euro(s.kosten, 2)}</b></div>
       <div class="stat"><span>${esc(t("w.gisteren"))}</span><b>${gj(s.gisteren)}</b></div>
     </div>
-    ${staafSvg(s.uren || [])}
-    <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+    ${staafSvg(s.uren || [], { w: Math.max(280, Math.round(($("kl-warmte").clientWidth || 340) - 32)) })}
+    <div class="axis as-l"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
     <p class="note">${esc([vgl, s.bijgewerkt ? t("w.bijgewerkt", { tijd: s.bijgewerkt }) : ""].filter(Boolean).join(" "))}</p>${fout}`;
   el.setAttribute("aria-label", t("w.blok_aria", { gj: gj(s.vandaag), kost: euro(s.kosten, 2) }));
 }
@@ -90,33 +93,39 @@ function warmtePagina(el) {
 function wPeriodeTekst(d) {
   const datum = new Date(d.datum + "T12:00:00");
   if (d.periode === "maand") return datum.toLocaleDateString(locale(), { month: "long", year: "numeric" });
-  if (d.periode === "jaar") return String(datum.getFullYear());
+  if (d.periode === "jaar") { const j = d.stookjaar ? parseInt(d.stookjaar.van.slice(0, 4), 10) : datum.getFullYear();
+    return t("w.stookjaar", { van: j, tot: String(j + 1).slice(2) }); }
   return datum.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
 }
 
 function wKaart(d) {
   const st = d.staven || [];
-  const W = 320, H = 130, n = st.length || 1, bw = W / n, top = 8;
-  const max = Math.max(d.periode === "dag" ? 0.01 : 0.05, ...st.map((x) => x.gj || 0)) * 1.12;
+  const W = Math.max(280, Math.round(wBreedte || 320)), H = 160, n = st.length || 1;
   const temps = st.map((x) => x.temp).filter((x) => x != null);
-  const g = [`<svg viewBox="0 0 ${W} ${H + 4}" style="width:100%;height:auto;display:block" aria-hidden="true">`];
-  if (wGekozen != null && st[wGekozen]) g.push(`<rect x="${(wGekozen * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" rx="3" class="vs-gekozen"/>`);
+  const dubbel = temps.length > 1;
+  const X0 = AS_L, X1 = W - (dubbel ? AS_R : 6), bw = (X1 - X0) / n, Y0 = 22, Y1 = H - 4;
+  const a = netteTicks(0, Math.max(d.periode === "dag" ? 0.01 : 0.05, ...st.map((x) => x.gj || 0)), 3);
+  const g = [`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" aria-hidden="true">`];
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, a.stap < 0.01 ? 3 : a.stap < 0.1 ? 2 : 1) });
+  g.push(`<text x="0" y="8" class="as-eenheid">GJ</text>`);
+  if (wGekozen != null && st[wGekozen]) g.push(`<rect x="${(X0 + wGekozen * bw).toFixed(1)}" y="${Y0}" width="${bw.toFixed(1)}" height="${Y1 - Y0}" rx="3" class="vs-gekozen"/>`);
   st.forEach((x, i) => {
     if (x.gj == null) return;
-    const h = Math.max(1.5, (x.gj / max) * (H - top));
-    g.push(`<rect x="${(i * bw + bw * 0.14).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="w-staaf${wGekozen != null && wGekozen !== i ? " dim" : ""}"/>`);
+    const h = Math.max(1.5, (x.gj / a.hi) * (Y1 - Y0));
+    g.push(`<rect x="${(X0 + i * bw + bw * 0.14).toFixed(1)}" y="${(Y1 - h).toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="w-staaf${wGekozen != null && wGekozen !== i ? " dim" : ""}"/>`);
   });
-  if (temps.length > 1) {
-    const lo = Math.min(...temps) - 1, hi = Math.max(...temps) + 1;
-    const pts = st.map((x, i) => (x.temp == null ? null : `${(i * bw + bw / 2).toFixed(1)},${(top + (hi - x.temp) / (hi - lo) * (H - top - 12)).toFixed(1)}`)).filter(Boolean);
+  if (dubbel) {
+    const ta = netteTicks(Math.min(0, Math.floor(Math.min(...temps))), Math.ceil(Math.max(...temps)), 3);
+    yAs(g, { ...ta, y0: Y0, y1: Y1, x0: X0, x1: X1, kant: "r", fmt: (v) => fmtGetal(v, 0) + "°" });
+    g.push(`<text x="${W}" y="8" class="as-eenheid buiten" text-anchor="end">°C</text>`);
+    const pts = st.map((x, i) => (x.temp == null ? null : `${(X0 + i * bw + bw / 2).toFixed(1)},${(Y1 - (x.temp - ta.lo) / (ta.hi - ta.lo) * (Y1 - Y0)).toFixed(1)}`)).filter(Boolean);
     g.push(`<polyline points="${pts.join(" ")}" class="w-temp"/>`);
-    g.push(`<text x="${W}" y="10" class="vs-schaal" text-anchor="end">${esc(fmtGetal(hi - 1, 0))}°</text>`);
   }
-  st.forEach((x, i) => g.push(`<rect x="${(i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" class="vs-tik" data-wi="${i}"/>`));
+  st.forEach((x, i) => g.push(`<rect x="${(X0 + i * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H}" class="vs-tik" data-wi="${i}"/>`));
   g.push("</svg>");
   const as = d.periode === "dag" ? ["00", "06", "12", "18", "24"] : d.periode === "maand" ? ["1", "8", "15", "22", String(n)]
-    : ["jan", "apr", "jul", "okt", "dec"].map((m) => t("w.m_" + m));
-  return g.join("") + `<div class="axis">${as.map((a) => `<span>${esc(a)}</span>`).join("")}</div>`;
+    : ["mrt", "jun", "sep", "dec", "feb"].map((m) => t("w.m_" + m));
+  return g.join("") + `<div class="axis ${dubbel ? "as-lr" : "as-l"}">${as.map((x) => `<span>${esc(x)}</span>`).join("")}</div>`;
 }
 
 function wPop(d) {
@@ -125,10 +134,10 @@ function wPop(d) {
   let titel;
   if (d.periode === "dag") titel = `${x.label}:00 – ${String((x.uur + 1) % 24).padStart(2, "0")}:00`;
   else if (d.periode === "maand") titel = new Date(x.datum + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
-  else titel = new Date(2000, x.maand - 1, 1).toLocaleDateString(locale(), { month: "long" });
+  else titel = new Date(x.jaar || 2000, x.maand - 1, 1).toLocaleDateString(locale(), { month: "long", year: "numeric" });
   const vak = (l, v) => `<div><span>${esc(l)}</span><b>${esc(v)}</b></div>`;
   return `<div class="vs-pop w-pop" data-w="pop-sluit" role="status"><div class="row"><b>${esc(titel)}</b></div>
-    <div class="vs-pop-vakken drie">${vak(t("w.titel"), gj(x.gj))}${vak(t("w.kost"), x.gj == null ? "–" : euro(x.gj * d.prijs_gj, 2))}${vak(t("w.buiten"), x.temp == null ? "–" : fmtGetal(x.temp, 1) + "°")}</div></div>`;
+    <div class="vs-pop-vakken drie">${vak(t("w.titel"), gj(x.gj))}${vak(t("w.kost"), x.kosten == null ? "–" : euro(x.kosten, 2))}${vak(t("w.buiten"), x.temp == null ? "–" : fmtGetal(x.temp, 1) + "°")}</div></div>`;
 }
 
 function wBand(d) {
@@ -143,20 +152,24 @@ function wBand(d) {
   } else kop = t("w.k_jaar");
   return `<div class="band pa-band w-band"><span class="sub">${esc(t("w.titel"))}</span><b class="adv-hero">${esc(kop)}</b>
     <div class="tiles">${tegel(d.periode === "dag" ? t("prijs.vandaag") : t("w.totaal"), gj(d.totaal, d.periode === "dag" ? 3 : 2), "")}
-      ${tegel(t("w.kost"), euro(d.kosten, 2), t("w.per_gj", { prijs: euro(d.prijs_gj, 2) }))}
+      ${tegel(t("w.kost"), euro(d.kosten, 2), d.vast != null ? t("w.plus_vast", { bedrag: euro(d.vast, 2) }) : t("w.per_gj", { prijs: euro(d.prijs_gj, 2) }))}
       ${tegel(t("w.buiten"), d.temp_gem == null ? "–" : fmtGetal(d.temp_gem, 1) + "°", t("w.gemiddeld"))}</div></div>`;
 }
 
 function wRegressie(r) {
   if (!r) return `<section class="card"><h2>${esc(t("w.r_titel"))}</h2><p class="note">${esc(t("w.r_te_weinig"))}</p></section>`;
-  const W = 300, H = 150, xs = r.punten.map((p) => p.temp), ys = r.punten.map((p) => p.gj);
-  const x0 = Math.floor(Math.min(...xs)) - 1, x1 = Math.ceil(Math.max(...xs)) + 1, y1 = Math.max(...ys) * 1.15;
-  const px = (x) => 20 + (x - x0) / (x1 - x0) * (W - 30), py = (y) => H - 18 - (y / y1) * (H - 30);
+  const W = Math.max(280, Math.round(wBreedte || 300)), H = 190, xs = r.punten.map((p) => p.temp), ys = r.punten.map((p) => p.gj);
+  const X0 = AS_L, X1 = W - 8, Y0 = 22, Y1 = H - 38;
+  const xa = netteTicks(Math.floor(Math.min(...xs)) - 1, Math.ceil(Math.max(...xs)) + 1, 4);
+  const ya = netteTicks(0, Math.max(...ys), 3);
+  const px = (x) => X0 + (x - xa.lo) / (xa.hi - xa.lo) * (X1 - X0), py = (y) => Y1 - (y - ya.lo) / (ya.hi - ya.lo) * (Y1 - Y0);
+  const g = [];
+  yAs(g, { ...ya, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, ya.stap < 0.1 ? 2 : 1) });
+  for (const v of xa.ticks) g.push(`<text x="${px(v).toFixed(1)}" y="${Y1 + 14}" class="as-tekst" text-anchor="middle">${esc(fmtGetal(v, 0))}°</text>`);
   const pts = r.punten.map((p) => `<circle cx="${px(p.temp).toFixed(1)}" cy="${py(p.gj).toFixed(1)}" r="3.6" class="w-stip"/>`).join("");
-  const lijn = `<line x1="${px(x0).toFixed(1)}" y1="${py(Math.max(0, r.a + r.b * x0)).toFixed(1)}" x2="${px(x1).toFixed(1)}" y2="${py(Math.max(0, r.a + r.b * x1)).toFixed(1)}" class="w-trend"/>`;
-  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(t("w.r_aria"))}">${lijn}${pts}
-    <text x="20" y="${H - 2}" class="vs-schaal">${x0}°</text><text x="${W - 10}" y="${H - 2}" class="vs-schaal" text-anchor="end">${x1}° ${esc(t("w.buiten").toLowerCase())}</text>
-    <text x="0" y="12" class="vs-schaal">${esc(t("w.gj_per_dag"))}</text></svg>`;
+  const lijn = `<line x1="${px(xa.lo).toFixed(1)}" y1="${py(Math.max(0, r.a + r.b * xa.lo)).toFixed(1)}" x2="${px(xa.hi).toFixed(1)}" y2="${py(Math.max(0, r.a + r.b * xa.hi)).toFixed(1)}" class="w-trend"/>`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(t("w.r_aria"))}">${g.join("")}${lijn}${pts}
+    <text x="0" y="8" class="as-eenheid">${esc(t("w.gj_per_dag"))}</text><text x="${X1}" y="${H - 3}" class="as-eenheid" text-anchor="end">${esc(t("w.buitentemp"))} (°C)</text></svg>`;
   const prijs = wData && wData.prijs_gj;
   const tekst = r.per_graad > 0.0005
     ? t("w.r_tekst", { gj: fmtGetal(r.per_graad, 3), euro: euro(r.per_graad * (prijs || 0), 2), nul: fmtGetal(r.bij_nul, 2) })
@@ -167,13 +180,17 @@ function wRegressie(r) {
 function wJaren(j) {
   if (!j) return "";
   const st = j.standen || [];
-  const W = 300, H = 120, n = Math.max(st.length, 1), bw = W / n, max = Math.max(1, ...st.map((s) => s.gj)) * 1.1;
+  const W = Math.max(280, Math.round(wBreedte || 300)), H = 150, n = Math.max(st.length, 1);
+  const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n, Y0 = 26, Y1 = H - 18;
+  const a = netteTicks(0, Math.max(1, ...st.map((s) => s.gj)) * 1.08, 3);
   const kort = (s) => `${s.van.slice(2, 4)}/${s.tot.slice(2, 4)}`;
-  const bars = st.map((s, i) => {
-    const h = (s.gj / max) * (H - 32);
-    return `<rect x="${(i * bw + bw * 0.18).toFixed(1)}" y="${(H - 18 - h).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="w-staaf${i === st.length - 1 ? "" : " dim"}"/>
-      <text x="${(i * bw + bw / 2).toFixed(1)}" y="${H - 4}" class="vs-schaal" text-anchor="middle">${kort(s)}</text>
-      <text x="${(i * bw + bw / 2).toFixed(1)}" y="${(H - 22 - h).toFixed(1)}" class="w-getal" text-anchor="middle">${esc(fmtGetal(s.gj, 1))}</text>`;
+  const g = [];
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 0) });
+  const bars = g.join("") + `<text x="0" y="8" class="as-eenheid">GJ</text>` + st.map((s, i) => {
+    const h = (s.gj / a.hi) * (Y1 - Y0);
+    return `<rect x="${(X0 + i * bw + bw * 0.18).toFixed(1)}" y="${(Y1 - h).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="w-staaf${i === st.length - 1 ? "" : " dim"}"/>
+      <text x="${(X0 + i * bw + bw / 2).toFixed(1)}" y="${H - 4}" class="vs-schaal" text-anchor="middle">${kort(s)}</text>
+      <text x="${(X0 + i * bw + bw / 2).toFixed(1)}" y="${(Y1 - h - 4).toFixed(1)}" class="w-getal" text-anchor="middle">${esc(fmtGetal(s.gj, 1))}</text>`;
   }).join("");
   const l = j.lopend || {};
   return `<section class="card"><h2>${esc(t("w.j_titel"))}</h2>
@@ -183,8 +200,10 @@ function wJaren(j) {
       <div class="stat"><span>${esc(t("w.j_kost"))}</span><b>${euro(l.kosten, 2)}</b><small>${esc(t("w.met_vast"))}</small></div></div></section>`;
 }
 
+let wBreedte = 320;
 function tekenWarmtePagina(el) {
   const d = wData;
+  wBreedte = Math.max(280, (el.clientWidth || 360) - 2 * 18);
   const sub = d && d.bijgewerkt ? t("w.sub", { tijd: d.bijgewerkt }) : t("w.stadsverwarming_lang");
   if (!d || d.fout && !d.staven) { el.innerHTML = paginaKop(t("tab.klimaat"), t("w.titel"), sub) + `<p class="card leeg">${esc(t("w.fout_kort"))}</p>`; return; }
   const seg = ["dag", "maand", "jaar"].map((p) => `<button type="button" data-w="periode" data-p="${p}" aria-pressed="${p === wPeriode}">${esc(t("w.p_" + p))}</button>`).join("");
@@ -207,7 +226,8 @@ function wVolgendeKan(d) {
   const nu = new Date(), x = new Date(d.datum + "T12:00:00");
   if (d.periode === "dag") return wIsoVan(x) < wIsoVan(nu);
   if (d.periode === "maand") return x.getFullYear() * 12 + x.getMonth() < nu.getFullYear() * 12 + nu.getMonth();
-  return x.getFullYear() < nu.getFullYear();
+  const sj = (dd) => (dd.getMonth() >= 2 ? dd.getFullYear() : dd.getFullYear() - 1);
+  return sj(x) < sj(nu);
 }
 
 function wSchuif(richting) {
@@ -244,11 +264,42 @@ async function vulSvp() {
   try { s = await haal("api/warmte/samenvatting"); } catch (e) { /* geen status */ }
   if (document.activeElement !== $("svp-gebruiker")) $("svp-gebruiker").value = svpCfg.gebruikersnaam || "";
   $("svp-wachtwoord").placeholder = svpCfg.wachtwoord_gezet ? "••••••••" : "";
-  for (const [id, k] of [["svp-prijs", "prijs_gj"], ["svp-vast", "vast_jaar"]]) {
-    if (document.activeElement !== $(id)) $(id).value = svpCfg[k] != null ? String(svpCfg[k]).replace(".", ",") : "";
-  }
+  if (!$("svp-tarieven").contains(document.activeElement)) tekenTarieven(svpCfg.tarieven || []);
   tekenSvpStatus(s);
 }
+
+const komma = (v) => (v == null ? "" : String(v).replace(".", ","));
+function tariefRij(x) {
+  return `<div class="svp-tarief" role="group">
+      <label><small>${esc(t("w.t_vanaf"))}</small><input type="date" class="veld" data-t-veld="vanaf" value="${esc(x.vanaf || "")}"></label>
+      <label><small>${esc(t("w.t_gj"))}</small><input type="text" class="veld kort" inputmode="decimal" data-t-veld="prijs_gj" value="${esc(komma(x.prijs_gj))}" placeholder="0,00"></label>
+      <label><small>${esc(t("w.t_dag"))}</small><input type="text" class="veld kort" inputmode="decimal" data-t-veld="vast_dag" value="${esc(komma(x.vast_dag))}" placeholder="0,0000"></label>
+      <button type="button" class="rond klein" data-t-weg aria-label="${esc(t("w.t_weg"))}">×</button>
+    </div>`;
+}
+function tekenTarieven(lijst) {
+  $("svp-tarieven").innerHTML = lijst.map(tariefRij).join("");
+}
+function leesTarieven() {
+  return [...document.querySelectorAll("#svp-tarieven .svp-tarief")].map((r) => {
+    const v = (k) => r.querySelector(`[data-t-veld="${k}"]`).value;
+    return { vanaf: v("vanaf"), prijs_gj: v("prijs_gj"), vast_dag: v("vast_dag") };
+  }).filter((x) => x.vanaf && x.prijs_gj !== "" && x.vast_dag !== "");
+}
+$("svp-tarief-plus").addEventListener("click", () => {
+  const lijst = leesTarieven();
+  const laatste = lijst.length ? lijst[lijst.length - 1] : { vanaf: wIsoVan(new Date()) };
+  const jaar = Math.max(new Date().getFullYear() + 1, parseInt((laatste.vanaf || "2026").slice(0, 4), 10) + 1);
+  $("svp-tarieven").insertAdjacentHTML("beforeend", tariefRij({ vanaf: `${jaar}-01-01`, prijs_gj: "", vast_dag: "" }));
+  const nieuw = $("svp-tarieven").lastElementChild.querySelector('[data-t-veld="prijs_gj"]');
+  if (nieuw) nieuw.focus();
+});
+$("svp-tarieven").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-t-weg]");
+  if (!k) return;
+  if (document.querySelectorAll("#svp-tarieven .svp-tarief").length <= 1) return; // er moet één tarief blijven
+  k.closest(".svp-tarief").remove();
+});
 
 function tekenSvpStatus(s) {
   const st = s && s.ingesteld ? s.status : "uit";
@@ -264,7 +315,7 @@ $("svp-bewaar").addEventListener("click", async () => {
   k.disabled = true;
   $("svp-test-tekst").textContent = t("w.testen");
   try {
-    const body = { gebruikersnaam: $("svp-gebruiker").value, prijs_gj: $("svp-prijs").value, vast_jaar: $("svp-vast").value };
+    const body = { gebruikersnaam: $("svp-gebruiker").value, tarieven: leesTarieven() };
     if ($("svp-wachtwoord").value) body.wachtwoord = $("svp-wachtwoord").value;
     const nieuweLogin = !!body.wachtwoord || (svpCfg && body.gebruikersnaam.trim() !== (svpCfg.gebruikersnaam || ""));
     await fetch("api/warmte/instellingen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

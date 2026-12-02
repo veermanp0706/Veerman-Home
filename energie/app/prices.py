@@ -70,9 +70,18 @@ class PriceService(threading.Thread):
         if self.complete(day):
             return True
         ok = self._ensure(day, log_level)
-        if ok:
-            self.binnen.setdefault(day.isoformat(), time.time())
+        if ok and day.isoformat() not in self.binnen:
+            self.binnen[day.isoformat()] = time.time()
+            self.store.meta("prijzen_binnen_" + day.isoformat(), int(time.time()))  # bewaard over een herstart heen
         return ok
+
+    def binnen_om(self, day):
+        """Tijdstip waarop alle prijzen van die dag binnen waren (ook na een herstart), of None."""
+        t = self.binnen.get(day.isoformat())
+        if t is None:
+            v = self.store.meta("prijzen_binnen_" + day.isoformat())
+            t = int(v) if v else None
+        return t
 
     def _ensure(self, day, log_level):
         try:

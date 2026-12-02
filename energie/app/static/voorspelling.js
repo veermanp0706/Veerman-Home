@@ -19,6 +19,31 @@ const vsUur = (u) => String(((u % 24) + 24) % 24).padStart(2, "0") + ":00";
 const vsUurEind = (u) => (u === 24 ? "24:00" : vsUur(u));
 const vsKwh = (v, d = 1) => (v == null ? "–" : fmtGetal(v, d) + " kWh");
 
+/* ---------- Assen voor grafieken (ook gebruikt door warmte.js) ---------- */
+
+/** Nette verdeling van een as: een paar ronde getallen van lo tot hi. */
+function netteTicks(lo, hi, n = 3) {
+  if (!(hi > lo)) hi = lo + 1;
+  const ruw = (hi - lo) / n, macht = Math.pow(10, Math.floor(Math.log10(ruw)));
+  const stap = [1, 2, 2.5, 5, 10].map((f) => f * macht).find((s) => s >= ruw) || 10 * macht;
+  const start = Math.floor(lo / stap + 1e-9) * stap, eind = Math.ceil(hi / stap - 1e-9) * stap;
+  const ticks = [];
+  for (let v = start; v <= eind + stap / 2; v += stap) ticks.push(Number((Math.round(v / stap) * stap).toFixed(10)) || 0);
+  return { ticks, lo: start, hi: eind, stap };
+}
+
+/** Labels (en bij de linkeras lichte hulplijnen) van een y-as in een svg. */
+function yAs(g, o) {
+  // o: { ticks, lo, hi, y0 (boven), y1 (onder), x0, x1 (plotvlak), kant: "l"|"r", fmt, lijnen }
+  for (const v of o.ticks) {
+    const y = o.y1 - (v - o.lo) / (o.hi - o.lo) * (o.y1 - o.y0);
+    if (o.lijnen !== false && o.kant !== "r") g.push(`<line x1="${o.x0}" y1="${y.toFixed(1)}" x2="${o.x1}" y2="${y.toFixed(1)}" class="as-lijn"/>`);
+    const x = o.kant === "r" ? o.x1 + 4 : o.x0 - 4;
+    g.push(`<text x="${x}" y="${(y + 3.2).toFixed(1)}" class="as-tekst${o.kant === "r" ? " rechts" : ""}" text-anchor="${o.kant === "r" ? "start" : "end"}">${esc(o.fmt(v))}</text>`);
+  }
+}
+const AS_L = 38, AS_R = 30; // ruimte voor de labels links en rechts
+
 async function verversVoorspelling(stil = false) {
   clearTimeout(vsTimer);
   if (!stil) tekenVoorspelling();
@@ -114,40 +139,39 @@ function tekenVsUur() {
   });
   const datum = new Date(dag.datum + "T12:00:00");
   $("vs-uur-dag").textContent = datum.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" });
-  const uren = dag.uren, n = 24, W = Math.max(300, Math.round($("vs-grafiek").clientWidth || 320)), bw = W / n;
+  const uren = dag.uren, n = 24, W = Math.max(300, Math.round($("vs-grafiek").clientWidth || 320));
+  const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n;
   const ns = "http://www.w3.org/2000/svg";
   const g = [];
-  g.push(`<svg viewBox="0 0 ${W} 292" xmlns="${ns}" style="width:100%;height:auto;display:block" aria-hidden="true">`);
+  g.push(`<svg viewBox="0 0 ${W} 300" xmlns="${ns}" style="width:100%;height:auto;display:block" aria-hidden="true">`);
   g.push(`<defs><pattern id="vs-streep" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bat)"/><rect width="2.5" height="6" fill="var(--bat-licht)"/></pattern></defs>`);
   const col = (u) => parseInt(u.uur, 10);
+  const xv = (u) => X0 + col(u) * bw;
   // laadblok over alle rijen
-  for (const u of uren) if (u.laden) g.push(`<rect x="${(col(u) * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="280" class="vs-laadvlak"/>`);
-  if (vsGekozen != null && uren[vsGekozen]) g.push(`<rect x="${(col(uren[vsGekozen]) * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="280" rx="3" class="vs-gekozen"/>`);
-  // nu-lijn
-  if (vsDag === "vandaag" && d.nu) {
-    const x = parseInt(d.nu, 10) * bw;
-    g.push(`<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="280" class="vs-nu"/>`);
-  }
-  // rij 1: prijs
-  g.push(`<text x="0" y="10" class="vs-rijlabel">${esc(t("vs2.r_prijs"))}</text>`);
+  for (const u of uren) if (u.laden) g.push(`<rect x="${xv(u).toFixed(1)}" y="14" width="${bw.toFixed(1)}" height="274" class="vs-laadvlak"/>`);
+  if (vsGekozen != null && uren[vsGekozen]) g.push(`<rect x="${xv(uren[vsGekozen]).toFixed(1)}" y="14" width="${bw.toFixed(1)}" height="274" rx="3" class="vs-gekozen"/>`);
+  // rij 1: prijs (€ per kWh), vanaf 0
+  g.push(`<text x="0" y="9" class="vs-rijlabel">${esc(t("vs2.r_prijs"))} (€/kWh)</text>`);
   const prijzen = uren.map((u) => u.allin).filter((x) => x != null);
-  const lo = Math.min(...prijzen, 0.15) * 0.92, hi = Math.max(...prijzen, lo + 0.05);
-  const top = 16, hoog = 68;
+  const pa = netteTicks(Math.min(0, ...prijzen), Math.max(0.1, ...prijzen), 3);
+  const top = 18, onder = 88;
+  const yp = (v) => onder - (v - pa.lo) / (pa.hi - pa.lo) * (onder - top);
+  yAs(g, { ...pa, y0: top, y1: onder, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 2) });
   for (const u of uren) {
     if (u.allin == null) continue;
-    const h = Math.max(3, ((u.allin - lo) / (hi - lo)) * hoog);
-    g.push(`<rect x="${(col(u) * bw + 1.3).toFixed(1)}" y="${(top + hoog - h).toFixed(1)}" width="${(bw - 2.6).toFixed(1)}" height="${h.toFixed(1)}" rx="2" class="vs-p ${u.niveau || "normaal"}${u.bron === "gemeten" ? " voorbij" : ""}"/>`);
+    const y = yp(u.allin), y0 = yp(0);
+    g.push(`<rect x="${(xv(u) + 1.3).toFixed(1)}" y="${Math.min(y, y0).toFixed(1)}" width="${(bw - 2.6).toFixed(1)}" height="${Math.max(1.5, Math.abs(y0 - y)).toFixed(1)}" rx="2" class="vs-p ${u.niveau || "normaal"}${u.bron === "gemeten" ? " voorbij" : ""}"/>`);
   }
-  g.push(`<text x="${W}" y="10" class="vs-schaal" text-anchor="end">${esc(euro(hi, 2))}</text>`);
-  // rij 2: verbruik en zon
-  const y0 = 106, h2 = 72;
-  g.push(`<text x="0" y="${y0 - 8}" class="vs-rijlabel">${esc(t("vs2.r_verbruik"))}</text>`);
-  const maxE = Math.max(0.5, ...uren.map((u) => Math.max(u.verbruik || 0, u.zon || 0))) * 1.1;
-  const pt = (u, v) => `${(col(u) * bw + bw / 2).toFixed(1)},${(y0 + h2 - (v / maxE) * h2).toFixed(1)}`;
+  // rij 2: verbruik en zon (beide kWh: één as)
+  const y0 = 120, y1 = 190;
+  g.push(`<text x="0" y="${y0 - 11}" class="vs-rijlabel">${esc(t("vs2.r_verbruik"))}</text>`);
+  const ea = netteTicks(0, Math.max(0.4, ...uren.map((u) => Math.max(u.verbruik || 0, u.zon || 0))), 2);
+  yAs(g, { ...ea, y0, y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, ea.stap < 0.1 ? 2 : 1) });
+  const pt = (u, v) => `${(xv(u) + bw / 2).toFixed(1)},${(y1 - (v - ea.lo) / (ea.hi - ea.lo) * (y1 - y0)).toFixed(1)}`;
   const metZon = uren.filter((u) => u.zon != null);
   if (metZon.some((u) => u.zon > 0.01)) {
     const z = metZon.map((u) => pt(u, u.zon)).join(" ");
-    g.push(`<polygon points="${(col(metZon[0]) * bw + bw / 2).toFixed(1)},${y0 + h2} ${z} ${(col(metZon[metZon.length - 1]) * bw + bw / 2).toFixed(1)},${y0 + h2}" class="vs-zonvlak"/>`);
+    g.push(`<polygon points="${(xv(metZon[0]) + bw / 2).toFixed(1)},${y1} ${z} ${(xv(metZon[metZon.length - 1]) + bw / 2).toFixed(1)},${y1}" class="vs-zonvlak"/>`);
     g.push(`<polyline points="${z}" class="vs-zonlijn"/>`);
   }
   const vb = uren.filter((u) => u.verbruik != null);
@@ -155,22 +179,26 @@ function tekenVsUur() {
   if (komendV.length && verledenV.length) komendV.unshift(verledenV[verledenV.length - 1]);
   if (verledenV.length > 1) g.push(`<polyline points="${verledenV.map((u) => pt(u, u.verbruik)).join(" ")}" class="vs-verbruik gemeten"/>`);
   if (komendV.length > 1) g.push(`<polyline points="${komendV.map((u) => pt(u, u.verbruik)).join(" ")}" class="vs-verbruik"/>`);
-  g.push(`<text x="${W}" y="${y0 - 8}" class="vs-schaal" text-anchor="end">${esc(fmtGetal(maxE, 1))}</text>`);
-  // rij 3: batterij
-  const y3 = 206, h3 = 70;
-  g.push(`<text x="0" y="${y3 - 8}" class="vs-rijlabel">${esc(t("vs2.r_batterij"))}</text>`);
-  const ry = y3 + h3 - (d.reserve / 100) * h3;
-  g.push(`<line x1="0" y1="${ry.toFixed(1)}" x2="${W}" y2="${ry.toFixed(1)}" class="vs-reserve"/>`);
-  g.push(`<text x="${W}" y="${(ry - 3).toFixed(1)}" class="vs-schaal" text-anchor="end">${esc(t("vs2.reserve"))}</text>`);
-  g.push(`<text x="${W}" y="${y3 + 8}" class="vs-schaal" text-anchor="end">100%</text>`);
-  const soc = uren.filter((u) => u.soc != null).map((u) => `${((col(u) + 1) * bw).toFixed(1)},${(y3 + h3 - (u.soc / 100) * h3).toFixed(1)}`);
+  // rij 3: batterij (%)
+  const y3 = 218, y4 = 288;
+  g.push(`<text x="0" y="${y3 - 11}" class="vs-rijlabel">${esc(t("vs2.r_batterij"))} (%)</text>`);
+  yAs(g, { ticks: [0, 50, 100], lo: 0, hi: 100, y0: y3, y1: y4, x0: X0, x1: X1, fmt: (v) => v + "%" });
+  const ry = y4 - (d.reserve / 100) * (y4 - y3);
+  g.push(`<line x1="${X0}" y1="${ry.toFixed(1)}" x2="${X1}" y2="${ry.toFixed(1)}" class="vs-reserve"/>`);
+  g.push(`<text x="${X1}" y="${(ry - 3).toFixed(1)}" class="vs-schaal" text-anchor="end">${esc(t("vs2.reserve"))}</text>`);
+  const soc = uren.filter((u) => u.soc != null).map((u) => `${(xv(u) + bw).toFixed(1)},${(y4 - (u.soc / 100) * (y4 - y3)).toFixed(1)}`);
   if (soc.length > 1) {
     const eerste = uren.find((u) => u.soc != null);
-    g.push(`<polygon points="${(col(eerste) * bw + bw).toFixed(1)},${y3 + h3} ${soc.join(" ")} ${soc[soc.length - 1].split(",")[0]},${y3 + h3}" class="vs-socvlak"/>`);
+    g.push(`<polygon points="${(xv(eerste) + bw).toFixed(1)},${y4} ${soc.join(" ")} ${soc[soc.length - 1].split(",")[0]},${y4}" class="vs-socvlak"/>`);
     g.push(`<polyline points="${soc.join(" ")}" class="vs-soclijn"/>`);
   }
+  // nu-lijn
+  if (vsDag === "vandaag" && d.nu) {
+    const x = X0 + parseInt(d.nu, 10) * bw;
+    g.push(`<line x1="${x.toFixed(1)}" y1="14" x2="${x.toFixed(1)}" y2="288" class="vs-nu"/>`);
+  }
   // tikvlakken
-  uren.forEach((u, i) => g.push(`<rect x="${(col(u) * bw).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="280" class="vs-tik" data-i="${i}"/>`));
+  uren.forEach((u, i) => g.push(`<rect x="${xv(u).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="292" class="vs-tik" data-i="${i}"/>`));
   g.push("</svg>");
   const el = $("vs-grafiek");
   el.innerHTML = g.join("");
@@ -248,9 +276,13 @@ function tekenVsBasis() {
   const rij = (ico, titel, tekst) => `<div class="vs-basis-rij">${ico}<div class="stack"><b>${esc(titel)}</b><span class="note">${esc(tekst)}</span></div></div>`;
   const wd = new Date(b.dag + "T12:00:00").toLocaleDateString(locale(), { weekday: "long" });
   const n = b.voorbeelden.length;
-  const max = Math.max(0.4, ...b.profiel, ...b.voorbeelden.flatMap((v) => v.uren.filter((x) => x != null))) * 1.05;
-  const lijn = (vals) => vals.map((v, i) => (v == null ? null : `${(i * 11 + 5).toFixed(1)},${(52 - (v / max) * 46).toFixed(1)}`)).filter(Boolean).join(" ");
-  const mini = `<svg viewBox="0 0 264 56" class="vs-mini" aria-hidden="true">${b.voorbeelden.map((v) => `<polyline points="${lijn(v.uren)}" class="vs-mini-dag"/>`).join("")}<polyline points="${lijn(b.profiel)}" class="vs-mini-gem"/></svg>`;
+  const mw = Math.max(260, Math.round(($("vs-basis-rijen").clientWidth || 300) - 8)), mx0 = AS_L, mx1 = mw - 4, my0 = 6, my1 = 60;
+  const ma = netteTicks(0, Math.max(0.3, ...b.profiel, ...b.voorbeelden.flatMap((v) => v.uren.filter((x) => x != null))), 2);
+  const lijn = (vals) => vals.map((v, i) => (v == null ? null : `${(mx0 + (i + 0.5) * (mx1 - mx0) / 24).toFixed(1)},${(my1 - v / ma.hi * (my1 - my0)).toFixed(1)}`)).filter(Boolean).join(" ");
+  const mg = [];
+  yAs(mg, { ...ma, y0: my0, y1: my1, x0: mx0, x1: mx1, fmt: (v) => fmtGetal(v, ma.stap < 0.1 ? 2 : 1) });
+  const mini = `<svg viewBox="0 0 ${mw} 66" class="vs-mini" aria-hidden="true">${mg.join("")}${b.voorbeelden.map((v) => `<polyline points="${lijn(v.uren)}" class="vs-mini-dag"/>`).join("")}<polyline points="${lijn(b.profiel)}" class="vs-mini-gem"/></svg>`
+    + `<div class="axis as-l"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
   const prijsTekst = b.prijzen_sinds ? t("vs2.b_prijzen", { tijd: b.prijzen_sinds })
     : b.prijzen_bekend ? t(b.prijzen_dag === "morgen" ? "vs2.b_prijzen_morgen" : "vs2.b_prijzen_vandaag") : t("vs2.b_prijzen_niet");
   const soc = b.soc_middernacht;

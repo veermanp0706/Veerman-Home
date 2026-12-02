@@ -1226,3 +1226,20 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .w-band .tiles b { font-size: 17px; }
 .w-band .tile small { font-size: 10.5px; }
 .detail .w-band .tiles b { font-size: 16px; }
+
+/* ---------- 1.7.1: assen in grafieken ---------- */
+.as-lijn { stroke: var(--lijn-sterk); stroke-width: 1; stroke-dasharray: 2 3; }
+.as-tekst { font-size: 9.5px; fill: var(--stil); font-family: var(--letter); font-variant-numeric: tabular-nums; }
+.as-tekst.rechts.buiten { fill: var(--buiten); }
+.axis.as-l { padding-left: 38px; padding-right: 6px; }
+.axis.as-lr { padding-left: 38px; padding-right: 30px; }
+.vs-mini { height: auto; }
+.as-eenheid { font-size: 9.5px; font-weight: 700; fill: var(--stil); font-family: var(--letter); }
+.as-eenheid.buiten { fill: var(--buiten); }
+.svp-tarief-kop { border-bottom: 0; }
+.svp-tarief { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 32px; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--lijn); }
+.svp-tarief label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.svp-tarief small { font-size: 11px; color: var(--stil); }
+.svp-tarief .veld { width: 100%; max-width: none; box-sizing: border-box; min-width: 0; }
+.svp-tarief .rond.klein { width: 32px; height: 32px; font-size: 18px; }
+.svp-tarief input[type="date"] { font-size: 13px; padding-left: 6px; padding-right: 4px; }
