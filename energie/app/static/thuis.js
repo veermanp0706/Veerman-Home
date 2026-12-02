@@ -32,7 +32,8 @@ function thuisGetoond(naam) {
   if (pagina && pagina.scherm !== naam) sluitPagina(true);
   if (THUIS_TABS.includes(naam)) { tekenThuisTab(); verversThuis(); }
   else clearTimeout(thuisTimer);
-  if (naam === "instellingen") vulAdres();
+  if (naam === "instellingen") { vulAdres(); vulSvp(); }
+  if (naam === "klimaat") verversWarmteBlok();
 }
 
 /* Adres van de woning (Instellingen → Woning) */
@@ -338,6 +339,7 @@ function sluitPagina(stil) {
   const el = detailEl(pagina.scherm);
   el.hidden = true;
   el.textContent = "";
+  delete el.dataset.warmte;
   $("scherm-" + pagina.scherm).classList.remove("met-detail");
   pagina = null;
   if (!stil) tekenThuisTab();
@@ -352,6 +354,7 @@ function paginaKop(terugNaar, titel, sub) {
 function tekenPagina() {
   if (!pagina || schuiftNu) return;
   const el = detailEl(pagina.scherm);
+  if (pagina.soort === "warmte") { if (!el.dataset.warmte) warmtePagina(el); return; }
   const d = thuisData && thuisData.ok ? thuisData : null;
   if (!d) return;
   if (pagina.soort === "kamer") el.innerHTML = kamerPagina(d.klimaat.find((r) => r.id === pagina.id));

@@ -26,6 +26,16 @@ Eén app voor je huis: energie (Enphase-zonnepanelen en -batterij, met de echte 
 - **Zonwering**: de scripts `script.zonwering_*` en de PowerView-rails. De app leest de standen uit de scripts zelf en herkent zo welke scène actief is.
 - **Weer**: je weer-entiteit (`weather.*`) en de zon (`sun.sun`). Het adres bovenaan stel je in bij Instellingen → Woning; leeg = de naam van je huis in Home Assistant.
 
+## Warmte (Stadsverwarming Purmerend)
+
+Vul bij **Instellingen → Algemeen → Stadsverwarming (SVP)** je gebruikersnaam en wachtwoord van Mijn SVP in. De app logt in zoals het portaal in je browser en haalt de warmte per uur op. Er is geen officiële koppeling: verandert SVP het portaal, dan kan het even niet werken.
+
+- Elk uur één verzoek voor vandaag; gisteren nog een keer de volgende ochtend.
+- De historie één keer, rustig: één dag per 15 seconden, hoogstens 40 dagen per uur.
+- Bij een fout wacht de app steeds langer (15 minuten tot 6 uur). Klopt het wachtwoord niet, dan stopt hij tot je het aanpast.
+- Je wachtwoord staat alleen in `/data/svp.json` op je Home Assistant. Inloggen via Google of Apple werkt niet.
+- De buitentemperatuur komt van Open-Meteo, voor de locatie van je Home Assistant.
+
 ## Enphase-instellingen en vergelijkingen
 
 De app kan de batterij niet zelf instellen. Leg in **Instellingen → Stroom → Enphase-instellingen** vast wat er in de Enphase-app staat: de modus (Zelfverbruik of AI-optimalisatie), het laden van het net en de reserve, met de eerste dag waarop het zo stond. Het advies, ‘Klopte het gisteren?’ en de vergelijkingen hieronder rekenen met die instellingen, ook als je een advies niet opvolgt. Als de gateway de modus doorgeeft, laat de app zien of die overeenkomt.

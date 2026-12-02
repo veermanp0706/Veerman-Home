@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.7.0
+
+- Nieuw: **Warmte** van Stadsverwarming Purmerend, als onderdeel van Huis → Klimaat.
+  - Op Klimaat een blok met de warmte van vandaag, wat het kost en hoe het zich verhoudt tot gisteren.
+  - Tik erop voor de pagina Warmte: per uur, per dag in een maand en per maand in een jaar, met de buitentemperatuur erbij; hoeveel elke graad kouder je kost; en per jaar van meterstand tot meterstand, met de kosten tot nu.
+  - Koppelen bij Instellingen → Algemeen → Stadsverwarming (SVP): gebruikersnaam, wachtwoord, prijs per GJ en vaste kosten (standaard de tariefkaart van SVP 2026).
+  - Zuinig voor SVP: één sessie, elk uur één verzoek voor vandaag, de historie één keer rustig (één dag per 15 seconden, hoogstens 40 per uur), dagen die binnen zijn nooit opnieuw, bij fouten steeds langer wachten en bij een fout wachtwoord stoppen.
+
 ## 1.6.1
 
 - Voorspelling: ‘Waar de voorspelling op rust’ zei na een herstart van de app dat de prijzen voor morgen nog niet bekend waren, terwijl ze er wel waren. Het tijdstip waarop de prijzen binnenkwamen wordt nu bewaard; is het niet bekend, dan staat er ‘bekend’ zonder tijd.

@@ -20,13 +20,14 @@ import home
 import i18n
 import system
 import voorspelling
+import warmte
 from gateway import DemoGateway, Gateway
 from prices import PriceService
 from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.6.1"
+VERSION = "1.7.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -61,6 +62,7 @@ STATIC = {
     "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
     "/thuis.js": ("thuis.js", "text/javascript; charset=utf-8"),
     "/voorspelling.js": ("voorspelling.js", "text/javascript; charset=utf-8"),
+    "/warmte.js": ("warmte.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -238,6 +240,8 @@ class App:
             self.importer.instelling = self.advisor.instelling_op
         # Klimaat, licht en zonwering: via Home Assistant
         self.home = home.DemoHome() if self.demo else (home.Home(ha_token, DATA_DIR) if ha_token else None)
+        # Warmte van Stadsverwarming Purmerend (alleen als je inloggegevens invult)
+        self.warmte = warmte.Warmte(self, DATA_DIR, VERSION, demo=self.demo)
 
     def start(self):
         if self.collector:
@@ -251,6 +255,7 @@ class App:
             self.notifier.start()
         if self.advisor:
             self.advisor.start()
+        self.warmte.start()
 
     # --- API ---------------------------------------------------------------
 
@@ -421,6 +426,12 @@ def make_handler(app):
                         except Exception as e:
                             app.advisor.fout = str(e)
                     return self._json(app.advisor.api())
+                if path == "/api/warmte":
+                    return self._json(app.warmte.api((q.get("periode") or ["dag"])[0], (q.get("datum") or [None])[0]))
+                if path == "/api/warmte/samenvatting":
+                    return self._json(app.warmte.samenvatting())
+                if path == "/api/warmte/instellingen":
+                    return self._json(app.warmte.instellingen())
                 if path == "/api/voorspelling":
                     if not app.advisor:
                         return self._json({"fout": "gateway niet ingesteld"})
@@ -472,6 +483,10 @@ def make_handler(app):
                     if body.get("verwijder"):
                         return self._json(app.advisor.log_verwijder(str(body["verwijder"])))
                     return self._json(app.advisor.log_toevoegen(body))
+                if path == "/api/warmte/instellingen":
+                    return self._json(app.warmte.bewaar(body))
+                if path == "/api/warmte/test":
+                    return self._json(app.warmte.test())
                 if path == "/api/thuis/instellingen" and app.home:
                     return self._json(app.home.bewaar(body))
                 if path == "/api/thuis/actie":

@@ -293,6 +293,7 @@
     <main class="klimaat-grid">
       <div class="schaal" role="img" data-t-aria="kl.schaal" aria-label="Kleur van 10 graden (blauw) tot 25 graden (rood)"><span>10°</span><i></i><span>25°</span></div>
       <div class="kamers2" id="kl-main"></div>
+      <section class="card tik warmte-blok" id="kl-warmte" role="button" tabindex="0" hidden></section>
     </main>
     <section class="detail" id="kl-detail" aria-live="polite" hidden></section>
   </section>
@@ -394,6 +395,21 @@
         <label class="keuze rij"><span class="stack"><b data-t="inst.weerbron">Weerbron</b><small data-t="inst.weerbron_uitleg">Waar het weer en de 7-daagse verwachting vandaan komen</small></span>
           <select id="i-weer"></select></label>
         <p class="note pad-y" id="i-weer-tip" data-t="inst.weerbron_tip" hidden>Tip: voeg in Home Assistant de integratie Buienradar toe (gratis, geen account). Die gebruikt metingen van het dichtstbijzijnde KNMI-weerstation, dus regen is ook echt regen. Kies hem daarna hier.</p>
+      </section>
+
+      <h2 class="sectie" id="kop-svp" data-t="w.svp_titel">Stadsverwarming (SVP)</h2>
+      <section class="card list" aria-labelledby="kop-svp" id="svp-inst">
+        <div class="keuze rij svp-status-rij"><span class="svp-stip" id="svp-stip" aria-hidden="true"></span><span class="stack"><b id="svp-status">–</b><small id="svp-status-sub"></small></span></div>
+        <label class="keuze rij"><span class="stack"><b data-t="w.gebruikersnaam">Gebruikersnaam</b><small data-t="w.gebruikersnaam_u">Zoals bij Mijn SVP</small></span>
+          <input type="text" id="svp-gebruiker" class="veld" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120"></label>
+        <label class="keuze rij"><span class="stack"><b data-t="w.wachtwoord">Wachtwoord</b><small data-t="w.wachtwoord_u">Blijft alleen in je Home Assistant</small></span>
+          <input type="password" id="svp-wachtwoord" class="veld" autocomplete="new-password" maxlength="200"></label>
+        <label class="keuze rij"><span class="stack"><b data-t="w.prijs">Prijs per GJ</b><small data-t="w.prijs_u">Tariefkaart SVP, incl. btw</small></span>
+          <input type="text" id="svp-prijs" class="veld kort" inputmode="decimal" maxlength="10"></label>
+        <label class="keuze rij"><span class="stack"><b data-t="w.vast">Vaste kosten per jaar</b><small data-t="w.vast_u">Vastrecht en meettarief</small></span>
+          <input type="text" id="svp-vast" class="veld kort" inputmode="decimal" maxlength="10"></label>
+        <div class="keuze rij"><span class="note" id="svp-test-tekst" data-t="w.uitleg_kort">De app haalt elk uur je warmte op bij Mijn SVP. Inloggen via Google of Apple werkt hier niet.</span>
+          <button type="button" class="knop" id="svp-bewaar" data-t="w.bewaar_test">Bewaar en test</button></div>
       </section>
 
       <h2 class="sectie" id="kop-meldingen" data-t="inst.meldingen">Meldingen</h2>
@@ -498,6 +514,7 @@
 <script src="i18n.js"></script>
 <script src="app.js"></script>
 <script src="voorspelling.js"></script>
+<script src="warmte.js"></script>
 <script src="thuis.js"></script>
 </body>
 </html>

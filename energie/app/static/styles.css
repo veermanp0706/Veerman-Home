@@ -1187,3 +1187,42 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
   #scherm-voorspelling.met-detail main.vs-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "leeg" "uur" "bat" "gist" "basis" "beste" "verder"; }
 }
 .segment button:disabled { opacity: 0.4; cursor: default; }
+
+/* ---------- 1.7: Warmte (stadsverwarming) ---------- */
+:root { --warmte: #D2553A; --warmte-tekst: #A8402A; --buiten: #4F86C9; }
+:root[data-theme="dark"] { --warmte: #E8704F; --warmte-tekst: #FF9C80; --buiten: #7FA8E0; }
+.c-bg-warmte { background: var(--warmte); }
+.c-bg-buiten { background: var(--buiten); }
+.warmte-blok { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.w-titel { display: flex; align-items: center; gap: 8px; }
+.w-ico { width: 28px; height: 28px; border-radius: 50%; background: rgba(210, 85, 58, 0.14); color: var(--warmte); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.warmte-blok .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.warmte-blok .stat b { font-size: 19px; white-space: nowrap; }
+.w-staaf { fill: var(--warmte); }
+.w-staaf.dim { opacity: 0.5; }
+.w-temp { fill: none; stroke: var(--buiten); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.w-stip { fill: var(--warmte); fill-opacity: 0.75; }
+.w-trend { stroke: var(--inkt); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.w-getal { font-size: 10px; font-weight: 700; fill: var(--inkt); font-family: var(--letter); }
+.w-svg text, .w-grafiek svg text, .detail svg text { font-family: var(--letter); }
+.w-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.w-nav b { font-size: 15px; text-align: center; }
+.w-nav .rond { width: 36px; height: 36px; font-size: 18px; }
+.w-nav .rond:disabled { opacity: 0.35; }
+.w-r-tekst { margin: 0; font-size: 14px; line-height: 1.45; }
+.vs-pop-vakken.drie { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.w-band .tiles b { white-space: nowrap; }
+.svp-stip { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--normaal); }
+.svp-stip.ok { background: var(--bat); box-shadow: 0 0 0 3px rgba(24, 148, 107, 0.18); }
+.svp-stip.let_op { background: var(--zon); }
+.svp-stip.fout { background: var(--net); }
+.veld.kort { max-width: 110px; text-align: right; }
+@media (min-width: 900px) and (orientation: landscape) {
+  main.klimaat-grid { flex-wrap: wrap; }
+  main.klimaat-grid > .warmte-blok { flex: 1 1 100%; max-width: 560px; }
+}
+.svp-status-rij { justify-content: flex-start; gap: 12px; }
+.w-band .adv-hero { font-size: 24px; line-height: 1.2; }
+.w-band .tiles b { font-size: 17px; }
+.w-band .tile small { font-size: 10.5px; }
+.detail .w-band .tiles b { font-size: 16px; }
