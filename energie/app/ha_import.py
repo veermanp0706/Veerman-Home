@@ -198,7 +198,27 @@ def find_sources(ha):
     return src
 
 
-def hour_rows(series, soc):
+IMPORT_VERSIE = "2"
+# Meer dan dit kan er in één uur niet door een meter gaan (kWh). Een grotere sprong is een
+# fout in de statistiek van Home Assistant, bijvoorbeeld een levensduurteller die even wegviel.
+MAX_PER_UUR = {"pv": 5.0, "batt_in": 5.0, "batt_out": 5.0, "import": 20.0, "export": 20.0, "load": 20.0}
+
+
+def schoon(series):
+    """Haalt onmogelijke uurwaarden weg (negatief of te groot); dat uur wordt dan gereconstrueerd."""
+    weg = 0
+    for k, per in series.items():
+        grens = MAX_PER_UUR.get(k, 20.0)
+        for h in list(per):
+            if per[h] < -0.01 or per[h] > grens:
+                del per[h]
+                weg += 1
+    if weg:
+        log.info("historie: %d onmogelijke uurwaarden uit Home Assistant overgeslagen", weg)
+    return series
+
+
+def hour_rows(series, soc, capaciteit=5.0):
     """Zet de uurwaarden (kWh per bron) om naar rijen voor de opslag."""
     hours = set()
     for per in series.values():
@@ -206,6 +226,19 @@ def hour_rows(series, soc):
     rows = []
     for h in sorted(hours):
         g = {k: series[k].get(h) for k in series}
+        # Batterij nagaan aan de laadtoestand: tellers voor laden en ontladen lopen in Home Assistant
+        # soms achter. Stijgt de lading duidelijk terwijl de teller niets zag, dan geldt de lading.
+        s0, sm, s1 = soc.get(h - 3600), soc.get(h), soc.get(h + 3600)
+        if s0 is not None and sm is not None and s1 is not None and (sm - s0) * (s1 - sm) > 0:
+            # alleen als de lading zowel vóór als na dit uur dezelfde kant op ging (anders lag de wissel ernaast)
+            delta = (s1 - s0) / 2 / 100 * capaciteit  # gemiddelde verandering in dit uur
+            b_in_tel, b_out_tel = g.get("batt_in") or 0.0, g.get("batt_out") or 0.0
+            if delta > 0.4 and b_in_tel < delta * 0.5:
+                g["batt_in"] = delta / 0.95
+                g["load"] = None
+            elif delta < -0.4 and b_out_tel < -delta * 0.5:
+                g["batt_out"] = -delta * 0.95
+                g["load"] = None
         pv, imp, exp = g.get("pv") or 0.0, g.get("import"), g.get("export")
         if imp is None and exp is None:
             continue  # zonder netgegevens is het uur niet te reconstrueren
@@ -219,6 +252,7 @@ def hour_rows(series, soc):
                 b_out = b_in = 0.0
         b_in, b_out = b_in or 0.0, b_out or 0.0
         if load is None:
+            b_in = min(b_in, max(pv + imp - exp + b_out, 0.0))  # niet meer laden dan er binnenkwam
             load = pv + imp - exp + b_out - b_in
         rows.append((h, max(pv, 0.0), max(load, 0.0), max(imp, 0.0), max(exp, 0.0),
                      max(b_in, 0.0), max(b_out, 0.0), soc.get(h)))
@@ -226,8 +260,9 @@ def hour_rows(series, soc):
 
 
 class Importer(threading.Thread):
-    def __init__(self, store, prices, token):
+    def __init__(self, store, prices, token, capaciteit=5.0):
         super().__init__(daemon=True, name="ha-import")
+        self.capaciteit = capaciteit or 5.0
         self.store = store
         self.prices = prices
         self.token = token
@@ -271,6 +306,10 @@ class Importer(threading.Thread):
                 raise RuntimeError("geen energiesensoren voor het net gevonden in Home Assistant")
             now = int(time.time())
             end = now - now % 3600  # alleen volledige uren
+            if self.store.meta("import_versie") != IMPORT_VERSIE:
+                # Oudere imports konden foute uren bevatten: alles één keer opnieuw ophalen
+                self.store.clear_import()
+                log.info("historie uit Home Assistant wordt opnieuw opgehaald (versie %s)", IMPORT_VERSIE)
             _, last, _ = self.store.import_range()
             if last:
                 start = last - 2 * 86400
@@ -295,7 +334,7 @@ class Importer(threading.Thread):
                                 continue
                             h = _start_epoch(p["start"])
                             series[k][h] = series[k].get(h, 0.0) + float(p["change"])
-                series = {k: v for k, v in series.items() if src[k]}
+                series = schoon({k: v for k, v in series.items() if src[k]})
                 soc = {}
                 if src["soc"]:
                     rs = ha.call({"type": "recorder/statistics_during_period", "start_time": _iso(t), "end_time": _iso(t2),
@@ -303,12 +342,13 @@ class Importer(threading.Thread):
                     for p in rs.get(src["soc"], []) or []:
                         if p.get("mean") is not None:
                             soc[_start_epoch(p["start"])] = float(p["mean"])
-                rows = hour_rows(series, soc)
+                rows = hour_rows(series, soc, self.capaciteit)
                 if rows:
                     self.store.write_import(rows)
                     totaal += len(rows)
                 t = t2
             log.info("historie: %d uren uit Home Assistant opgeslagen", totaal)
+            self.store.meta("import_versie", IMPORT_VERSIE)
         finally:
             ha.close()
         self._prices()

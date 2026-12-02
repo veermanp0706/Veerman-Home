@@ -1,5 +1,14 @@
 # Wijzigingen
 
+## 1.5.5
+
+- Historie klopt beter:
+  - Eigen metingen gaan voor. Mist de app een stukje van een uur (herstart, haperende gateway), dan wordt dat uur aangevuld uit de eigen metingen in plaats van helemaal vervangen door het uurtotaal uit Home Assistant.
+  - Onmogelijke uurwaarden uit Home Assistant (zoals 423 kWh opgewekt in één uur, als een levensduurteller even wegvalt) worden overgeslagen.
+  - Zien de batterijtellers in Home Assistant het laden niet, maar stijgt de laadtoestand wel, dan rekent de app het laden uit de laadtoestand. Nachtladen verschijnt dan als ‘net → batterij’ in plaats van ‘net → huis’.
+  - De historie uit Home Assistant wordt na de update één keer helemaal opnieuw opgehaald, met deze regels.
+- Energie per kwartier: de kleur van ‘Batterij’ in de legenda klopt weer (groen).
+
 ## 1.5.4
 
 - De stip voor een systeemmelding staat nu bij Instellingen (waar Systeem sinds 1.5.0 staat), niet meer bij Stroom. Geel = let op, roze = storing.

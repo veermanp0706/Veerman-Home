@@ -631,7 +631,7 @@ function toonDetail(i) {
   const d = $("h-detail");
   d.innerHTML = `<div class="row"><b>${esc(tijd)}</b><span class="note">kWh${r.kosten != null ? " · " + esc(euro(r.kosten, 2)) : ""}</span>
       <button type="button" class="rond klein" id="h-detail-sluit" aria-label="${esc(t("li.sluiten"))}">×</button></div>
-    <div class="detail-kol"><small>${esc(t("hist.kwam_binnen"))}</small>${rij("c-bg-zon", t("node.zon"), ri.zon)}${rij("goedkoop", t("node.batterij"), ri.bat_uit)}${rij("c-bg-net", t("node.net"), ri.net)}</div>
+    <div class="detail-kol"><small>${esc(t("hist.kwam_binnen"))}</small>${rij("c-bg-zon", t("node.zon"), ri.zon)}${rij("c-bg-bat", t("node.batterij"), ri.bat_uit)}${rij("c-bg-net", t("node.net"), ri.net)}</div>
     <div class="detail-kol"><small>${esc(t("hist.ging_naar"))}</small>${rij("c-bg-huis", t("node.huis"), ru.huis)}${rij("c-bg-batin", t("node.batterij"), ru.bat_in)}${rij("c-bg-terug", t("node.terug"), ru.terug)}</div>
     ${r.in ? "" : `<p class="note">${esc(t("hist.geen_meting"))}</p>`}`;
   d.hidden = false;

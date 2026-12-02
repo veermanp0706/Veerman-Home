@@ -30,6 +30,10 @@ CREATE TABLE IF NOT EXISTS panel_day (
     bron   TEXT,
     PRIMARY KEY (day, serial)
 );
+CREATE TABLE IF NOT EXISTS meta (
+    key   TEXT PRIMARY KEY,
+    value TEXT
+);
 CREATE TABLE IF NOT EXISTS price (
     ts      INTEGER PRIMARY KEY,  -- begin van het uur, epoch-seconden (UTC)
     epex    REAL,                 -- beursprijs in euro per kWh, excl. btw
@@ -40,6 +44,7 @@ CREATE TABLE IF NOT EXISTS price (
 
 
 WM = 60000  # kWh naar wattminuut (de eenheid van hourly())
+EIGEN_MIN = 30  # vanaf zoveel eigen meetminuten in een uur gaan de eigen metingen voor
 
 
 def hour_from_kwh(pv, load, imp, exp, b_in, b_out):
@@ -121,12 +126,21 @@ class Storage:
                 (start, end),
             ).fetchall()
         out = {r[0]: dict(zip(keys, r[1:])) for r in rows}
-        # Uren uit Home Assistant gebruiken waar de app zelf (bijna) niets mat
-        for ts, pv, load, imp_, exp, b_in, b_out in imp:
+        # Eigen metingen gaan voor. Mist er een stukje van het uur (herstart, haperende gateway),
+        # dan schalen we de eigen metingen op naar een heel uur. Alleen waar de app minder dan
+        # een half uur mat, gebruiken we het uurtotaal uit Home Assistant.
+        uit_ha = {ts: (pv, load, imp_, exp, b_in, b_out) for ts, pv, load, imp_, exp, b_in, b_out in imp}
+        for ts, e in out.items():
+            n = e["minutes"] or 0
+            if EIGEN_MIN <= n < 60:
+                f = 60 / n
+                for k in keys[:-1]:
+                    e[k] = (e[k] or 0) * f
+        for ts, waarden in uit_ha.items():
             eigen = out.get(ts)
-            if eigen and (eigen["minutes"] or 0) >= 55:
+            if eigen and (eigen["minutes"] or 0) >= EIGEN_MIN:
                 continue
-            out[ts] = hour_from_kwh(pv, load, imp_, exp, b_in, b_out)
+            out[ts] = hour_from_kwh(*waarden)
         return dict(sorted(out.items()))
 
     def quarterly(self, start, end):
@@ -150,8 +164,15 @@ class Storage:
             out[q] = {"zon": (pv or 0) / WM, "huis": (load or 0) / WM, "net": (imp_ or 0) / WM, "terug": (exp or 0) / WM,
                       "bat_uit": (b_out or 0) / WM, "bat_in": (b_in or 0) / WM, "uur": False}
             per_uur[q - q % 3600] = per_uur.get(q - q % 3600, 0) + n
+        for h, n in per_uur.items():
+            if EIGEN_MIN <= n < 60:  # eigen metingen opschalen, zoals bij hourly()
+                f = 60 / n
+                for q in range(h, h + 3600, 900):
+                    if q in out:
+                        for k in ("zon", "huis", "net", "terug", "bat_uit", "bat_in"):
+                            out[q][k] *= f
         for ts, pv, load, imp_, exp, b_in, b_out in imp:
-            if per_uur.get(ts, 0) >= 55:
+            if per_uur.get(ts, 0) >= EIGEN_MIN:
                 continue
             for i in range(4):
                 out[ts + i * 900] = {"zon": (pv or 0) / 4, "huis": (load or 0) / 4, "net": (imp_ or 0) / 4, "terug": (exp or 0) / 4,
@@ -177,6 +198,20 @@ class Storage:
                 "INSERT OR REPLACE INTO hour_import (ts, pv, load, import, export, batt_in, batt_out, soc) VALUES (?,?,?,?,?,?,?,?)",
                 rows,
             )
+            self._db.commit()
+
+    def meta(self, key, value=None):
+        with self._lock:
+            if value is not None:
+                self._db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, str(value)))
+                self._db.commit()
+                return str(value)
+            r = self._db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+            return r[0] if r else None
+
+    def clear_import(self):
+        with self._lock:
+            self._db.execute("DELETE FROM hour_import")
             self._db.commit()
 
     def import_range(self):
