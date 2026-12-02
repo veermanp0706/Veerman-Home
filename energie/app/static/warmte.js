@@ -8,7 +8,8 @@ let wDatum = null;           // ISO-datum van de getoonde periode
 let wGekozen = null;         // index van de aangetikte staaf
 let wBlokT = 0;
 
-const gj = (v, d = 3) => (v == null ? "–" : fmtGetal(v, d) + " GJ");
+const gj = (v) => (v == null ? "–" : fmtGetal(v, 3) + " GJ"); // GJ altijd met drie cijfers achter de komma
+const gj3 = (v) => fmtGetal(v, 3);
 const wIsoVan = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const W_ICOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>';
 
@@ -25,7 +26,7 @@ function staafSvg(waarden, opts = {}) {
   const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n, Y0 = 18, Y1 = H - 2;
   const a = netteTicks(0, Math.max(opts.min || 0.01, ...waarden.map((v) => v || 0)), 2);
   const g = [`<svg viewBox="0 0 ${W} ${H}" class="w-svg" style="width:100%;height:auto;display:block" aria-hidden="true">`];
-  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, a.stap < 0.01 ? 3 : 2) });
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: gj3 });
   waarden.forEach((v, i) => {
     if (v == null) return;
     const h = Math.max(1.5, (v / a.hi) * (Y1 - Y0));
@@ -106,7 +107,7 @@ function wKaart(d) {
   const X0 = AS_L, X1 = W - (dubbel ? AS_R : 6), bw = (X1 - X0) / n, Y0 = 22, Y1 = H - 4;
   const a = netteTicks(0, Math.max(d.periode === "dag" ? 0.01 : 0.05, ...st.map((x) => x.gj || 0)), 3);
   const g = [`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" aria-hidden="true">`];
-  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, a.stap < 0.01 ? 3 : a.stap < 0.1 ? 2 : 1) });
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: gj3 });
   g.push(`<text x="0" y="8" class="as-eenheid">GJ</text>`);
   if (wGekozen != null && st[wGekozen]) g.push(`<rect x="${(X0 + wGekozen * bw).toFixed(1)}" y="${Y0}" width="${bw.toFixed(1)}" height="${Y1 - Y0}" rx="3" class="vs-gekozen"/>`);
   st.forEach((x, i) => {
@@ -151,7 +152,7 @@ function wBand(d) {
       return p <= 0 ? t("w.k_maand_minder", { pct: -p }) : t("w.k_maand_meer", { pct: p }); })() : t("w.k_maand");
   } else kop = t("w.k_jaar");
   return `<div class="band pa-band w-band"><span class="sub">${esc(t("w.titel"))}</span><b class="adv-hero">${esc(kop)}</b>
-    <div class="tiles">${tegel(d.periode === "dag" ? t("prijs.vandaag") : t("w.totaal"), gj(d.totaal, d.periode === "dag" ? 3 : 2), "")}
+    <div class="tiles">${tegel(d.periode === "dag" ? t("prijs.vandaag") : t("w.totaal"), gj(d.totaal), "")}
       ${tegel(t("w.kost"), euro(d.kosten, 2), d.vast != null ? t("w.plus_vast", { bedrag: euro(d.vast, 2) }) : t("w.per_gj", { prijs: euro(d.prijs_gj, 2) }))}
       ${tegel(t("w.buiten"), d.temp_gem == null ? "–" : fmtGetal(d.temp_gem, 1) + "°", t("w.gemiddeld"))}</div></div>`;
 }
@@ -164,7 +165,7 @@ function wRegressie(r) {
   const ya = netteTicks(0, Math.max(...ys), 3);
   const px = (x) => X0 + (x - xa.lo) / (xa.hi - xa.lo) * (X1 - X0), py = (y) => Y1 - (y - ya.lo) / (ya.hi - ya.lo) * (Y1 - Y0);
   const g = [];
-  yAs(g, { ...ya, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, ya.stap < 0.1 ? 2 : 1) });
+  yAs(g, { ...ya, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: gj3 });
   for (const v of xa.ticks) g.push(`<text x="${px(v).toFixed(1)}" y="${Y1 + 14}" class="as-tekst" text-anchor="middle">${esc(fmtGetal(v, 0))}°</text>`);
   const pts = r.punten.map((p) => `<circle cx="${px(p.temp).toFixed(1)}" cy="${py(p.gj).toFixed(1)}" r="3.6" class="w-stip"/>`).join("");
   const lijn = `<line x1="${px(xa.lo).toFixed(1)}" y1="${py(Math.max(0, r.a + r.b * xa.lo)).toFixed(1)}" x2="${px(xa.hi).toFixed(1)}" y2="${py(Math.max(0, r.a + r.b * xa.hi)).toFixed(1)}" class="w-trend"/>`;
@@ -172,31 +173,39 @@ function wRegressie(r) {
     <text x="0" y="8" class="as-eenheid">${esc(t("w.gj_per_dag"))}</text><text x="${X1}" y="${H - 3}" class="as-eenheid" text-anchor="end">${esc(t("w.buitentemp"))} (°C)</text></svg>`;
   const prijs = wData && wData.prijs_gj;
   const tekst = r.per_graad > 0.0005
-    ? t("w.r_tekst", { gj: fmtGetal(r.per_graad, 3), euro: euro(r.per_graad * (prijs || 0), 2), nul: fmtGetal(r.bij_nul, 2) })
+    ? t("w.r_tekst", { gj: fmtGetal(r.per_graad, 3), euro: euro(r.per_graad * (prijs || 0), 2), nul: fmtGetal(r.bij_nul, 3) })
     : t("w.r_vlak");
   return `<section class="card"><h2>${esc(t("w.r_titel"))}</h2>${svg}<p class="w-r-tekst">${tekst}</p><p class="note">${esc(t("w.r_uitleg"))}</p></section>`;
 }
 
 function wJaren(j) {
   if (!j) return "";
-  const st = j.standen || [];
-  const W = Math.max(280, Math.round(wBreedte || 300)), H = 150, n = Math.max(st.length, 1);
+  const l = j.lopend || {};
+  // de afgesloten jaren van SVP, plus het lopende jaar tot nu (gestreept)
+  const st = (j.standen || []).map((s) => ({ ...s, lopend: false }));
+  if (l.van && l.gj != null) {
+    const tot = `${parseInt(l.van.slice(0, 4), 10) + 1}${l.van.slice(4)}`;
+    if (!st.some((s) => s.van === l.van)) st.push({ van: l.van, tot, gj: l.gj, lopend: true });
+  }
+  const W = Math.max(280, Math.round(wBreedte || 300)), H = 160, n = Math.max(st.length, 1);
   const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n, Y0 = 26, Y1 = H - 18;
   const a = netteTicks(0, Math.max(1, ...st.map((s) => s.gj)) * 1.08, 3);
   const kort = (s) => `${s.van.slice(2, 4)}/${s.tot.slice(2, 4)}`;
   const g = [];
-  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 0) });
-  const bars = g.join("") + `<text x="0" y="8" class="as-eenheid">GJ</text>` + st.map((s, i) => {
-    const h = (s.gj / a.hi) * (Y1 - Y0);
-    return `<rect x="${(X0 + i * bw + bw * 0.18).toFixed(1)}" y="${(Y1 - h).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="w-staaf${i === st.length - 1 ? "" : " dim"}"/>
-      <text x="${(X0 + i * bw + bw / 2).toFixed(1)}" y="${H - 4}" class="vs-schaal" text-anchor="middle">${kort(s)}</text>
-      <text x="${(X0 + i * bw + bw / 2).toFixed(1)}" y="${(Y1 - h - 4).toFixed(1)}" class="w-getal" text-anchor="middle">${esc(fmtGetal(s.gj, 1))}</text>`;
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: gj3 });
+  const defs = `<defs><pattern id="w-streep" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="w-streep-a"/><rect width="2.5" height="6" class="w-streep-b"/></pattern></defs>`;
+  const bars = defs + g.join("") + `<text x="0" y="8" class="as-eenheid">GJ</text>` + st.map((s, i) => {
+    const h = Math.max(1.5, (s.gj / a.hi) * (Y1 - Y0));
+    const x = X0 + i * bw + bw / 2;
+    return `<rect x="${(X0 + i * bw + bw * 0.18).toFixed(1)}" y="${(Y1 - h).toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${h.toFixed(1)}" rx="3" class="${s.lopend ? "w-staaf-lopend" : "w-staaf dim"}"/>
+      <text x="${x.toFixed(1)}" y="${H - 4}" class="vs-schaal" text-anchor="middle">${kort(s)}</text>
+      <text x="${x.toFixed(1)}" y="${(Y1 - h - 4).toFixed(1)}" class="w-getal" text-anchor="middle">${esc(fmtGetal(s.gj, 3))}</text>
+      ${s.lopend ? `<text x="${x.toFixed(1)}" y="${(Y1 - h - 16).toFixed(1)}" class="vs-schaal" text-anchor="middle">${esc(t("w.tot_nu"))}</text>` : ""}`;
   }).join("");
-  const l = j.lopend || {};
   return `<section class="card"><h2>${esc(t("w.j_titel"))}</h2>
     ${st.length ? `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(t("w.j_aria"))}">${bars}</svg>` : ""}
-    <p class="note">${esc(t("w.j_uitleg"))}</p>
-    <div class="grid2"><div class="stat"><span>${esc(t("w.j_tot_nu"))}</span><b>${gj(l.gj, 1)}</b><small>${esc(t("w.sinds", { datum: datumKort(l.van) }))}</small></div>
+    <p class="note">${esc(t("w.j_uitleg2"))}</p>
+    <div class="grid2"><div class="stat"><span>${esc(t("w.j_tot_nu"))}</span><b>${gj(l.gj)}</b><small>${esc(t("w.sinds", { datum: datumKort(l.van) }))}</small></div>
       <div class="stat"><span>${esc(t("w.j_kost"))}</span><b>${euro(l.kosten, 2)}</b><small>${esc(t("w.met_vast"))}</small></div></div></section>`;
 }
 

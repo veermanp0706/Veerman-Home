@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.7.2
+
+- Warmte:
+  - Tik je op een staaf, dan was de tekst in het vlak eronder onleesbaar (dezelfde kleur als de achtergrond). Opgelost, in licht en donker.
+  - GJ staat overal met drie cijfers achter de komma, ook op de assen van de grafieken en bij de jaren.
+  - ‘Per jaar’ toont ook het lopende jaar tot nu, gestreept.
+
 ## 1.7.1
 
 - Warmte:

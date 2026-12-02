@@ -42,7 +42,7 @@ function yAs(g, o) {
     g.push(`<text x="${x}" y="${(y + 3.2).toFixed(1)}" class="as-tekst${o.kant === "r" ? " rechts" : ""}" text-anchor="${o.kant === "r" ? "start" : "end"}">${esc(o.fmt(v))}</text>`);
   }
 }
-const AS_L = 38, AS_R = 30; // ruimte voor de labels links en rechts
+const AS_L = 44, AS_R = 30; // ruimte voor de labels links en rechts
 
 async function verversVoorspelling(stil = false) {
   clearTimeout(vsTimer);
