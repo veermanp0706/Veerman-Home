@@ -25,7 +25,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.5.7"
+VERSION = "1.5.8"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -232,6 +232,8 @@ class App:
         self.panels = panels.PanelService(self) if gw else None
         self.notifier = notify.Notifier(self, None if self.demo else ha_token, DATA_DIR)
         self.advisor = advisor.Advisor(self, None if self.demo else ha_token, DATA_DIR) if gw else None
+        if self.importer and self.advisor:
+            self.importer.instelling = self.advisor.instelling_op
         # Klimaat, licht en zonwering: via Home Assistant
         self.home = home.DemoHome() if self.demo else (home.Home(ha_token, DATA_DIR) if ha_token else None)
 

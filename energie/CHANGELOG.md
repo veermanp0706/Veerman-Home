@@ -1,5 +1,14 @@
 # Wijzigingen
 
+## 1.5.8
+
+- Historie: uren zonder eigen metingen worden beter gereconstrueerd als Home Assistant geen batterijgegevens heeft (zoals bij jou). De verbruiksteller van Enphase in Home Assistant telt dan zonder batterij en wordt niet meer gebruikt. In plaats daarvan:
+  - het huisverbruik komt uit je eigen gemeten verbruik op dezelfde weekdag en hetzelfde uur;
+  - komt er duidelijk meer van het net dan het huis gebruikt (zeker binnen het laadvenster uit je Enphase-logboek), dan ging dat de batterij in;
+  - staat het net rond nul terwijl het huis stroom nodig heeft, dan leverde de batterij;
+  - de laadtoestand wordt doorgerekend en vastgezet op de eigen meting na het gat en op het moment dat het nachtladen stopte (batterij vol).
+- De historie uit Home Assistant wordt nog één keer opnieuw opgehaald, met deze reconstructie.
+
 ## 1.5.7
 
 - Nieuwe diagnosepagina voor de historie: `diagnose.html` (achter het adres van de app). Per uur zie je wat de app zelf mat, wat Home Assistant gaf en wat de app toont, plus de stukken zonder eigen metingen. Met een knop om alles te kopiëren.

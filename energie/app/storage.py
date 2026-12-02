@@ -253,6 +253,13 @@ class Storage:
                 "SELECT ts - (ts % 3600), COUNT(*) FROM minute WHERE ts >= ? AND ts < ? GROUP BY ts - (ts % 3600)",
                 (start, end)).fetchall())
 
+    def own_load_hours(self, min_minutes=50):
+        """Huisverbruik per heel uur (kWh) uit de eigen metingen, alleen uren die (bijna) helemaal gemeten zijn."""
+        with self._lock:
+            return self._db.execute(
+                "SELECT ts - (ts % 3600) AS h, AVG(load), COUNT(*) FROM minute GROUP BY h HAVING COUNT(*) >= ?",
+                (min_minutes,)).fetchall()
+
     def own_soc_near(self, ts, before, window=7200):
         """De eigen gemeten laadtoestand vlak vóór (of vlak na) een moment."""
         with self._lock:

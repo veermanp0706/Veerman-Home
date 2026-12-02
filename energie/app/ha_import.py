@@ -203,7 +203,7 @@ def find_sources(ha):
     return src
 
 
-IMPORT_VERSIE = "3"
+IMPORT_VERSIE = "4"
 LAADVERMOGEN = 3.84  # kWh per uur, het maximum van de IQ Battery 5P
 EIGEN_MIN = 30       # zelfde grens als in storage.py
 # Meer dan dit kan er in één uur niet door een meter gaan (kWh). Een grotere sprong is een
@@ -327,6 +327,165 @@ def herstel_met_eigen_soc(store, capaciteit, start, end):
     return len(nieuw)
 
 
+def verbruiksprofiel(store):
+    """Gemiddeld huisverbruik per (weekdag, uur) in kWh, uit de eigen metingen."""
+    per_dag_uur, per_uur = {}, {}
+    for h, w, _n in store.own_load_hours():
+        if w is None:
+            continue
+        t = dt.datetime.fromtimestamp(h, TZ)
+        kwh = max(w, 0.0) / 1000
+        per_dag_uur.setdefault((t.weekday(), t.hour), []).append(kwh)
+        per_uur.setdefault(t.hour, []).append(kwh)
+
+    def gem(xs):
+        xs = sorted(xs)
+        if len(xs) >= 5:  # uitschieters (wasmachine, oven) minder zwaar laten tellen
+            xs = xs[1:-1]
+        return sum(xs) / len(xs)
+
+    a = {k: gem(v) for k, v in per_dag_uur.items() if len(v) >= 2}
+    b = {k: gem(v) for k, v in per_uur.items()}
+
+    def schat(ts):
+        t = dt.datetime.fromtimestamp(ts, TZ)
+        return a.get((t.weekday(), t.hour), b.get(t.hour, 0.3))
+    return schat
+
+
+NUL_NET = 0.15  # kWh per uur: afname rond nul betekent dat de batterij het huis voedde
+
+
+def reconstrueer_batterij(store, capaciteit, start, end, instelling=None):
+    """Uren zonder eigen metingen waarvoor Home Assistant geen batterijgegevens heeft.
+
+    Zon, afname en teruglevering zijn betrouwbaar (P1-meter en Envoy). Wat de batterij
+    deed, leiden we af:
+    - het huisverbruik schatten we uit het eigen verbruik op dezelfde weekdag en hetzelfde uur;
+    - kwam er duidelijk meer van het net dan het huis gebruikt (zeker binnen het laadvenster
+      uit het Enphase-logboek), dan ging dat de batterij in;
+    - was de afname rond nul terwijl het huis stroom nodig had, dan leverde de batterij;
+    - de laadtoestand rekenen we door en houden we tussen reserve en vol; een gemeten
+      laadtoestand vóór of na het gat zet de berekening vast."""
+    rows = store.import_rows(start, end)
+    eigen = store.minutes_per_hour(start, end)
+    gaten = [list(r) for r in rows if eigen.get(r[0], 0) < EIGEN_MIN]
+    if not gaten:
+        return 0
+    schat = verbruiksprofiel(store)
+    stukken, huidig = [], []
+    for r in gaten:
+        if huidig and r[0] != huidig[-1][0] + 3600:
+            stukken.append(huidig)
+            huidig = []
+        huidig.append(r)
+    if huidig:
+        stukken.append(huidig)
+
+    def inst(ts):
+        if not instelling:
+            return {}
+        try:
+            return instelling(dt.datetime.fromtimestamp(ts, TZ).date()) or {}
+        except Exception:
+            return {}
+
+    def in_venster(ts, x):
+        if x.get("modus") == "ai" or "start" not in x:
+            return False
+        uur = dt.datetime.fromtimestamp(ts, TZ).hour
+        a, b = int(x["start"]) % 24, int(x["eind"]) % 24
+        return (a <= uur < b) if a < b else (uur >= a or uur < b)
+
+    nieuw = []
+    for stuk in stukken:
+        # 1. Per uur: wat deed de batterij volgens de netmeter en het geschatte verbruik?
+        plan = []
+        for r in stuk:
+            ts, pv, imp, exp = r[0], r[1] or 0.0, r[3] or 0.0, r[4] or 0.0
+            huis = schat(ts)
+            x = inst(ts)
+            over = pv + imp - exp - huis  # positief: er kwam meer binnen dan het huis gebruikte
+            laden = ontladen = 0.0
+            drempel = 0.3 if in_venster(ts, x) else 0.8
+            if over > 0.15 and (imp > drempel or pv - exp > huis + 0.2):
+                laden = min(over, LAADVERMOGEN)
+            elif over < 0 and imp < NUL_NET:
+                ontladen = -over
+            plan.append((laden, ontladen, x.get("reserve")))
+
+        # 2. Vaste punten voor de laadtoestand: de eigen meting vóór en na het gat, en het moment
+        #    waarop het laden binnen het laadvenster stopte (dan zat de batterij op de laadgrens).
+        n = len(stuk)
+        ankers = {}
+        s_voor = store.own_soc_near(stuk[0][0], before=True, window=12 * 3600)
+        s_na = store.own_soc_near(stuk[-1][0] + 3600, before=False, window=12 * 3600)
+        if s_voor is not None:
+            ankers[0] = s_voor
+        for i in range(n - 1):
+            x0, x1 = inst(stuk[i][0]), inst(stuk[i + 1][0])
+            if plan[i][0] > 0.5 and plan[i + 1][0] < 0.2 and in_venster(stuk[i][0], x0) and in_venster(stuk[i + 1][0], x1):
+                ankers[i + 1] = float(x0.get("limiet", 100) or 100)
+        if s_na is not None:
+            ankers[n] = s_na
+        punten = sorted(ankers.items())
+
+        def netto(i, f):
+            l, o, _ = plan[i]
+            return (l * 0.95 - o * f / 0.95) / capaciteit * 100
+
+        # schaal op het ontladen (het onzekerste deel) per stuk tussen twee vaste punten
+        schaal = [1.0] * n
+        for (ka, sa), (kb, sb) in zip(punten, punten[1:]):
+            geladen = sum(plan[i][0] * 0.95 for i in range(ka, kb)) / capaciteit * 100
+            ontl = sum(plan[i][1] / 0.95 for i in range(ka, kb)) / capaciteit * 100
+            if ontl > 1:
+                f = max(0.4, min(3.0, (sa + geladen - sb) / ontl))
+                for i in range(ka, kb):
+                    schaal[i] = f
+        if len(punten) >= 2:  # buiten de vaste punten de dichtstbijzijnde schaal aanhouden
+            for i in range(0, punten[0][0]):
+                schaal[i] = schaal[punten[0][0]] if punten[0][0] < n else 1.0
+            for i in range(punten[-1][0], n):
+                schaal[i] = schaal[punten[-1][0] - 1]
+        # 3. Laadtoestand per uurgrens. Tussen twee vaste punten rekenen we terug vanaf het
+        #    latere punt: dat sluit aan op wat de netmeter daarna zag. Na het laatste punt vooruit.
+        reserves = [5 if p[2] is None else p[2] for p in plan]
+        bij = lambda v, i: max(reserves[min(i, n - 1)], min(100.0, v))
+        socb = [None] * (n + 1)
+        if not punten:
+            punten = [(0, 50.0)]
+        k_laatst, s_laatst = punten[-1]
+        socb[k_laatst] = bij(s_laatst, k_laatst)
+        for i in range(k_laatst, n):
+            socb[i + 1] = bij(socb[i] + netto(i, schaal[i]), i)
+        for k_eind, s_eind in reversed(punten):
+            socb[k_eind] = bij(s_eind, k_eind)
+            i = k_eind - 1
+            while i >= 0 and (i + 1 == k_eind or i + 1 not in ankers):
+                socb[i] = bij(socb[i + 1] - netto(i, schaal[i]), i)
+                i -= 1
+
+        # 4. Uren invullen; laden en ontladen passen binnen wat de laadtoestand toelaat
+        for i, r in enumerate(stuk):
+            laden, ontladen, _ = plan[i]
+            ontladen *= schaal[i]
+            begin, eind = socb[i], socb[i + 1]
+            if eind >= 99.9 and laden > 0:
+                laden = min(laden, max((100 - begin) / 100 * capaciteit / 0.95, 0.0))
+            if eind <= reserves[i] + 0.1 and ontladen > 0:
+                ontladen = min(ontladen, max(begin - reserves[i], 0) / 100 * capaciteit * 0.95)
+            pv, imp, exp = r[1] or 0.0, r[3] or 0.0, r[4] or 0.0
+            r[5], r[6] = laden, ontladen
+            r[2] = max(pv + imp - exp + ontladen - laden, 0.0)
+            r[7] = round((begin + eind) / 2, 1)
+            nieuw.append(tuple(r))
+    if nieuw:
+        store.write_import(nieuw)
+        log.info("historie: batterij in %d uren zonder eigen metingen gereconstrueerd", len(nieuw))
+    return len(nieuw)
+
+
 class Importer(threading.Thread):
     def __init__(self, store, prices, token, capaciteit=5.0):
         super().__init__(daemon=True, name="ha-import")
@@ -338,6 +497,7 @@ class Importer(threading.Thread):
         self.fout = None
         self.bronnen = None
         self.laatst = None
+        self.instelling = None  # wordt gezet zodra het advies (met het Enphase-logboek) er is
 
     def info(self):
         first, last, n = self.store.import_range()
@@ -416,7 +576,12 @@ class Importer(threading.Thread):
                     totaal += len(rows)
                 t = t2
             log.info("historie: %d uren uit Home Assistant opgeslagen", totaal)
-            herstel_met_eigen_soc(self.store, self.capaciteit, start, end)
+            if src["batt_in"] or src["batt_out"] or src["soc"]:
+                herstel_met_eigen_soc(self.store, self.capaciteit, start, end)
+            else:
+                # Geen batterijgegevens in Home Assistant: de verbruiksteller van Enphase staat dan
+                # vaak op netto (zonder batterij) en is onbruikbaar. Zelf reconstrueren.
+                reconstrueer_batterij(self.store, self.capaciteit, start, end, self.instelling)
             self.store.meta("import_versie", IMPORT_VERSIE)
         finally:
             ha.close()
