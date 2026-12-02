@@ -453,8 +453,7 @@ class Advisor(threading.Thread):
         return plan
 
     def _sinds(self, dag):
-        p = self.app.prices
-        t = p.binnen_om(dag) if hasattr(p, "binnen_om") else getattr(p, "binnen", {}).get(dag.isoformat())
+        t = getattr(self.app.prices, "binnen", {}).get(dag.isoformat())
         return dt.datetime.fromtimestamp(t, TZ).strftime("%H:%M") if t else None
 
     # --- achteraf ------------------------------------------------------------------------

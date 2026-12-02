@@ -28,18 +28,9 @@ Eén app voor je huis: energie (Enphase-zonnepanelen en -batterij, met de echte 
 
 ## Enphase-instellingen en vergelijkingen
 
-De app kan de batterij niet zelf instellen. Leg in **Instellingen → Stroom → Enphase-instellingen** vast wat er in de Enphase-app staat: de modus (Zelfverbruik of AI-optimalisatie), het laden van het net en de reserve, met de eerste dag waarop het zo stond. Het advies, ‘Klopte het gisteren?’ en de vergelijkingen hieronder rekenen met die instellingen, ook als je een advies niet opvolgt. Als de gateway de modus doorgeeft, laat de app zien of die overeenkomt.
+De app kan de batterij niet zelf instellen. Leg in **Instellingen → Stroom → Enphase-instellingen** vast wat er in de Enphase-app staat: de modus (Zelfverbruik of AI-optimalisatie), het laden van het net en de reserve, met de eerste dag waarop het zo stond. Het advies, ‘Hoe goed is het advies?’ en de vergelijkingen hieronder rekenen met die instellingen, ook als je een advies niet opvolgt. Als de gateway de modus doorgeeft, laat de app zien of die overeenkomt.
 
-## Voorspelling
-
-**Stroom → Voorspelling** vervangt Prijzen en Inzicht:
-
-- **Advies voor vannacht**, in één zin uitgelegd, met wat de dag naar verwachting kost en wat het scheelt.
-- **Uur voor uur** voor vandaag en morgen: de prijs, je verwachte verbruik en de zon, en de verwachte lading van de batterij. Voorbije uren komen uit de metingen. Tik op een uur voor de details.
-- **Zo gaat de batterij**: wanneer hij laadt, levert en op reserve staat.
-- **Waar de voorspelling op rust**: je verbruik per uur (gemiddelde van de laatste 4 keer dezelfde weekdag), de zon voor je dak en de prijzen.
-- **Klopte het gisteren?**: verwacht tegenover echt.
-- **Beste moment voor apparaten** en, onderaan, **Verder vooruit kijken**:
+Op **Stroom → Inzicht**:
 
 - **Vast laadschema**: elke maandag rekent de app de afgelopen 4 weken door met schema’s die tussen 00:00 en 05:00 starten, 1 tot 4 uur laden tot 50–100%, en met niet laden. Je ziet het goedkoopste schema tegenover je eigen schema.
 - **Na 1 januari 2027**: je verbruik en zon van dit jaar met de regels zonder saldering, voor een dynamisch contract (met en zonder laden van het net) en een vast tarief dat je zelf invult. Vaste kosten zijn weggelaten.
