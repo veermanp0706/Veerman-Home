@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.7.3
+
+- Warmte: kijk je terug naar een andere dag, dan staat in de band de datum in plaats van ‘Vandaag’.
+- Warmte: de tegel ‘Kost totaal’ toont het totaal, met daaronder de opbouw: warmte plus vastrecht.
+
 ## 1.7.2
 
 - Warmte:

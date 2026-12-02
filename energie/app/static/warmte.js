@@ -141,6 +141,13 @@ function wPop(d) {
     <div class="vs-pop-vakken drie">${vak(t("w.titel"), gj(x.gj))}${vak(t("w.kost"), x.kosten == null ? "–" : euro(x.kosten, 2))}${vak(t("w.buiten"), x.temp == null ? "–" : fmtGetal(x.temp, 1) + "°")}</div></div>`;
 }
 
+/** Label van de eerste tegel: 'Vandaag', of de datum als je terugkijkt. */
+function wTegelLabel(d) {
+  if (d.periode !== "dag") return t("w.totaal");
+  if (d.datum === wIsoVan(new Date())) return t("prijs.vandaag");
+  return new Date(d.datum + "T12:00:00").toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
+}
+
 function wBand(d) {
   const tegel = (l, v, k) => `<div class="tile"><span>${esc(l)}</span><b>${esc(v)}</b>${k ? `<small>${esc(k)}</small>` : ""}</div>`;
   let kop;
@@ -152,8 +159,10 @@ function wBand(d) {
       return p <= 0 ? t("w.k_maand_minder", { pct: -p }) : t("w.k_maand_meer", { pct: p }); })() : t("w.k_maand");
   } else kop = t("w.k_jaar");
   return `<div class="band pa-band w-band"><span class="sub">${esc(t("w.titel"))}</span><b class="adv-hero">${esc(kop)}</b>
-    <div class="tiles">${tegel(d.periode === "dag" ? t("prijs.vandaag") : t("w.totaal"), gj(d.totaal), "")}
-      ${tegel(t("w.kost"), euro(d.kosten, 2), d.vast != null ? t("w.plus_vast", { bedrag: euro(d.vast, 2) }) : t("w.per_gj", { prijs: euro(d.prijs_gj, 2) }))}
+    <div class="tiles">${tegel(wTegelLabel(d), gj(d.totaal), "")}
+      ${d.vast != null && d.kosten != null
+        ? tegel(t("w.kost_totaal"), euro(d.kosten + d.vast, 2), t("w.kost_opbouw", { warmte: euro(d.kosten, 2), vast: euro(d.vast, 2) }))
+        : tegel(t("w.kost"), euro(d.kosten, 2), t("w.per_gj", { prijs: euro(d.prijs_gj, 2) }))}
       ${tegel(t("w.buiten"), d.temp_gem == null ? "–" : fmtGetal(d.temp_gem, 1) + "°", t("w.gemiddeld"))}</div></div>`;
 }
 
