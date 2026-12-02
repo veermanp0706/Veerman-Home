@@ -188,17 +188,24 @@ def find_sources(ha):
             src[k] = [sid]
 
     means = ha.call({"type": "recorder/list_statistic_ids", "statistic_type": "mean"}) or []
+    kandidaten = []
     for x in means:
         sid = x.get("statistic_id", "")
         unit = x.get("statistics_unit_of_measurement") or x.get("display_unit_of_measurement")
-        if unit == "%" and ("envoy" in sid or "encharge" in sid) and sid.endswith("_battery"):
-            src["soc"] = sid
-            if "envoy" in sid:
-                break
+        if unit != "%" or not any(m in sid for m in ("envoy", "encharge", "enphase", "iq_battery")):
+            continue
+        if "reserve" in sid or "level" in sid and "battery_level" not in sid:
+            continue
+        if sid.endswith("_battery") or "state_of_charge" in sid or sid.endswith("_soc") or "battery_level" in sid:
+            kandidaten.append(sid)
+    if kandidaten:
+        src["soc"] = sorted(kandidaten, key=lambda s: (0 if "envoy" in s else 1, s))[0]
     return src
 
 
-IMPORT_VERSIE = "2"
+IMPORT_VERSIE = "3"
+LAADVERMOGEN = 3.84  # kWh per uur, het maximum van de IQ Battery 5P
+EIGEN_MIN = 30       # zelfde grens als in storage.py
 # Meer dan dit kan er in één uur niet door een meter gaan (kWh). Een grotere sprong is een
 # fout in de statistiek van Home Assistant, bijvoorbeeld een levensduurteller die even wegviel.
 MAX_PER_UUR = {"pv": 5.0, "batt_in": 5.0, "batt_out": 5.0, "import": 20.0, "export": 20.0, "load": 20.0}
@@ -257,6 +264,67 @@ def hour_rows(series, soc, capaciteit=5.0):
         rows.append((h, max(pv, 0.0), max(load, 0.0), max(imp, 0.0), max(exp, 0.0),
                      max(b_in, 0.0), max(b_out, 0.0), soc.get(h)))
     return rows
+
+
+def herstel_met_eigen_soc(store, capaciteit, start, end):
+    """Uren uit Home Assistant zonder batterijgegevens rechtzetten met de eigen metingen.
+
+    Voor elk stuk zonder eigen metingen kijken we naar de laadtoestand die de app zelf
+    vlak ervoor en vlak erna mat. Steeg die meer dan de tellers zien, dan ging dat
+    verschil de batterij in (meestal nachtladen van het net). Dat verdelen we over de
+    uren naar rato van de stroom die binnenkwam, en halen we van het huisverbruik af."""
+    rows = store.import_rows(start, end)
+    eigen = store.minutes_per_hour(start, end)
+    gaten = [list(r) for r in rows if eigen.get(r[0], 0) < EIGEN_MIN]
+    stukken, huidig = [], []
+    for r in gaten:
+        if huidig and r[0] != huidig[-1][0] + 3600:
+            stukken.append(huidig)
+            huidig = []
+        huidig.append(r)
+    if huidig:
+        stukken.append(huidig)
+    nieuw = []
+    for stuk in stukken:
+        s_voor = store.own_soc_near(stuk[0][0], before=True)
+        s_na = store.own_soc_near(stuk[-1][0] + 3600, before=False)
+        if s_voor is None or s_na is None:
+            continue
+        gemeten = (s_na - s_voor) / 100 * capaciteit
+        geteld = sum((r[5] or 0) * 0.95 - (r[6] or 0) / 0.95 for r in stuk)
+        extra = (gemeten - geteld) / 0.95
+        if extra < 0.4:
+            continue  # alleen ontbrekend laden rechtzetten; ontladen is uit deze tellers niet eerlijk te verdelen
+        ruimte = [max(min((r[1] or 0) + (r[3] or 0) - (r[4] or 0) + (r[6] or 0) - (r[5] or 0) - 0.1,
+                          LAADVERMOGEN - (r[5] or 0)), 0.0) for r in stuk]
+        if sum(ruimte) <= 0:
+            continue
+        # Verdelen naar rato van wat er bóven het rustige huisverbruik binnenkwam
+        basis = min(ruimte) if len(ruimte) > 1 else 0.0
+        gewicht = [max(ru - basis, 0.0) for ru in ruimte]
+        if sum(gewicht) <= 0:
+            gewicht = ruimte
+        deel = min(extra, sum(ruimte))
+        rest, toegekend = deel, [0.0] * len(stuk)
+        for _ in range(3):  # wat niet past (laadvermogen, binnenkomende stroom) schuift door
+            g = [w if toegekend[i] < ruimte[i] else 0.0 for i, w in enumerate(gewicht)]
+            if rest <= 0.01 or sum(g) <= 0:
+                break
+            tot = sum(g)
+            for i, w in enumerate(g):
+                bij_i = min(rest * w / tot, ruimte[i] - toegekend[i])
+                toegekend[i] += bij_i
+            rest = deel - sum(toegekend)
+        for r, bij in zip(stuk, toegekend):
+            if bij <= 0:
+                continue
+            r[5] = (r[5] or 0) + bij
+            r[2] = max((r[1] or 0) + (r[3] or 0) - (r[4] or 0) + (r[6] or 0) - r[5], 0.0)
+            nieuw.append(tuple(r))
+    if nieuw:
+        store.write_import(nieuw)
+        log.info("historie: in %d uren het laden van de batterij hersteld met de eigen laadtoestand", len(nieuw))
+    return len(nieuw)
 
 
 class Importer(threading.Thread):
@@ -348,6 +416,7 @@ class Importer(threading.Thread):
                     totaal += len(rows)
                 t = t2
             log.info("historie: %d uren uit Home Assistant opgeslagen", totaal)
+            herstel_met_eigen_soc(self.store, self.capaciteit, start, end)
             self.store.meta("import_versie", IMPORT_VERSIE)
         finally:
             ha.close()

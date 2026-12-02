@@ -241,6 +241,29 @@ class Storage:
             m = self._db.execute("SELECT MAX(soc) FROM minute WHERE ts >= ? AND ts < ?", (start, end)).fetchone()
         return (r[0] if r else None), (m[0] if m else None)
 
+    def import_rows(self, start, end):
+        with self._lock:
+            return self._db.execute(
+                "SELECT ts, pv, load, import, export, batt_in, batt_out, soc FROM hour_import WHERE ts >= ? AND ts < ? ORDER BY ts",
+                (start, end)).fetchall()
+
+    def minutes_per_hour(self, start, end):
+        with self._lock:
+            return dict(self._db.execute(
+                "SELECT ts - (ts % 3600), COUNT(*) FROM minute WHERE ts >= ? AND ts < ? GROUP BY ts - (ts % 3600)",
+                (start, end)).fetchall())
+
+    def own_soc_near(self, ts, before, window=7200):
+        """De eigen gemeten laadtoestand vlak vóór (of vlak na) een moment."""
+        with self._lock:
+            if before:
+                r = self._db.execute("SELECT soc FROM minute WHERE ts < ? AND ts >= ? AND soc IS NOT NULL ORDER BY ts DESC LIMIT 1",
+                                     (ts, ts - window)).fetchone()
+            else:
+                r = self._db.execute("SELECT soc FROM minute WHERE ts >= ? AND ts < ? AND soc IS NOT NULL ORDER BY ts LIMIT 1",
+                                     (ts, ts + window)).fetchone()
+        return r[0] if r else None
+
     def soc_edges(self, start, end):
         with self._lock:
             a = self._db.execute(

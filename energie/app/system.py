@@ -287,6 +287,9 @@ class SystemStatus:
                 status, reden = FOUT, "communiceert niet"
             elif d.get("operating") is False:
                 status, reden = FOUT, "is niet actief"
+            elif ok is False and all(c.endswith(".ok") or c.startswith("prop.") for c in codes):
+                # prop.not.done: een instelling uit de Enphase-app is nog niet helemaal bij de batterij aangekomen
+                status, reden = LET_OP, "instelling uit de Enphase-app wordt nog doorgezet (prop.not.done)"
             elif ok is False:
                 status, reden = FOUT, ", ".join(codes)
             elif d.get("dc_switch_off") is True:

@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.5.6
+
+- Historie: in uren zonder eigen metingen zet de app het laden van de batterij recht met de laadtoestand die hij zelf vlak ervoor en erna mat. Home Assistant heeft bij jouw installatie geen batterijtellers en telt het nachtladen anders als huisverbruik.
+- De laadtoestand in Home Assistant wordt ruimer gezocht (ook sensoren van Encharge en IQ Battery).
+- De historie uit Home Assistant wordt nog één keer opnieuw opgehaald, met deze verbetering.
+- Batterij-status ‘prop.not.done’ (een instelling uit de Enphase-app wordt nog doorgezet) is nu ‘let op’ (gele stip) in plaats van een storing.
+
 ## 1.5.5
 
 - Historie klopt beter:
