@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import calc
+import diagnose
 import advisor
 import ha_import
 import notify
@@ -24,7 +25,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.5.6"
+VERSION = "1.5.7"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -54,6 +55,7 @@ log = logging.getLogger("app")
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/diagnose.html": ("diagnose.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
     "/thuis.js": ("thuis.js", "text/javascript; charset=utf-8"),
@@ -393,6 +395,9 @@ def make_handler(app):
                     return self._json(app.api_now())
                 if path == "/api/prices":
                     return self._json(app.api_prices((q.get("dag") or [None])[0]))
+                if path == "/api/diagnose":
+                    datum = (q.get("dag") or [dt.datetime.now(TZ).date().isoformat()])[0]
+                    return self._json(diagnose.dag(app, datum))
                 if path == "/api/history":
                     return self._json(i18n.translate(app.api_history((q.get("periode") or ["dag"])[0], (q.get("datum") or [None])[0]), taal))
                 if path == "/api/battery":

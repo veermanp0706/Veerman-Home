@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.5.7
+
+- Nieuwe diagnosepagina voor de historie: `diagnose.html` (achter het adres van de app). Per uur zie je wat de app zelf mat, wat Home Assistant gaf en wat de app toont, plus de stukken zonder eigen metingen. Met een knop om alles te kopiëren.
+
 ## 1.5.6
 
 - Historie: in uren zonder eigen metingen zet de app het laden van de batterij recht met de laadtoestand die hij zelf vlak ervoor en erna mat. Home Assistant heeft bij jouw installatie geen batterijtellers en telt het nachtladen anders als huisverbruik.
