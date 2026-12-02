@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.6.1
+
+- Voorspelling: ‘Waar de voorspelling op rust’ zei na een herstart van de app dat de prijzen voor morgen nog niet bekend waren, terwijl ze er wel waren. Het tijdstip waarop de prijzen binnenkwamen wordt nu bewaard; is het niet bekend, dan staat er ‘bekend’ zonder tijd.
+
 ## 1.6.0
 
 - Nieuw: **Stroom → Voorspelling**, in plaats van Prijzen en Inzicht. Stroom heeft nu twee onderdelen: Overzicht · Voorspelling.

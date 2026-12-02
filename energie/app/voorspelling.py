@@ -215,6 +215,8 @@ def bouw(adv):
         "zon_kwh": round(sum(u["zon"] or 0 for u in basis_uren), 1),
         "zon_factor": round(adv.factor, 2),
         "prijzen_sinds": plan.get("prijzen_sinds"),
+        "prijzen_bekend": morgen_bekend if basis_dag == morgen else True,
+        "prijzen_dag": "morgen" if basis_dag == morgen else "vandaag",
         "soc_middernacht": round(soc_middernacht) if soc_middernacht is not None and morgen_uren else None,
         "kwp": adv.cfg.get("kwp"), "azimut": adv.cfg.get("azimut"), "helling": adv.cfg.get("helling"),
     }

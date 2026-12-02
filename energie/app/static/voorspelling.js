@@ -251,7 +251,8 @@ function tekenVsBasis() {
   const max = Math.max(0.4, ...b.profiel, ...b.voorbeelden.flatMap((v) => v.uren.filter((x) => x != null))) * 1.05;
   const lijn = (vals) => vals.map((v, i) => (v == null ? null : `${(i * 11 + 5).toFixed(1)},${(52 - (v / max) * 46).toFixed(1)}`)).filter(Boolean).join(" ");
   const mini = `<svg viewBox="0 0 264 56" class="vs-mini" aria-hidden="true">${b.voorbeelden.map((v) => `<polyline points="${lijn(v.uren)}" class="vs-mini-dag"/>`).join("")}<polyline points="${lijn(b.profiel)}" class="vs-mini-gem"/></svg>`;
-  const prijsTekst = b.prijzen_sinds ? t("vs2.b_prijzen", { tijd: b.prijzen_sinds }) : t("vs2.b_prijzen_niet");
+  const prijsTekst = b.prijzen_sinds ? t("vs2.b_prijzen", { tijd: b.prijzen_sinds })
+    : b.prijzen_bekend ? t(b.prijzen_dag === "morgen" ? "vs2.b_prijzen_morgen" : "vs2.b_prijzen_vandaag") : t("vs2.b_prijzen_niet");
   const soc = b.soc_middernacht;
   $("vs-basis-rijen").innerHTML =
     rij(vsIcoon("huis", "var(--inkt)"), t("vs2.b_verbruik", { kwh: fmtGetal(b.verbruik_kwh, 1) }),
