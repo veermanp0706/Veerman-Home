@@ -11,7 +11,9 @@ const kwh3 = (v) => kwh(v, 3);
 const niveau = (l) => t("niveau." + l);
 
 let tab = "overzicht";
+let dag = "vandaag";
 let nuTimer = null;
+let prijsTimer = null;
 
 async function haal(pad) {
   const r = await fetch(pad, { cache: "no-store" });
@@ -277,7 +279,189 @@ async function verversNu() {
 
 /* ---------- Prijzen ---------- */
 
-/* Prijzen, advies en inzicht staan op Voorspelling: zie voorspelling.js */
+function tekenPrijzen(d) {
+  const leeg = !d.uren.length;
+  $("p-leeg").hidden = !leeg;
+  $("p-leeg").textContent = d.verwacht_rond ? t("prijs.morgen_rond", { tijd: d.verwacht_rond }) : t("prijs.geen");
+  $("p-mini").hidden = $("p-chart").hidden = leeg;
+  for (const el of document.querySelectorAll("#p-grafiek .axis, #p-grafiek .legend")) el.hidden = leeg;
+
+  const s = d.samenvatting;
+  $("p-laag").textContent = s ? euro(s.laagste) : "–";
+  $("p-laag-uur").textContent = s ? s.laagste_uur : "";
+  $("p-gem").textContent = s ? euro(s.gemiddeld) : "–";
+  $("p-hoog").textContent = s ? euro(s.hoogste) : "–";
+  $("p-hoog-uur").textContent = s ? s.hoogste_uur : "";
+  if (leeg) { laatstePrijzen = d; tekenBeste(); return; }
+
+  const vals = d.uren.map((h) => h.allin);
+  const lo = Math.floor(Math.min(...vals) * 20) / 20;
+  let hi = Math.ceil(Math.max(...vals) * 20) / 20;
+  if (hi <= lo) hi = lo + 0.05;
+  $("y-max").textContent = euro(hi);
+  $("y-mid").textContent = euro((hi + lo) / 2);
+  $("y-min").textContent = euro(lo);
+  const bars = $("bars");
+  bars.textContent = "";
+  bars.setAttribute("aria-label", t("prijs.bars_aria", { laag: euro(s.laagste), laaguur: s.laagste_uur, hoog: euro(s.hoogste), hooguur: s.hoogste_uur }));
+  const nuUur = new Date().getHours();
+  for (const h of d.uren) {
+    const i = document.createElement("i");
+    const uur = parseInt(h.uur, 10);
+    i.className = h.level + (d.is_vandaag && uur < nuUur ? " voorbij" : "") + (d.is_vandaag && uur === nuUur ? " nu" : "");
+    i.style.height = Math.max(3, ((h.allin - lo) / (hi - lo)) * 140) + "px";
+    i.title = `${h.uur}  ${euro(h.allin)}`;
+    bars.appendChild(i);
+  }
+
+  laatstePrijzen = d;
+  tekenBeste();
+  tekenPrijsOverlay();
+  sluitPrijsPop();
+}
+
+/* Tik op een uur in de prijsgrafiek: popup met het uur en het tarief; tik ernaast om te sluiten */
+function sluitPrijsPop() {
+  const p = $("p-pop");
+  if (p) p.hidden = true;
+  $("bars").classList.remove("gekozen");
+  document.querySelectorAll("#bars i.sel").forEach((x) => x.classList.remove("sel"));
+}
+$("bars").addEventListener("click", (e) => {
+  const d = laatstePrijzen;
+  const balk = e.target.closest("#bars i");
+  if (!d || !balk) return sluitPrijsPop();
+  e.stopPropagation();
+  const i = [...$("bars").children].indexOf(balk);
+  const h = d.uren[i];
+  if (!h || balk.classList.contains("sel")) return sluitPrijsPop();
+  document.querySelectorAll("#bars i.sel").forEach((x) => x.classList.remove("sel"));
+  balk.classList.add("sel");
+  $("bars").classList.add("gekozen");
+  const uur = parseInt(h.uur, 10);
+  const p = $("p-pop");
+  p.innerHTML = `<span>${esc(t(d.is_vandaag ? "prijs.vandaag" : "prijs.morgen"))} ${h.uur} – ${uurTekst(uur + 1)}</span>
+    <b>${euro(h.allin)}<small> /kWh</small></b><span class="pop-niveau ${h.level}">${esc(niveau(h.level))}</span>`;
+  p.hidden = false;
+  const breed = $("bars").clientWidth;
+  const x = (i + 0.5) / d.uren.length * breed;
+  p.style.left = Math.min(Math.max(x - p.offsetWidth / 2, 0), breed - p.offsetWidth) + "px";
+});
+$("p-pop").addEventListener("click", (e) => { e.stopPropagation(); sluitPrijsPop(); });
+document.addEventListener("click", () => { if (!$("p-pop").hidden) sluitPrijsPop(); });
+
+/** Over de prijsstaven: de verwachte zon (gele lijn) en het laadblok van vannacht (groen vlak), als het advies over deze dag gaat. */
+function tekenPrijsOverlay() {
+  const d = laatstePrijzen;
+  const g = $("p-overlay");
+  g.textContent = "";
+  const p = advies && advies.plan;
+  const passend = d && d.uren.length && p && p.status === "ok" && p.uren && p.dag === d.dag;
+  $("p-leg-zon").hidden = $("p-leg-laden").hidden = true;
+  if (!passend) return;
+  const n = d.uren.length, bw = 240 / n;
+  const perUur = new Map(p.uren.map((u) => [u.uur, u]));
+  let laden = false;
+  d.uren.forEach((h, i) => {
+    const u = perUur.get(h.uur);
+    if (u && u.laden) { laden = true; g.appendChild(svg("rect", { x: (i * bw).toFixed(2), y: 0, width: bw.toFixed(2), height: 140, class: "laadvlak" })); }
+  });
+  const max = Math.max(0.2, ...p.uren.map((u) => u.zon));
+  const pts = d.uren.map((h, i) => { const u = perUur.get(h.uur); return u ? `${(i * bw + bw / 2).toFixed(2)},${(136 - (u.zon / max) * 118).toFixed(1)}` : null; }).filter(Boolean);
+  const zon = p.uren.some((u) => u.zon > 0.01);
+  if (zon && pts.length > 1) g.appendChild(svg("polyline", { points: pts.join(" "), class: "zonlijn" }));
+  $("p-leg-zon").hidden = !zon;
+  $("p-leg-laden").hidden = !laden;
+}
+
+let laatstePrijzen = null;
+let blokLengte = 2;
+try { blokLengte = parseInt(localStorage.getItem("blok") || "2", 10) || 2; } catch (e) { /* geen opslag */ }
+
+/** Goedkoopste aaneengesloten blok van n uur binnen [van, tot); geeft de index in uren. */
+function besteBlok(uren, n, van, tot) {
+  let beste = null;
+  for (let i = 0; i + n <= uren.length; i++) {
+    const u = parseInt(uren[i].uur, 10);
+    if (u < van || u + n > tot) continue;
+    const gem = uren.slice(i, i + n).reduce((a, h) => a + h.allin, 0) / n;
+    if (!beste || gem < beste.gem) beste = { i, gem };
+  }
+  return beste;
+}
+
+const uurTekst = (u) => String(u % 24).padStart(2, "0") + ":00";
+
+function tekenBeste() {
+  const d = laatstePrijzen;
+  document.querySelectorAll("[data-blok]").forEach((b) => b.setAttribute("aria-pressed", String(parseInt(b.dataset.blok, 10) === blokLengte)));
+  const kaart = $("p-beste");
+  const bars = $("bars").children;
+  for (const el of bars) el.classList.remove("beste");
+  if (!d || !d.uren.length) { kaart.hidden = true; return; }
+  const vanaf = d.is_vandaag ? new Date().getHours() : 0;
+  const b = besteBlok(d.uren, blokLengte, vanaf, 24);
+  kaart.hidden = !b;
+  $("p-leg-beste").hidden = !b;
+  if (!b) return;
+  const u = parseInt(d.uren[b.i].uur, 10);
+  $("p-beste-tijd").textContent = `${uurTekst(u)} – ${uurTekst(u + blokLengte)}`;
+  $("p-beste-prijs").textContent = t("prijs.gem", { prijs: euro(b.gem) });
+  for (let k = b.i; k < b.i + blokLengte; k++) if (bars[k]) bars[k].classList.add("beste");
+  const dag = besteBlok(d.uren, blokLengte, Math.max(vanaf, 8), 17);
+  if (dag && dag.i !== b.i) {
+    const v = parseInt(d.uren[dag.i].uur, 10);
+    $("p-beste-dag").innerHTML = t("prijs.overdag", { tijd: `<b>${uurTekst(v)} – ${uurTekst(v + blokLengte)}</b>`, prijs: euro(dag.gem) });
+  } else {
+    $("p-beste-dag").textContent = "";
+  }
+}
+
+document.querySelectorAll("[data-blok]").forEach((b) =>
+  b.addEventListener("click", () => {
+    blokLengte = parseInt(b.dataset.blok, 10);
+    try { localStorage.setItem("blok", String(blokLengte)); } catch (e) { /* geen opslag */ }
+    tekenBeste();
+  })
+);
+
+async function verversPrijzen() {
+  clearTimeout(prijsTimer);
+  try {
+    tekenPrijzen(await haal("api/prices?dag=" + dag));
+  } catch (e) {
+    $("p-leeg").hidden = false;
+    $("p-leeg").textContent = t("prijs.fout");
+  }
+  if (tab === "prijzen") prijsTimer = setTimeout(verversPrijzen, 10 * 60 * 1000);
+}
+
+let dagGekozen = false; // eerste keer: open op de dag van het advies
+async function verversPrijsAdvies() {
+  tekenAdvies();
+  await laadAdvies(true);
+  const p = advies && advies.plan;
+  if (!dagGekozen && p && p.status === "ok") {
+    dagGekozen = true;
+    const morgen = new Date(Date.now() + 86400000);
+    const iso = `${morgen.getFullYear()}-${String(morgen.getMonth() + 1).padStart(2, "0")}-${String(morgen.getDate()).padStart(2, "0")}`;
+    if (p.dag === iso && dag !== "morgen") {
+      dag = "morgen";
+      document.querySelectorAll("[data-dag]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.dag === dag)));
+    }
+  }
+  tekenAdvies();
+  await verversPrijzen();
+}
+
+async function verversInzicht() {
+  tekenEvaluatie();
+  tekenVergelijkKaarten();
+  await laadAdvies();
+  tekenEvaluatie();
+  await laadVergelijking();
+  tekenVergelijkKaarten();
+}
 
 /* ---------- Historie ---------- */
 
@@ -710,7 +894,47 @@ async function laadAdvies(vernieuw = false) {
   return advies;
 }
 
-function tekenAdvies() { if (typeof tekenVoorspelling === "function") tekenVoorspelling(); }
+function tekenAdvies() {
+  const d = advies;
+  const p = d && d.plan;
+  const ok = p && p.status === "ok";
+  $("a-leeg").hidden = ok;
+  $("a-leeg").textContent = d && d.fout ? t("adv.fout", { fout: d.fout }) : t("adv.volgt_uitleg");
+  $("a-waarom").hidden = !ok;
+  $("a-kop").textContent = ok ? adviesKop(p) : t("adv.volgt");
+  $("a-nacht").textContent = p ? nachtLabel(p) : "";
+  const sinds = $("a-sinds");
+  sinds.hidden = !(p && p.prijzen_sinds);
+  sinds.textContent = p && p.prijzen_sinds ? t("adv.sinds", { tijd: p.prijzen_sinds }) : "";
+  if (!ok) { $("a-kwh").textContent = $("a-prijs").textContent = $("a-besparing").textContent = "–"; tekenEvaluatie(); return; }
+  const a = p.advies;
+  $("a-kwh").textContent = a ? fmtGetal(a.laden_kwh, 1) + " kWh" : "0 kWh";
+  $("a-prijs").textContent = a ? euro(a.gem_prijs) : "–";
+  $("a-besparing").textContent = p.gelijk_aan_schema ? t("adv.gelijk_kort") : euro2(p.besparing_vs_schema);
+
+  // Waarom
+  const rij = (k, v, cls = "") => `<dt>${esc(k)}</dt><dd class="${cls}">${esc(v)}</dd>`;
+  $("a-rijen").innerHTML =
+    rij(t("adv.r_begin"), p.soc_begin_nacht + "%") +
+    rij(t("adv.r_zon"), kwh(p.zon_kwh, 1)) +
+    rij(t("adv.r_verbruik"), kwh(p.verbruik_kwh, 1)) +
+    (a ? rij(t("adv.r_laden"), t("adv.r_laden_v", { kwh: fmtGetal(a.laden_kwh, 1), prijs: euro(a.gem_prijs) })) : "") +
+    (p.gebruik_prijs ? rij(t("adv.r_gebruik"), euro(p.gebruik_prijs) + " /kWh", "ok") : "") +
+    rij(t("adv.r_niets"), euro2(p.besparing_vs_niets)) +
+    rij(t("adv.r_schema"), p.gelijk_aan_schema ? t("adv.gelijk_kort") : euro2(p.besparing_vs_schema));
+  $("a-uitleg").textContent = !a ? t("adv.uitleg_niet")
+    : a.limiet < 100 ? t("adv.uitleg_deels", { limiet: a.limiet }) : t("adv.uitleg_vol");
+
+  tekenEvaluatie();
+  if (laatstePrijzen) tekenPrijsOverlay();
+}
+
+function tekenEvaluatie() {
+  const e = advies && advies.evaluatie;
+  $("a-ev-euro").textContent = e && e.besparing_maand != null ? euro2(e.besparing_maand) : "–";
+  $("a-ev-dagen").textContent = e && e.dagen ? t("adv.over_dagen", { n: e.dagen }) : t("adv.nog_geen_dagen");
+  $("a-ev-zon").textContent = e && e.zon_afwijking != null ? "± " + e.zon_afwijking + "%" : "–";
+}
 
 // Instellingen voor het advies
 function vulAdviesInstellingen() {
@@ -847,26 +1071,68 @@ const dagKort = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(locale()
 function tekenVergelijkKaarten() {
   const v = vergelijking;
   const nuModus = advies && advies.enphase && advies.enphase.nu.modus;
-  const zet = (id, tekst) => { const el = $(id); if (el) el.textContent = tekst; };
-  const vs = v && v.vast;
-  zet("vs-rij-vast", !vs ? t("vs2.verder_vast") : vs.status !== "ok" ? t("vs.te_weinig", { n: vs.dagen || 0 })
-    : vs.goed ? t("vs2.vast_goed", { schema: schemaKort(vs.nu) }) : t("vs2.vast_beter", { schema: schemaKort(vs.beste), bedrag: euro2(vs.scheelt) }));
-  const c = v && v.contract;
-  let ct = t("vs2.verder_2027");
-  if (c && c.status === "ok") {
-    const per = Object.fromEntries(c.opties.map((o) => [o.id, o]));
-    ct = !per.vast ? t("c27.dyn_kop", { bedrag: euro2(Math.min(per.dynamisch.maand, per.dynamisch_zonder.maand)) })
-      : c.verschil_maand >= 1 ? t("c27.dyn_beter", { bedrag: euro2(c.verschil_maand) })
-      : c.verschil_maand <= -1 ? t("c27.vast_beter", { bedrag: euro2(-c.verschil_maand) }) : t("c27.gelijk");
+  // vast laadschema
+  const vs = v && v.vast, kv = $("vs-kaart");
+  kv.hidden = !vs;
+  if (vs) {
+    let inhoud, rechts;
+    if (vs.status !== "ok") {
+      rechts = "";
+      inhoud = `<p class="note">${esc(vs.status === "fout" ? t("vs.fout") : t("vs.te_weinig", { n: vs.dagen || 0 }))}</p>`;
+    } else if (vs.goed) {
+      rechts = `<span class="note">${esc(t("vs.bijgewerkt", { dag: dagKort(vs.week) }))}</span>`;
+      inhoud = `<div class="vs-goed"><span class="vink-rond" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
+        <div class="stack"><b>${esc(t("vs.goed"))}</b><span class="note">${esc(t("vs.goed_uitleg", { schema: schemaKort(vs.nu) }))}</span></div></div>`;
+    } else {
+      rechts = pil(t("vs.advies"), "groen");
+      inhoud = `<div class="stack"><span class="note">${esc(t("vs.beter"))}</span><b class="vs-groot">${esc(schemaKort(vs.beste))}</b>
+          <span class="c-bat vs-scheelt">${esc(t("vs.scheelt", { bedrag: euro2(vs.scheelt) }))}</span></div>
+        <div class="vs-twee"><span class="note">${esc(t("vs.nu"))}</span><span>${esc(schemaKort(vs.nu))}</span><b>${euro2(vs.nu.maand)}</b>
+          <span class="note">${esc(t("vs.beter_k"))}</span><span>${esc(schemaKort(vs.beste))}</span><b class="c-bat">${euro2(vs.beste.maand)}</b></div>
+        <p class="note">${esc(t("vs.kaart_uitleg"))}</p>`;
+    }
+    if (nuModus === "ai" && vs.status === "ok") inhoud += `<p class="note">${esc(t("vs.ai_aan"))}</p>`;
+    kv.innerHTML = `<div class="row"><h2>${esc(t("vs.titel"))}</h2>${rechts}</div>${inhoud}`;
+    kv.setAttribute("aria-label", t("vs.titel"));
   }
-  zet("vs-rij-contract", ct);
-  const ai = v && v.ai;
-  let at = t("vs2.verder_ai");
-  if (ai && ai.status === "ok") {
-    const n = ai.dagen.length, d = ai.verschil;
-    at = Math.abs(d) < 0.05 * n ? t("ai.gelijk") : d > 0 ? t("ai.goedkoper", { bedrag: euro2(d) }) : t("ai.duurder", { bedrag: euro2(-d) });
-  } else if (nuModus === "ai") at = t("ai.eerste_dag");
-  zet("vs-rij-ai", at);
+  // AI-modus
+  const ai = v && v.ai, ka = $("ai-kaart");
+  ka.hidden = !ai;
+  if (ai) {
+    let inhoud;
+    if (ai.status === "ok") {
+      const n = ai.dagen.length, d = ai.verschil;
+      inhoud = `<b class="vs-groot">${esc(Math.abs(d) < 0.05 * n ? t("ai.gelijk") : d > 0 ? t("ai.goedkoper", { bedrag: euro2(d) }) : t("ai.duurder", { bedrag: euro2(-d) }))}</b>
+        <span class="note">${esc(t("ai.over", { n, schema: schemaKort(ai.eigen_schema) }))}</span>`;
+    } else if (nuModus === "ai") {
+      inhoud = `<p class="note">${esc(t("ai.eerste_dag"))}</p>`;
+    } else {
+      inhoud = `<p class="note">${esc(t("ai.uitleg_kort"))}</p>`;
+    }
+    ka.innerHTML = `<div class="row"><h2>${esc(t("ai.titel"))}</h2>${nuModus === "ai" ? pil(t("ai.aan"), "groen") : ""}</div>${inhoud}`;
+    ka.setAttribute("aria-label", t("ai.titel"));
+  }
+  // contract 2027
+  const c = v && v.contract, kc = $("c27-kaart");
+  kc.hidden = !c;
+  if (c) {
+    let inhoud;
+    if (c.status !== "ok") inhoud = `<p class="note">${esc(c.status === "fout" ? t("vs.fout") : t("c27.te_weinig"))}</p>`;
+    else {
+      const per = Object.fromEntries(c.opties.map((o) => [o.id, o]));
+      const kop = !per.vast ? t("c27.dyn_kop", { bedrag: euro2(Math.min(per.dynamisch.maand, per.dynamisch_zonder.maand)) })
+        : c.verschil_maand >= 1 ? t("c27.dyn_beter", { bedrag: euro2(c.verschil_maand) })
+        : c.verschil_maand <= -1 ? t("c27.vast_beter", { bedrag: euro2(-c.verschil_maand) }) : t("c27.gelijk");
+      inhoud = `<b class="vs-groot">${esc(kop)}</b>
+        <div class="vs-twee"><span class="note">${esc(t("c27.dyn"))}</span><span>${esc(t("c27.met_schema"))}</span><b>${euro2(per.dynamisch.maand)}</b>
+          <span class="note"></span><span>${esc(t("c27.zonder"))}</span><b>${euro2(per.dynamisch_zonder.maand)}</b>
+          ${per.vast ? `<span class="note">${esc(t("c27.vast"))}</span><span>${esc(t("c27.vast_k", { tarief: euro(c.aannames.tarief, 3) }))}</span><b>${euro2(per.vast.maand)}</b>`
+            : `<span class="note">${esc(t("c27.vast"))}</span><span class="c27-invullen">${esc(t("c27.vast_leeg"))}</span><b>–</b>`}</div>
+        <p class="note">${esc(t("c27.kaart_uitleg", { n: c.dagen, van: datumKort(c.van), tot: datumKort(c.tot) }))}</p>`;
+    }
+    kc.innerHTML = `<div class="row"><h2>${esc(t("c27.titel"))}</h2></div>${inhoud}`;
+    kc.setAttribute("aria-label", t("c27.titel"));
+  }
   if (paPagina) tekenPaPagina();
 }
 
@@ -874,7 +1140,7 @@ function openPaPagina(soort) {
   paPagina = soort;
   const el = $("pa-detail");
   el.hidden = false;
-  $("scherm-voorspelling").classList.add("met-detail");
+  $("scherm-inzicht").classList.add("met-detail");
   tekenPaPagina();
   if (!window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches) window.scrollTo(0, 0);
   const k = el.querySelector(".terug, .sluit-paneel"); if (k) k.focus({ preventScroll: true });
@@ -884,8 +1150,8 @@ function sluitPaPagina() {
   paPagina = null;
   $("pa-detail").hidden = true;
   $("pa-detail").textContent = "";
-  $("scherm-voorspelling").classList.remove("met-detail");
-  document.querySelectorAll("#vs-verder .tik").forEach((k) => k.classList.remove("gekozen"));
+  $("scherm-inzicht").classList.remove("met-detail");
+  document.querySelectorAll("#scherm-inzicht .card.tik").forEach((k) => k.classList.remove("gekozen"));
 }
 
 function balken(rijen, label) {
@@ -899,8 +1165,8 @@ function balken(rijen, label) {
 function tekenPaPagina() {
   const el = $("pa-detail");
   const v = vergelijking;
-  document.querySelectorAll("#vs-verder .tik").forEach((k) => k.classList.toggle("gekozen", k.dataset.pagina === paPagina));
-  const terug = t("et.voorspelling");
+  document.querySelectorAll("#scherm-inzicht .card.tik").forEach((k) => k.classList.toggle("gekozen", k.dataset.pagina === paPagina));
+  const terug = t("et.inzicht");
   if (!v) { el.innerHTML = paginaKop(terug, "…", ""); return; }
   if (paPagina === "vast") {
     const vs = v.vast;
@@ -957,7 +1223,7 @@ function tekenPaPagina() {
   }
 }
 
-document.querySelectorAll("#vs-verder .tik").forEach((k) => {
+document.querySelectorAll("#scherm-inzicht .card.tik").forEach((k) => {
   const open = () => { if (paPagina === k.dataset.pagina) sluitPaPagina(); else openPaPagina(k.dataset.pagina); };
   k.addEventListener("click", open);
   k.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
@@ -1052,12 +1318,12 @@ $("m-test").addEventListener("click", async () => {
 // Hoofdmenu: Stroom · Klimaat · Licht · Zonwering · Instellingen. Stroom heeft drie tabbladen.
 // Drie werelden met elk drie onderdelen; de app onthoudt per wereld waar je was
 const GROEPEN = {
-  energie: ["overzicht", "voorspelling"],
+  energie: ["overzicht", "prijzen", "inzicht"],
   huis: ["klimaat", "zonwering", "licht"],
   instellingen: ["instellingen", "inst-stroom", "systeem"],
 };
 const ENERGIE = GROEPEN.energie;
-const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "voorspelling", prijzen: "voorspelling", inzicht: "voorspelling", thuis: "klimaat" };
+const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "prijzen", thuis: "klimaat" };
 const TABS = Object.values(GROEPEN).flat();
 const laatste = { energie: "overzicht", huis: "klimaat", instellingen: "instellingen" };
 for (const g of Object.keys(GROEPEN)) {
@@ -1081,8 +1347,9 @@ function toon(naam) {
   document.querySelectorAll("[data-sub]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sub === naam)));
   window.scrollTo(0, 0);
   if (naam === "overzicht" || naam === "systeem") verversNu();
-  if (naam !== "voorspelling") sluitPaPagina();
-  if (naam === "voorspelling") verversVoorspelling();
+  if (naam !== "inzicht") sluitPaPagina();
+  if (naam === "prijzen") verversPrijsAdvies();
+  if (naam === "inzicht") verversInzicht();
   if (naam === "overzicht") { sluitDetail(); verversHistorie(); verversSysteem(); laadAdvies().then(() => laatsteSysteem && tekenSysteem(laatsteSysteem)); }
   if (naam === "systeem") { verversSysteem(); verversStatus(); }
   if (naam === "instellingen") { pasTaalToe(); if (!laatsteStatus) verversStatus(); laadMeldingen(); }
@@ -1095,6 +1362,13 @@ function toon(naam) {
 
 document.querySelectorAll(".tabs [data-tab]").forEach((b) => b.addEventListener("click", () => toon(laatste[b.dataset.tab] || b.dataset.tab)));
 document.querySelectorAll("[data-sub]").forEach((b) => b.addEventListener("click", () => toon(b.dataset.sub)));
+document.querySelectorAll("[data-dag]").forEach((b) =>
+  b.addEventListener("click", () => {
+    dag = b.dataset.dag;
+    document.querySelectorAll("[data-dag]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    verversPrijzen();
+  })
+);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) toon(tab); });
 document.addEventListener("keydown", (e) => { if (e.key === "Tab") document.body.classList.add("toetsenbord"); });
 document.addEventListener("pointerdown", () => document.body.classList.remove("toetsenbord"));
