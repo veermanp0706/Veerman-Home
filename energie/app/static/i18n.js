@@ -3,6 +3,7 @@
 
 const TEKSTEN = {
   nl: {
+    "zw.ha_uitleg": "Helpt opnieuw verbinden niet? Herstart dan Home Assistant. Alles is dan ongeveer een minuut weg (licht, klimaat, automatiseringen); deze app blijft draaien.", "zw.ha_knop": "Home Assistant herstarten", "zw.ha_bevestig": "Tik nogmaals om te herstarten", "zw.ha_bezig": "Home Assistant herstart. Over ongeveer een minuut werkt alles weer.", "zw.h_titel": "Verbinding", "zw.h_uitleg": "Reageert het gordijn niet? De app laat het dan zelf opnieuw verbinden: na 3 mislukte pogingen, of na een scène waarbij het gordijn niet op zijn plek kwam. Je kunt het hier ook zelf doen; dat duurt ongeveer een minuut.", "zw.h_kan_niet": "Opnieuw verbinden kan niet: de add-on kan niet bij Bluetooth. Werk de add-on bij en herstart hem.", "zw.h_knop": "Opnieuw verbinden", "zw.h_bezig": "Bezig met opnieuw verbinden… dat duurt ongeveer een minuut.", "zw.h_bezig_naam": "{naam} wordt opnieuw verbonden…", "zw.h_auto": "automatisch opnieuw verbonden op {tijd}.", "zw.h_hand": "opnieuw verbonden op {tijd}.", "zw.h_mislukt": "opnieuw verbinden lukte niet op {tijd}: {fout}",
     "w.titel": "Warmte",
     "w.stadsverwarming": "stadsverwarming",
     "w.stadsverwarming_lang": "Stadsverwarming Purmerend",
@@ -801,6 +802,7 @@ const TEKSTEN = {
   },
 
   en: {
+    "zw.ha_uitleg": "Reconnecting didn't help? Restart Home Assistant. Everything is gone for about a minute (lights, climate, automations); this app keeps running.", "zw.ha_knop": "Restart Home Assistant", "zw.ha_bevestig": "Tap again to restart", "zw.ha_bezig": "Home Assistant is restarting. Everything works again in about a minute.", "zw.h_titel": "Connection", "zw.h_uitleg": "Shade not responding? The app reconnects it by itself after 3 failed attempts, or after a scene that left the shade in the wrong position. You can also do it here; it takes about a minute.", "zw.h_kan_niet": "Reconnecting isn't possible: the add-on has no access to Bluetooth. Update and restart the add-on.", "zw.h_knop": "Reconnect", "zw.h_bezig": "Reconnecting… this takes about a minute.", "zw.h_bezig_naam": "{naam} is reconnecting…", "zw.h_auto": "reconnected automatically at {tijd}.", "zw.h_hand": "reconnected at {tijd}.", "zw.h_mislukt": "reconnecting failed at {tijd}: {fout}",
     "w.titel": "Heat",
     "w.stadsverwarming": "district heating",
     "w.stadsverwarming_lang": "Stadsverwarming Purmerend",

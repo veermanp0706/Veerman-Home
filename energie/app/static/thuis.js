@@ -561,6 +561,8 @@ function tekenZonwering() {
       <span class="badge ${g.bereikbaar ? "ok" : "fout"}">${esc(t(g.bereikbaar ? "zw.bereikbaar" : "th.onbereikbaar"))}</span>
     </button>`;
   }).join("") + `</div>`;
+  const recent = zw.gordijnen.filter((g) => g.herstel && (g.herstel.bezig || (g.herstel.t && Date.now() / 1000 - g.herstel.t < 6 * 3600)));
+  if (recent.length) html += `<p class="note info breed">${INFO}${esc(recent.map((g) => g.herstel.bezig ? t("zw.h_bezig_naam", { naam: g.naam }) : `${g.naam}: ${herstelTekst(g.herstel)}`).join(" "))}</p>`;
   if (zw.scenes.length) {
     html += `<section class="card breed" aria-label="${esc(t("zw.scenes"))}"><h2>${esc(t("zw.scenes"))}</h2><div class="scenes">`
       + zw.scenes.map((s) => {
@@ -593,7 +595,29 @@ function gordijnPagina(g) {
         <div class="lijn"></div>
         ${schuif(t("zw.product"), t("zw.vanaf_onder"), g.onder_id, s.product, t("zw.dicht0"), t("zw.open100"), "product")}
         <p class="note">${esc(t("zw.schuif_uitleg"))}</p>
-      </section>`;
+      </section>`
+    + herstelKaart(g);
+}
+
+function herstelTekst(h) {
+  if (!h || !h.t) return "";
+  const tijd = new Date(h.t * 1000).toLocaleString(locale(), { weekday: "short", hour: "2-digit", minute: "2-digit" });
+  if (!h.ok) return t("zw.h_mislukt", { tijd, fout: h.fout || "" });
+  return t(h.auto ? "zw.h_auto" : "zw.h_hand", { tijd });
+}
+
+function herstelKaart(g) {
+  const h = g.herstel || {};
+  const kan = thuisData.zonwering.kan_herstellen;
+  return `<section class="card herstel-kaart"><h2>${esc(t("zw.h_titel"))}</h2>
+      <p class="note">${esc(kan ? t("zw.h_uitleg") : t("zw.h_kan_niet"))}</p>
+      ${h.bezig ? `<p class="h-bezig"><span class="bezig" aria-hidden="true"></span>${esc(t("zw.h_bezig"))}</p>`
+        : h.t ? `<p class="note">${esc((x => x.charAt(0).toUpperCase() + x.slice(1))(herstelTekst(h)))}</p>` : ""}
+      <button type="button" class="knop" data-herstel="${esc(g.sleutel)}" ${kan && !h.bezig ? "" : "disabled"}>${esc(t("zw.h_knop"))}</button>
+      <div class="lijn"></div>
+      <p class="note">${esc(t("zw.ha_uitleg"))}</p>
+      <button type="button" class="knop gevaar" data-ha-herstart ${haHerstartBevestig ? 'data-bevestig="1"' : ""}>${esc(t(haHerstartBevestig ? "zw.ha_bevestig" : "zw.ha_knop"))}</button>
+    </section>`;
 }
 
 function stapRail(id, delta) {
@@ -684,6 +708,31 @@ function klik(e) {
   }
 }
 for (const id of ["kl-main", "li-main", "zw-main", "li-uit", "li-sheet-scenes"]) $(id).addEventListener("click", klik);
+let haHerstartBevestig = false;
+let haHerstartTimer = null;
+$("zw-detail").addEventListener("click", (e) => {
+  const ha = e.target.closest("[data-ha-herstart]");
+  if (ha) {
+    // twee keer tikken: eerst vraagt de knop om bevestiging (5 seconden geldig)
+    clearTimeout(haHerstartTimer);
+    if (!haHerstartBevestig) {
+      haHerstartBevestig = true;
+      haHerstartTimer = setTimeout(() => { haHerstartBevestig = false; tekenPagina(); }, 5000);
+      tekenPagina();
+      return;
+    }
+    haHerstartBevestig = false;
+    tekenPagina();
+    actie({ soort: "ha_herstart" }).then(() => melding(t("zw.ha_bezig")));
+    return;
+  }
+  const k = e.target.closest("[data-herstel]");
+  if (!k || k.disabled) return;
+  const g = thuisData.zonwering.gordijnen.find((x) => x.sleutel === k.dataset.herstel);
+  if (g) { g.herstel = { ...(g.herstel || {}), bezig: true }; tekenPagina(); }
+  actie({ soort: "herstel_gordijn", id: k.dataset.herstel });
+  for (const s of [10, 30, 60, 75, 90]) setTimeout(verversThuis, s * 1000);
+});
 $("li-uit").dataset.a = "alles_uit";
 $("li-sheet-sluit").addEventListener("click", sluitSheet);
 $("li-sheet-achter").addEventListener("click", sluitSheet);

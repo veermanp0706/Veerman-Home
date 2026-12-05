@@ -1,5 +1,19 @@
 # Wijzigingen
 
+## 1.8.1
+
+- Zonwering: in de kaart ‘Verbinding’ bij een gordijn staat nu ook de knop ‘Home Assistant herstarten’, voor als opnieuw verbinden niet helpt. Tik twee keer om te bevestigen. Deze stap doet de app nooit vanzelf.
+
+## 1.8.0
+
+- Zonwering: een gordijn dat over Bluetooth vastzit, laat de app nu zelf opnieuw verbinden.
+  - Komt een rail na 3 pogingen niet op zijn plek, of staat een gordijn na een scène uit de app niet goed, dan laat de app Bluetooth het gordijn vergeten, herlaadt de integratie PowerView (BLE) en probeert het na een minuut nog één keer.
+  - Gaat het binnen twee uur opnieuw mis, dan zet de app ook Bluetooth van de Pi even uit en aan.
+  - Hoogstens één keer per kwartier per gordijn. Lukt het daarna nog niet, dan krijg je een melding in Home Assistant.
+  - Op de pagina van een gordijn staat een kaart ‘Verbinding’ met de knop ‘Opnieuw verbinden’ (doet alle stappen, ook Bluetooth uit en aan) en wanneer het voor het laatst gebeurde.
+  - Het Bluetooth-adres zoekt de app zelf op in Home Assistant.
+- De add-on heeft daarvoor toegang tot Bluetooth van het systeem nodig (`host_dbus: true`). Home Assistant toont daardoor een iets lagere beveiligingsscore.
+
 ## 1.7.3
 
 - Warmte: kijk je terug naar een andere dag, dan staat in de band de datum in plaats van ‘Vandaag’.

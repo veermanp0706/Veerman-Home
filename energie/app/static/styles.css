@@ -1248,3 +1248,9 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .w-staaf-lopend { fill: url(#w-streep); stroke: var(--warmte); stroke-width: 1.2; }
 .w-streep-a { fill: var(--warmte); }
 .w-streep-b { fill: rgba(255, 255, 255, 0.45); }
+.herstel-kaart { display: flex; flex-direction: column; gap: 8px; }
+.herstel-kaart .knop { align-self: flex-start; }
+.h-bezig { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.knop.gevaar { align-self: flex-start; color: var(--net); }
+.knop.gevaar[data-bevestig] { background: var(--net); color: #fff; border-color: var(--net); }
+.herstel-kaart .lijn { height: 1px; background: var(--lijn); margin: 4px 0; }

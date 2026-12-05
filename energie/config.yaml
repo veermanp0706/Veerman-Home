@@ -1,5 +1,5 @@
 name: Veerman Home
-version: "1.7.3"
+version: "1.8.1"
 slug: veerman_enphase
 description: Eén app voor je huis - energie (Enphase en Vattenfall-prijzen), klimaat, licht en zonwering
 url: https://github.com/veermanp0706/Veerman-home
@@ -16,6 +16,8 @@ panel_icon: mdi:home-lightning-bolt-outline
 panel_title: Thuis
 panel_admin: false
 homeassistant_api: true
+# Bluetooth van het systeem: om een vastgelopen PowerView-gordijn opnieuw te laten verbinden
+host_dbus: true
 ports:
   8099/tcp: null
 ports_description:
