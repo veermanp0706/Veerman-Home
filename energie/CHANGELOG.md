@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.8.2
+
+- De add-on ondersteunt niet langer `armv7` (32-bit). Home Assistant stopt daarmee en gaf er een waarschuwing over in de log. Een Raspberry Pi 4 met Home Assistant OS draait op `aarch64` (64-bit) en blijft gewoon werken.
+
 ## 1.8.1
 
 - Zonwering: in de kaart ‘Verbinding’ bij een gordijn staat nu ook de knop ‘Home Assistant herstarten’, voor als opnieuw verbinden niet helpt. Tik twee keer om te bevestigen. Deze stap doet de app nooit vanzelf.

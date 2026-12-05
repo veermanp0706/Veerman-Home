@@ -1,12 +1,11 @@
 name: Veerman Home
-version: "1.8.1"
+version: "1.8.2"
 slug: veerman_enphase
 description: Eén app voor je huis - energie (Enphase en Vattenfall-prijzen), klimaat, licht en zonwering
 url: https://github.com/veermanp0706/Veerman-home
 arch:
   - aarch64
   - amd64
-  - armv7
 init: false
 startup: application
 boot: auto
