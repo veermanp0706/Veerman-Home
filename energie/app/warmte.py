@@ -472,21 +472,34 @@ class Warmte(threading.Thread):
                 out[d][1].append(c)
         return {d: (round(g[0], 3), round(sum(g[1]) / len(g[1]), 1) if g[1] else None) for d, g in out.items()}
 
-    def _regressie(self, vandaag):
-        """Warmte per dag tegen de gemiddelde buitentemperatuur, over de laatste 30 volle dagen."""
-        dagen = self._per_dag(vandaag - dt.timedelta(days=30), vandaag)
-        pts = [(tmp, gj) for gj, tmp in dagen.values() if tmp is not None]
-        if len(pts) < 10:
-            return None
+    def _regressie(self, periode, d, staven, vandaag):
+        """Warmte tegen de buitentemperatuur, voor dezelfde periode als de grafiek erboven:
+        dag = per uur van die dag, maand = per dag van die maand, jaar = per dag van het stookjaar.
+        Vandaag telt alleen mee bij 'dag' (een halve dag zou de lijn scheeftrekken)."""
+        if periode == "dag":
+            pts = [(x["temp"], x["gj"]) for x in staven if x.get("temp") is not None and x.get("gj") is not None]
+            eenheid, minimaal = "uur", 8
+        else:
+            if periode == "maand":
+                van = d.replace(day=1)
+                tot = (van + dt.timedelta(days=32)).replace(day=1)
+            else:
+                van = stookjaar_begin(d)
+                tot = dt.date(van.year + 1, 3, 1)
+            dagen = self._per_dag(van, min(tot, vandaag))
+            pts = [(tmp, gj) for gj, tmp in dagen.values() if tmp is not None]
+            eenheid, minimaal = "dag", 7
+        if len(pts) < minimaal:
+            return {"te_weinig": True, "eenheid": eenheid, "periode": periode}
         n = len(pts)
         mx, my = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
         sxx = sum((p[0] - mx) ** 2 for p in pts)
-        if sxx < 1:
-            return None
+        if sxx < 0.5:
+            return {"te_weinig": True, "eenheid": eenheid, "periode": periode, "vlak": True}
         b = sum((p[0] - mx) * (p[1] - my) for p in pts) / sxx
         a = my - b * mx
         return {"punten": [{"temp": x, "gj": y} for x, y in pts], "per_graad": round(-b, 4), "bij_nul": round(max(a, 0), 3),
-                "a": round(a, 4), "b": round(b, 5)}
+                "a": round(a, 4), "b": round(b, 5), "eenheid": eenheid, "periode": periode, "n": n}
 
     def tarief_op(self, d):
         t = self.cfg["tarieven"]
@@ -575,7 +588,7 @@ class Warmte(threading.Thread):
         uit["kosten"] = warmte_k if uit["totaal"] is not None else None
         uit["vast"] = vast_k if per_dag else None
         uit["temp_gem"] = round(sum(temps) / len(temps), 1) if temps else None
-        uit["regressie"] = self._regressie(vandaag)
+        uit["regressie"] = self._regressie(periode, d, uit["staven"], vandaag)
         uit["jaren"] = self._jaren(vandaag)
         uit["tarieven"] = self.cfg["tarieven"]
         return uit
@@ -587,7 +600,20 @@ class Warmte(threading.Thread):
 
     def _jaren(self, vandaag):
         standen = self._meta("standen") or []
-        jaren = [{"van": s["van"], "tot": s["tot"], "gj": round(s["gj"], 3)} for s in standen if s["gj"] > 0]
+        # Perioden van meterstand tot meterstand samenvoegen per meetjaar (maart tot maart). Een tussentijdse
+        # meterstand (bijvoorbeeld bij een nieuwe meter) knipt een jaar anders in twee stukken.
+        per_jaar = {}
+        for s in standen:
+            if s["gj"] <= 0:
+                continue
+            van, tot = dt.date.fromisoformat(s["van"]), dt.date.fromisoformat(s["tot"])
+            jaar = stookjaar_begin(van + (tot - van) / 2).year
+            g = per_jaar.setdefault(jaar, {"van": s["van"], "tot": s["tot"], "gj": 0.0, "delen": 0})
+            g["van"], g["tot"] = min(g["van"], s["van"]), max(g["tot"], s["tot"])
+            g["gj"] += s["gj"]
+            g["delen"] += 1
+        jaren = [{"van": g["van"], "tot": g["tot"], "gj": round(g["gj"], 3), "jaar": j, "delen": g["delen"]}
+                 for j, g in sorted(per_jaar.items())]
         # het lopende stookjaar: vanaf de laatste meterstand (meestal 1 maart)
         begin = stookjaar_begin(vandaag)
         if standen and dt.date.fromisoformat(standen[-1]["tot"]) <= vandaag:

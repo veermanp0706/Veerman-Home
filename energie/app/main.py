@@ -27,7 +27,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.8.2"
+VERSION = "1.8.3"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -328,6 +328,7 @@ class App:
                 "vandaag": bat["vandaag"],
                 "curve": bat["curve"],
                 "nachtladen": bat["nachtladen"],
+                "netladen": bat["netladen"],
             },
         }
 

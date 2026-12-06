@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 1.8.3
+
+- Overzicht: het laadblok in de grafiek van de batterij toont nu wanneer de batterij vandaag echt van het net laadde (gemeten), niet meer het ingestelde schema. Laadde hij niet, dan staat er geen blok. De melding ‘niet vol geworden’ verschijnt alleen nog als er ook echt geladen is.
+- Warmte: ‘Warmte en buitentemperatuur’ volgt nu de keuze Dag, Maand of Jaar erboven: per uur van die dag, per dag van die maand, of per dag van het stookjaar.
+- Warmte: ‘Per jaar’ voegt perioden van hetzelfde meetjaar samen. Een tussentijdse meterstand (zoals in november 2023) gaf twee kolommen; nu is dat één kolom 23/24 met de waarden opgeteld.
+
 ## 1.8.2
 
 - De add-on ondersteunt niet langer `armv7` (32-bit). Home Assistant stopt daarmee en gaf er een waarschuwing over in de log. Een Raspberry Pi 4 met Home Assistant OS draait op `aarch64` (64-bit) en blijft gewoon werken.

@@ -167,7 +167,8 @@ function wBand(d) {
 }
 
 function wRegressie(r) {
-  if (!r) return `<section class="card"><h2>${esc(t("w.r_titel"))}</h2><p class="note">${esc(t("w.r_te_weinig"))}</p></section>`;
+  const welk = r && r.periode === "dag" ? t("w.r_over_dag") : r && r.periode === "jaar" ? t("w.r_over_jaar") : t("w.r_over_maand");
+  if (!r || r.te_weinig) return `<section class="card"><h2>${esc(t("w.r_titel"))}</h2><p class="note">${esc(t(r && r.periode === "dag" ? "w.r_te_weinig_dag" : "w.r_te_weinig2", { welk }))}</p></section>`;
   const W = Math.max(280, Math.round(wBreedte || 300)), H = 190, xs = r.punten.map((p) => p.temp), ys = r.punten.map((p) => p.gj);
   const X0 = AS_L, X1 = W - 8, Y0 = 22, Y1 = H - 38;
   const xa = netteTicks(Math.floor(Math.min(...xs)) - 1, Math.ceil(Math.max(...xs)) + 1, 4);
@@ -179,12 +180,12 @@ function wRegressie(r) {
   const pts = r.punten.map((p) => `<circle cx="${px(p.temp).toFixed(1)}" cy="${py(p.gj).toFixed(1)}" r="3.6" class="w-stip"/>`).join("");
   const lijn = `<line x1="${px(xa.lo).toFixed(1)}" y1="${py(Math.max(0, r.a + r.b * xa.lo)).toFixed(1)}" x2="${px(xa.hi).toFixed(1)}" y2="${py(Math.max(0, r.a + r.b * xa.hi)).toFixed(1)}" class="w-trend"/>`;
   const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(t("w.r_aria"))}">${g.join("")}${lijn}${pts}
-    <text x="0" y="8" class="as-eenheid">${esc(t("w.gj_per_dag"))}</text><text x="${X1}" y="${H - 3}" class="as-eenheid" text-anchor="end">${esc(t("w.buitentemp"))} (°C)</text></svg>`;
+    <text x="0" y="8" class="as-eenheid">${esc(t(r.eenheid === "uur" ? "w.gj_per_uur" : "w.gj_per_dag"))}</text><text x="${X1}" y="${H - 3}" class="as-eenheid" text-anchor="end">${esc(t("w.buitentemp"))} (°C)</text></svg>`;
   const prijs = wData && wData.prijs_gj;
   const tekst = r.per_graad > 0.0005
-    ? t("w.r_tekst", { gj: fmtGetal(r.per_graad, 3), euro: euro(r.per_graad * (prijs || 0), 2), nul: fmtGetal(r.bij_nul, 3) })
-    : t("w.r_vlak");
-  return `<section class="card"><h2>${esc(t("w.r_titel"))}</h2>${svg}<p class="w-r-tekst">${tekst}</p><p class="note">${esc(t("w.r_uitleg"))}</p></section>`;
+    ? t(r.eenheid === "uur" ? "w.r_tekst_uur" : "w.r_tekst", { gj: fmtGetal(r.per_graad, 3), euro: euro(r.per_graad * (prijs || 0), 2), nul: fmtGetal(r.bij_nul, 3) })
+    : t("w.r_vlak2", { welk });
+  return `<section class="card"><h2>${esc(t("w.r_titel"))}</h2>${svg}<p class="w-r-tekst">${tekst}</p><p class="note">${esc(t(r.eenheid === "uur" ? "w.r_uitleg_uur" : "w.r_uitleg2", { welk }))}</p></section>`;
 }
 
 function wJaren(j) {
@@ -194,12 +195,14 @@ function wJaren(j) {
   const st = (j.standen || []).map((s) => ({ ...s, lopend: false }));
   if (l.van && l.gj != null) {
     const tot = `${parseInt(l.van.slice(0, 4), 10) + 1}${l.van.slice(4)}`;
-    if (!st.some((s) => s.van === l.van)) st.push({ van: l.van, tot, gj: l.gj, lopend: true });
+    const jaar = parseInt(l.van.slice(0, 4), 10) - (parseInt(l.van.slice(5, 7), 10) < 3 ? 1 : 0);
+    if (!st.some((s) => s.jaar === jaar)) st.push({ van: l.van, tot, gj: l.gj, jaar, lopend: true });
   }
   const W = Math.max(280, Math.round(wBreedte || 300)), H = 160, n = Math.max(st.length, 1);
   const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n, Y0 = 26, Y1 = H - 18;
   const a = netteTicks(0, Math.max(1, ...st.map((s) => s.gj)) * 1.08, 3);
-  const kort = (s) => `${s.van.slice(2, 4)}/${s.tot.slice(2, 4)}`;
+  // label per meetjaar: 23/24 = maart 2023 tot maart 2024
+  const kort = (s) => { const j = s.jaar || parseInt(s.van.slice(0, 4), 10); return `${String(j).slice(2)}/${String(j + 1).slice(2)}`; };
   const g = [];
   yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: gj3 });
   const defs = `<defs><pattern id="w-streep" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" class="w-streep-a"/><rect width="2.5" height="6" class="w-streep-b"/></pattern></defs>`;
