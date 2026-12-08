@@ -1248,3 +1248,95 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .w-staaf-lopend { fill: url(#w-streep); stroke: var(--warmte); stroke-width: 1.2; }
 .w-streep-a { fill: var(--warmte); }
 .w-streep-b { fill: rgba(255, 255, 255, 0.45); }
+.herstel-kaart { display: flex; flex-direction: column; gap: 8px; }
+.herstel-kaart .knop { align-self: flex-start; }
+.h-bezig { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; font-weight: 600; line-height: 1.4; }
+.knop.gevaar { align-self: flex-start; color: var(--net); }
+.knop.gevaar[data-bevestig] { background: var(--net); color: #fff; border-color: var(--net); }
+.herstel-kaart .lijn { height: 1px; background: var(--lijn); margin: 4px 0; }
+
+/* ---------- 1.9.0 · Weer: weerblok C en de pagina 'Komende 7 dagen' ---------- */
+:root { --regen: #3B7FD9; }
+:root[data-theme="dark"] { --regen: #7DB0F0; }
+.weer-waas { position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, rgba(10, 30, 60, 0) 0%, rgba(10, 30, 60, 0.10) 30%, rgba(10, 30, 60, 0.30) 62%, rgba(10, 30, 60, 0.38) 100%); }
+.band.weer .weer-inhoud { justify-content: flex-start; gap: 14px; text-shadow: 0 1px 2px rgba(0, 20, 50, 0.35), 0 1px 10px rgba(0, 20, 50, 0.45); }
+.weer-dag { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; align-items: center; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.38); min-width: 0; }
+.weer-boog { min-width: 0; }
+.zon-boog { display: block; width: 100%; height: auto; overflow: visible; }
+.zon-boog .boog-zon { filter: drop-shadow(0 0 6px #FFD54A); }
+.zon-boog .boog-tijd { font: 700 11px var(--letter); fill: #fff; }
+.zon-boog .boog-regel { font: 500 10px var(--letter); fill: #fff; fill-opacity: 0.88; }
+.weer-lijst { display: flex; flex-direction: column; min-width: 0; }
+.wl-regel { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid rgba(255, 255, 255, 0.24); }
+.wl-regel:first-child { border-top: 0; }
+.wl-regel > span { font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; opacity: 0.95; white-space: nowrap; }
+.wl-regel > b { font: 500 15px var(--getal); font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.weer-uren { border-top: 1px solid rgba(255, 255, 255, 0.38); padding-top: 10px; min-width: 0; }
+.wu-kop { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; opacity: 0.92; padding-bottom: 6px; }
+.wu-rij { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.wu-rij::-webkit-scrollbar { display: none; }
+.wu-uur { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 40px; flex: 1 0 40px; }
+.wu-t { font-size: 11px; font-weight: 700; opacity: 0.92; }
+.wu-uur > b { font: 500 15px var(--getal); font-variant-numeric: tabular-nums; }
+.wu-uur svg { filter: drop-shadow(0 1px 2px rgba(0, 20, 50, 0.3)); }
+.wu-staaf { height: 24px; width: 16px; display: flex; align-items: flex-end; justify-content: center; }
+.wu-staaf i { display: block; width: 10px; border-radius: 3px; background: rgba(150, 200, 255, 0.95); }
+.wu-mm { font-size: 10px; opacity: 0.88; min-height: 12px; }
+
+.as-eenheid.regen, .wk-grafiek .as-tekst.rechts, .du-grafiek .as-tekst.rechts { fill: var(--regen); }
+.wk-grafiek, .du-grafiek { display: block; width: 100%; height: auto; }
+.wk-regen { fill: var(--regen); fill-opacity: 0.22; }
+.wk-max { font: 600 11px var(--getal); fill: var(--inkt); }
+.wk-dag { font: 700 10.5px var(--letter); fill: var(--inkt); }
+.legenda { display: flex; gap: 14px; font-size: 11px; color: var(--stil); }
+.legenda span { display: inline-flex; align-items: center; gap: 5px; }
+.legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.legenda .lg-temp { height: 14px; border-radius: 5px; background: linear-gradient(#F2A36B, #8DB8EE); }
+.legenda .lg-regen { background: var(--regen); opacity: 0.35; }
+.du-regen { fill: var(--regen); fill-opacity: 0.45; }
+.du-temp { fill: none; stroke: #E5620A; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.du-nu { stroke: var(--inkt); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.du-nu-t { font: 700 9px var(--letter); fill: var(--inkt); }
+
+.wd-kaart { display: flex; flex-direction: column; gap: 10px; text-align: left; font: inherit; color: var(--inkt); cursor: pointer; width: 100%; }
+.wd-kaart.open { cursor: default; gap: 12px; box-shadow: 0 0 0 2px rgba(255, 122, 26, 0.55), var(--glas-schaduw); }
+.wd-knop { display: flex; flex-direction: column; gap: 10px; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.wd-kop { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.wd-naam { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.wd-naam b { font-size: 16px; }
+.wd-naam span { font-size: 12.5px; color: var(--stil); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-temp { display: flex; align-items: baseline; gap: 6px; }
+.wd-temp b { font: 500 24px var(--getal); font-variant-numeric: tabular-nums; }
+.wd-temp span { font-size: 15px; color: var(--stil); }
+.wd-samen { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--stil); flex-wrap: wrap; }
+.wd-samen > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.wd-samen .wd-regen { color: var(--regen); font-weight: 600; }
+.wd-samen .windpijl { color: var(--inkt); }
+.wd-balk { position: relative; height: 6px; border-radius: 3px; background: var(--lijn-sterk); flex: 1; min-width: 60px; }
+.wd-balk i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+.wd-zin { margin: 0; font-size: 14px; line-height: 1.45; }
+.wd-vakken { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.wd-vak { display: flex; flex-direction: column; gap: 1px; padding: 9px 10px; border-radius: 14px; background: var(--lijn); min-width: 0; }
+.wd-vak > span { font-size: 11px; color: var(--stil); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wd-vak > span:last-child { font-weight: 400; }
+.wd-vak > b { font: 500 16px var(--getal); font-variant-numeric: tabular-nums; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.wd-per-uur { display: flex; flex-direction: column; gap: 4px; }
+.wd-per-uur > b { font-size: 13px; }
+.wd-strook { display: flex; gap: 2px; overflow-x: auto; padding-top: 2px; scrollbar-width: none; }
+.wd-strook::-webkit-scrollbar { display: none; }
+.wd-uur { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 38px; padding: 6px 0; border-radius: 12px; }
+.wd-uur.wd-nu { background: rgba(255, 122, 26, 0.14); }
+.wd-uur > span:first-child { font-size: 11px; font-weight: 700; }
+.wd-uur > b { font: 500 14px var(--getal); font-variant-numeric: tabular-nums; }
+.wd-uur .wd-mm { font-size: 10px; color: var(--regen); min-height: 12px; }
+.wd-bron { padding: 0 6px; font-size: 12px; }
+.zon-boog { max-width: 230px; margin: 0 auto; }
+.weer-lijst { width: 100%; max-width: 380px; justify-self: end; }
+/* iPad liggend: de kop van een detailpaneel (titel en kruisje) blijft bovenaan staan als je in het paneel scrolt */
+@media (min-width: 900px) and (orientation: landscape) {
+  .screen.met-detail > .detail > .pagina-kop { position: sticky; top: -14px; z-index: 3; margin: -14px -14px 0; padding: 14px 14px 10px;
+    border-radius: 28px 28px 0 0; background: #FFF6EC; box-shadow: 0 6px 14px -10px rgba(60, 30, 10, 0.35); }
+  :root[data-theme="dark"] .screen.met-detail > .detail > .pagina-kop { background: #241913; box-shadow: 0 6px 14px -10px rgba(0, 0, 0, 0.6); }
+  .screen.met-detail > .detail > .pagina-kop .sluit-paneel { top: 12px; right: 12px; }
+}

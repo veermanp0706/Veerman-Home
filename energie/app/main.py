@@ -21,13 +21,14 @@ import i18n
 import system
 import voorspelling
 import warmte
+import weer
 from gateway import DemoGateway, Gateway
 from prices import PriceService
 from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.7.3"
+VERSION = "1.9.1"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -242,6 +243,8 @@ class App:
         self.home = home.DemoHome() if self.demo else (home.Home(ha_token, DATA_DIR) if ha_token else None)
         # Warmte van Stadsverwarming Purmerend (alleen als je inloggegevens invult)
         self.warmte = warmte.Warmte(self, DATA_DIR, VERSION, demo=self.demo)
+        # Weersverwachting: Open-Meteo (7 dagen per uur) en de neerslagradar van Buienradar
+        self.weer = weer.Weer(self, demo=self.demo)
 
     def start(self):
         if self.collector:
@@ -328,6 +331,7 @@ class App:
                 "vandaag": bat["vandaag"],
                 "curve": bat["curve"],
                 "nachtladen": bat["nachtladen"],
+                "netladen": bat["netladen"],
             },
         }
 
@@ -335,10 +339,29 @@ class App:
         if not self.home:
             return {"ok": False, "fout": "geen_toegang"}
         try:
-            return self.home.overzicht()
+            d = self.home.overzicht()
         except Exception as e:
             log.warning("Home Assistant niet uitgelezen: %s", e)
             return {"ok": False, "fout": str(e)}
+        try:
+            v = self.weer.api()
+        except Exception as e:
+            log.warning("weersverwachting mislukt: %s", e)
+            v = {}
+        w = d.get("weer")
+        if w is None and v.get("uren"):
+            # geen weer-entiteit in Home Assistant: dan het uur van nu uit de verwachting
+            nu = time.time()
+            u = next((x for x in v["uren"] if x["t"] <= nu < x["t"] + 3600), v["uren"][0])
+            w = d["weer"] = {"id": None, "toestand": u["toestand"], "icoon": u["icoon"], "temp": u["temp"],
+                             "wind_bft": u["wind_bft"], "wind_kmh": u["wind_kmh"], "wind_graden": u["wind_graden"], "wind_richting": u["wind_richting"]}
+        if w is not None:
+            if v.get("dagen"):
+                w["verwachting"] = v["dagen"]   # anders blijft de verwachting van de weer-entiteit staan
+                w["verwachting_bron"] = "open-meteo"
+            w["uren"] = v.get("uren") or []
+            w["regenzin"] = v.get("regenzin")
+        return d
 
     def api_zon(self):
         """Zon op en onder (sun.sun), voor de band die meekleurt en het thema 'Met de zon'."""

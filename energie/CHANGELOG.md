@@ -1,5 +1,50 @@
 # Wijzigingen
 
+## 1.9.1
+
+- Weer: bij de dag die openstaat viel de markering van ‘Nu’ in de strook per uur over de rand, met een witte lijn eromheen. Dat is opgelost.
+- iPad liggend: in een detailpaneel blijven de titel en het kruisje bovenaan staan als je in het paneel scrolt. Bij het weer op Klimaat verdwenen ze uit beeld, waardoor je het paneel niet meer kon sluiten.
+
+## 1.9.0
+
+- Klimaat: nieuw onderste deel van het weerblok.
+  - Bovenaan een zonneboog met waar de zon nu staat, en ernaast vandaag (min–max), de wind en de regen vandaag.
+  - Daaronder de komende 12 uur, met temperatuur en een staafje regen per uur.
+  - Er staan geen glazen vakken meer, zodat de bewegende lucht zichtbaar blijft. Een zachte waas houdt de tekst leesbaar, ook bij een heldere lucht.
+- Onder de temperatuur staat nu een korte zin over regen, zoals ‘Regen · tot ongeveer 21:00’ of ‘Bewolkt · regen vanaf 19:40’. Die komt van de neerslagradar van Buienradar, voor de komende 2 uur. Lukt dat niet, dan gebruikt de app de neerslag per kwartier van Open-Meteo.
+- Weer: de verwachting komt nu van Open-Meteo in plaats van de weer-entiteit.
+  - Je krijgt 7 dagen in plaats van 5, per uur, met wind, windstoten, zonuren, ‘voelt als’, kans op neerslag en UV.
+  - De wind van de komende dagen klopt nu. Buienradar gaf daar geen snelheid door, waardoor de app 0 Bft toonde.
+  - De temperatuur en wind van nu blijven van je weer-entiteit in Home Assistant.
+- Weer: de pagina ‘Komende 7 dagen’ is vernieuwd.
+  - Bovenaan staat ‘Deze week’: per dag de minimum- en maximumtemperatuur en de neerslag, met een as links (°C) en rechts (mm).
+  - Daaronder volgt per dag een grote kaart. Tik op een kaart om hem open te klappen. Je ziet dan een zin over de dag, zes vakken, een grafiek per uur en een strook per uur. Vandaag staat open.
+- De app haalt de verwachting rustig op: eens per half uur, en de radar eens per 5 minuten, alleen als iemand het weer bekijkt.
+
+## 1.8.3
+
+- Overzicht: het laadblok in de grafiek van de batterij toont nu wanneer de batterij vandaag echt van het net laadde (gemeten), niet meer het ingestelde schema. Laadde hij niet, dan staat er geen blok. De melding ‘niet vol geworden’ verschijnt alleen nog als er ook echt geladen is.
+- Warmte: ‘Warmte en buitentemperatuur’ volgt nu de keuze Dag, Maand of Jaar erboven: per uur van die dag, per dag van die maand, of per dag van het stookjaar.
+- Warmte: ‘Per jaar’ voegt perioden van hetzelfde meetjaar samen. Een tussentijdse meterstand (zoals in november 2023) gaf twee kolommen; nu is dat één kolom 23/24 met de waarden opgeteld.
+
+## 1.8.2
+
+- De add-on ondersteunt niet langer `armv7` (32-bit). Home Assistant stopt daarmee en gaf er een waarschuwing over in de log. Een Raspberry Pi 4 met Home Assistant OS draait op `aarch64` (64-bit) en blijft gewoon werken.
+
+## 1.8.1
+
+- Zonwering: in de kaart ‘Verbinding’ bij een gordijn staat nu ook de knop ‘Home Assistant herstarten’, voor als opnieuw verbinden niet helpt. Tik twee keer om te bevestigen. Deze stap doet de app nooit vanzelf.
+
+## 1.8.0
+
+- Zonwering: een gordijn dat over Bluetooth vastzit, laat de app nu zelf opnieuw verbinden.
+  - Komt een rail na 3 pogingen niet op zijn plek, of staat een gordijn na een scène uit de app niet goed, dan laat de app Bluetooth het gordijn vergeten, herlaadt de integratie PowerView (BLE) en probeert het na een minuut nog één keer.
+  - Gaat het binnen twee uur opnieuw mis, dan zet de app ook Bluetooth van de Pi even uit en aan.
+  - Hoogstens één keer per kwartier per gordijn. Lukt het daarna nog niet, dan krijg je een melding in Home Assistant.
+  - Op de pagina van een gordijn staat een kaart ‘Verbinding’ met de knop ‘Opnieuw verbinden’ (doet alle stappen, ook Bluetooth uit en aan) en wanneer het voor het laatst gebeurde.
+  - Het Bluetooth-adres zoekt de app zelf op in Home Assistant.
+- De add-on heeft daarvoor toegang tot Bluetooth van het systeem nodig (`host_dbus: true`). Home Assistant toont daardoor een iets lagere beveiligingsscore.
+
 ## 1.7.3
 
 - Warmte: kijk je terug naar een andere dag, dan staat in de band de datum in plaats van ‘Vandaag’.

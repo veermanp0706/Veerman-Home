@@ -11,6 +11,8 @@ import re
 import threading
 import time
 
+import bt_herstel
+
 log = logging.getLogger("thuis")
 
 RAIL = re.compile(r"^cover\.(.+)_(top|bottom)_rail$")
@@ -98,6 +100,7 @@ class Home:
         self._areas_t = 0.0
         self._floors = []
         self._lock = threading.Lock()
+        self.herstel = bt_herstel.Herstel(self)
 
     # --- Home Assistant ----------------------------------------------------------
 
@@ -478,8 +481,10 @@ class Home:
                 "product": None if p_onder is None else round(p_onder),
                 "rail": None if p_boven is None else round(100 - p_boven),
                 "bereikbaar": all(s and s.get("state") not in ("unavailable", "unknown") for s in (onder, boven)),
+                "herstel": self.herstel.status(sleutel),
             })
         return {"scenes": scenes, "actief": actief, "herkend": herkend, "kan_herkennen": bool(standen),
+                "kan_herstellen": self.herstel.kan(),
                 "gordijnen": gordijnen, "helper": helper is not None}
 
     def _zet_rail(self, eid, ha_pos, poging=1):
@@ -510,16 +515,75 @@ class Home:
                     self._zet_rail(eid, ha_pos, poging + 1)
                 except Exception:
                     pass
+            elif poging == 3 and RAIL.match(eid):
+                # Bluetooth zit vast: het gordijn opnieuw laten verbinden en dan nog één keer proberen
+                log.warning("rail %s kwam na 3 pogingen niet op %s (staat op %s); opnieuw verbinden", eid, ha_pos, pos)
+                self._na_herstel(RAIL.match(eid).group(1), [(eid, ha_pos)], f"{eid} reageerde niet")
             else:
-                log.warning("rail %s kwam na 3 pogingen niet op %s (staat op %s)", eid, ha_pos, pos)
-                try:
-                    self.call("persistent_notification", "create", {"title": "Zonwering reageert niet",
-                              "message": f"{eid} kwam na 3 pogingen niet op de gevraagde stand."})
-                except Exception:
-                    pass
+                self._meld_niet(eid, ha_pos, pos)
         t = threading.Timer(self.RAIL_WACHT, controleer)
         t.daemon = True
         t.start()
+
+    def _meld_niet(self, eid, ha_pos, pos):
+        log.warning("rail %s kwam niet op %s (staat op %s), ook niet na opnieuw verbinden", eid, ha_pos, pos)
+        try:
+            self.call("persistent_notification", "create", {"title": "Zonwering reageert niet",
+                      "message": f"{eid} kwam niet op de gevraagde stand, ook niet nadat de app het gordijn opnieuw liet verbinden."})
+        except Exception:
+            pass
+
+    def _na_herstel(self, sleutel, rails, reden):
+        """Gordijn opnieuw laten verbinden en daarna de rails nog één keer zetten (poging 4)."""
+        def daarna(ok):
+            for eid, ha_pos in rails:
+                try:
+                    self._zet_rail(eid, ha_pos, 4)
+                except Exception:
+                    self._meld_niet(eid, ha_pos, None)
+
+        st = self.herstel.status(sleutel)
+        if st.get("bezig"):
+            # de andere rail van hetzelfde gordijn is al aan het herstellen: daarna gewoon opnieuw proberen
+            t = threading.Timer(bt_herstel.WACHT_NA_HERLADEN + 15, daarna, args=(True,))
+            t.daemon = True
+            t.start()
+            return
+        if st.get("t") and time.time() - st["t"] < bt_herstel.MIN_TUSSEN:
+            daarna(True)  # net al hersteld: niet nog eens, wel nog één poging
+            return
+        self.herstel.herstel_los(sleutel, reden, auto=True, daarna=daarna)
+
+    def _bewaak_scene(self, sid):
+        """Na een scène uit de app: staan de gordijnen goed? Zo niet, dan opnieuw verbinden en bijzetten."""
+        def werk():
+            time.sleep(5)
+            for _ in range(36):  # hoogstens 3 minuten wachten tot het script klaar is
+                with self._lock:
+                    self._states_t = 0
+                try:
+                    if (self.states().get(sid) or {}).get("state") != "on":
+                        break
+                except Exception:
+                    pass
+                time.sleep(5)
+            time.sleep(10)
+            doel = (self._scene_standen([sid]) or {}).get(sid) or {}
+            if not doel:
+                return
+            with self._lock:
+                self._states_t = 0
+            st = self.states()
+            mis = {}
+            for eid, p in doel.items():
+                pos = self._getal((st.get(eid) or {}).get("attributes", {}).get("current_position"))
+                m = RAIL.match(eid)
+                if m and (pos is None or abs(pos - p) > MARGE):
+                    mis.setdefault(m.group(1), []).append((eid, p))
+            for sleutel, rails in mis.items():
+                log.warning("scène %s: gordijn %s staat niet goed; opnieuw verbinden", sid, sleutel)
+                self._na_herstel(sleutel, rails, f"scène {sid}")
+        threading.Thread(target=werk, daemon=True, name="scene-bewaking").start()
 
     def _script_config(self, obj):
         return json.loads(self._http("GET", f"/config/script/config/{obj}") or b"{}")
@@ -617,6 +681,18 @@ class Home:
             if not ZONWERING_SCRIPT.match(eid) or eid not in st:
                 raise ValueError("onbekende scène: " + eid)
             self.call("script", "turn_on", {"entity_id": eid})
+            self._bewaak_scene(eid)
+        elif soort == "herstel_gordijn":
+            sleutel = str(body.get("id") or "")
+            if not any(RAIL.match(e) and RAIL.match(e).group(1) == sleutel for e in st):
+                raise ValueError("onbekend gordijn: " + sleutel)
+            self.herstel.herstel_los(sleutel, "met de hand")
+            return {"ok": True, "bezig": True}
+        elif soort == "ha_herstart":
+            # alleen met de hand, na bevestiging in de app; herstart Home Assistant zelf (de add-ons blijven draaien)
+            log.warning("Home Assistant herstarten op verzoek vanuit de app")
+            self.call("homeassistant", "restart", {})
+            return {"ok": True}
         elif soort == "rail":
             m = RAIL.match(eid)
             if not m or eid not in st:
@@ -629,11 +705,27 @@ class Home:
         return {"ok": True}
 
 
+class DemoHerstel(bt_herstel.Herstel):
+    @staticmethod
+    def kan():
+        return True
+
+    def herstel(self, sleutel, reden="", auto=False):
+        with self.lock:
+            self.bezig.add(sleutel)
+        time.sleep(4)
+        with self.lock:
+            self.bezig.discard(sleutel)
+            self.laatst[sleutel] = {"t": time.time(), "ok": True, "reden": reden, "fout": None, "auto": auto}
+        return True, None
+
+
 class DemoHome(Home):
     """Een nep-huis om de app zonder Home Assistant te kunnen bekijken."""
 
     def __init__(self):
         super().__init__(token=None)
+        self.herstel = DemoHerstel(self)
         self._locatie = "Thuis"
         self._areas = {}
         self._areas_t = time.time() + 10 ** 9
@@ -714,6 +806,66 @@ class DemoHome(Home):
         return [{"datum": (vandaag + _dt.timedelta(days=i)).isoformat() + "T12:00:00+00:00", "icoon": WEER[c], "toestand": c, "max": mx, "min": mn,
                  "regen": r, "regenkans": None, "wind_bft": b, "wind_richting": w} for i, (c, mx, mn, r, w, b) in enumerate(rij)]
 
+    def _meld_niet(self, eid, ha_pos, pos):
+        log.warning("rail %s kwam niet op %s (staat op %s), ook niet na opnieuw verbinden", eid, ha_pos, pos)
+        try:
+            self.call("persistent_notification", "create", {"title": "Zonwering reageert niet",
+                      "message": f"{eid} kwam niet op de gevraagde stand, ook niet nadat de app het gordijn opnieuw liet verbinden."})
+        except Exception:
+            pass
+
+    def _na_herstel(self, sleutel, rails, reden):
+        """Gordijn opnieuw laten verbinden en daarna de rails nog één keer zetten (poging 4)."""
+        def daarna(ok):
+            for eid, ha_pos in rails:
+                try:
+                    self._zet_rail(eid, ha_pos, 4)
+                except Exception:
+                    self._meld_niet(eid, ha_pos, None)
+
+        st = self.herstel.status(sleutel)
+        if st.get("bezig"):
+            # de andere rail van hetzelfde gordijn is al aan het herstellen: daarna gewoon opnieuw proberen
+            t = threading.Timer(bt_herstel.WACHT_NA_HERLADEN + 15, daarna, args=(True,))
+            t.daemon = True
+            t.start()
+            return
+        if st.get("t") and time.time() - st["t"] < bt_herstel.MIN_TUSSEN:
+            daarna(True)  # net al hersteld: niet nog eens, wel nog één poging
+            return
+        self.herstel.herstel_los(sleutel, reden, auto=True, daarna=daarna)
+
+    def _bewaak_scene(self, sid):
+        """Na een scène uit de app: staan de gordijnen goed? Zo niet, dan opnieuw verbinden en bijzetten."""
+        def werk():
+            time.sleep(5)
+            for _ in range(36):  # hoogstens 3 minuten wachten tot het script klaar is
+                with self._lock:
+                    self._states_t = 0
+                try:
+                    if (self.states().get(sid) or {}).get("state") != "on":
+                        break
+                except Exception:
+                    pass
+                time.sleep(5)
+            time.sleep(10)
+            doel = (self._scene_standen([sid]) or {}).get(sid) or {}
+            if not doel:
+                return
+            with self._lock:
+                self._states_t = 0
+            st = self.states()
+            mis = {}
+            for eid, p in doel.items():
+                pos = self._getal((st.get(eid) or {}).get("attributes", {}).get("current_position"))
+                m = RAIL.match(eid)
+                if m and (pos is None or abs(pos - p) > MARGE):
+                    mis.setdefault(m.group(1), []).append((eid, p))
+            for sleutel, rails in mis.items():
+                log.warning("scène %s: gordijn %s staat niet goed; opnieuw verbinden", sid, sleutel)
+                self._na_herstel(sleutel, rails, f"scène {sid}")
+        threading.Thread(target=werk, daemon=True, name="scene-bewaking").start()
+
     def _script_config(self, obj):
         if obj == "zonwering_zet":
             return {"sequence": [{"parallel": [
@@ -731,6 +883,9 @@ class DemoHome(Home):
 
     def call(self, domain, service, data):
         st = self._demo
+        if domain in ("homeassistant", "persistent_notification"):
+            log.info("demo: %s.%s", domain, service)
+            return
         ids = data.get("entity_id")
         ids = ids if isinstance(ids, list) else [ids]
         for eid in ids:

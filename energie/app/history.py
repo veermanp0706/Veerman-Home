@@ -1,6 +1,7 @@
 """Historie en batterij: energie, kosten en opbrengst over een periode."""
 
 import datetime as dt
+import time
 
 from timeutil import TZ, hhmm
 
@@ -269,6 +270,12 @@ def battery(store, tariffs, day, cap):
         return nums
 
     vol_ts, max_soc = store.first_soc_at_least(start, start + 9 * 3600, 99)
+    # uren waarin de batterij echt van het net laadde (gemeten), in plaats van het ingestelde schema
+    netladen = []
+    for ts, v in sorted(store.hourly(start, min(end, int(time.time()) + 3600)).items()):
+        b_in, imp = (v.get("batt_in") or 0) / 60000, (v.get("import") or 0) / 60000
+        if b_in > 0.3 and imp > 0.3:
+            netladen.append(int((ts - start) // 3600))
     curve = [{"uur": round((t - start) / 3600, 3), "soc": round(v, 1)} for t, v in store.soc_series(start, end)]
 
     lijst = []
@@ -287,7 +294,9 @@ def battery(store, tariffs, day, cap):
         "nachtladen": {
             "vol_om": hhmm(vol_ts) if vol_ts else None,
             "max_procent": round(max_soc) if max_soc is not None else None,
+            "geladen": bool(netladen),
         },
+        "netladen": netladen,
         "dagen": lijst,
         "dagen_samen": round(sum(x["opbrengst"] or 0 for x in lijst), 3),
         "capaciteit_kwh": cap,

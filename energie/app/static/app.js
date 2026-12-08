@@ -540,19 +540,19 @@ function tekenSysteem(d) {
     $("b-vlak").setAttribute("d", `${lijn} L${xy[xy.length - 1][0]} 78 L${xy[0][0]} 78 Z`);
     $("b-curve").setAttribute("aria-label", t("bat.curve_nu", { pct: Math.round(pts[pts.length - 1].soc) }));
   }
-  const c = advies && advies.instellingen;
+  // het laadblok toont wanneer de batterij vandaag echt van het net laadde (gemeten), niet het ingestelde schema
   const vlak = $("b-laadvlak");
   vlak.textContent = "";
-  $("ob-leg-nacht").hidden = !(c && c.schema_limiet);
-  if (c && c.schema_limiet) {
-    const s0 = c.schema_start, e0 = c.schema_eind > s0 ? c.schema_eind : c.schema_eind + 24;
-    for (let h = s0; h < e0; h++) vlak.appendChild(svg("rect", { x: ((h % 24) / 24 * 316).toFixed(1), y: 2, width: (316 / 24).toFixed(1), height: 76, class: "laadvlak" }));
-    $("ob-nacht-tekst").textContent = t("ov.nachtladen", { van: uurT(c.schema_start), tot: uurT(c.schema_eind) });
+  const uren = b.netladen || [];
+  $("ob-leg-nacht").hidden = !uren.length;
+  if (uren.length) {
+    for (const h of uren) vlak.appendChild(svg("rect", { x: (h / 24 * 316).toFixed(1), y: 2, width: (316 / 24).toFixed(1), height: 76, class: "laadvlak" }));
+    $("ob-nacht-tekst").textContent = t("ov.netladen", { van: uurT(Math.min(...uren)), tot: uurT(Math.max(...uren) + 1) });
   }
   const n = b.nachtladen;
   const nacht = $("b-nacht");
   if (n.vol_om) { nacht.textContent = t("bat.vol_om", { tijd: n.vol_om }); nacht.className = "status"; }
-  else if (n.max_procent != null && new Date().getHours() >= 9) { nacht.textContent = t("bat.niet_vol", { pct: n.max_procent }); nacht.className = "status mis"; }
+  else if (n.geladen && n.max_procent != null && new Date().getHours() >= 9) { nacht.textContent = t("bat.niet_vol", { pct: n.max_procent }); nacht.className = "status mis"; }
   else nacht.textContent = "";
 }
 
