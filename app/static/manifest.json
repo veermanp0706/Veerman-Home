@@ -1,0 +1,16 @@
+{
+  "name": "Veerman Home",
+  "short_name": "Thuis",
+  "description": "Energie, klimaat, licht en zonwering in één app",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FFF1E4",
+  "theme_color": "#FFF1E4",
+  "lang": "nl",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

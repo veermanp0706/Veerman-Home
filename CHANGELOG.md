@@ -1,0 +1,335 @@
+# Wijzigingen
+
+## 1.9.1
+
+- Weer: bij de dag die openstaat viel de markering van ‘Nu’ in de strook per uur over de rand, met een witte lijn eromheen. Dat is opgelost.
+- iPad liggend: in een detailpaneel blijven de titel en het kruisje bovenaan staan als je in het paneel scrolt. Bij het weer op Klimaat verdwenen ze uit beeld, waardoor je het paneel niet meer kon sluiten.
+
+## 1.9.0
+
+- Klimaat: nieuw onderste deel van het weerblok.
+  - Bovenaan een zonneboog met waar de zon nu staat, en ernaast vandaag (min–max), de wind en de regen vandaag.
+  - Daaronder de komende 12 uur, met temperatuur en een staafje regen per uur.
+  - Er staan geen glazen vakken meer, zodat de bewegende lucht zichtbaar blijft. Een zachte waas houdt de tekst leesbaar, ook bij een heldere lucht.
+- Onder de temperatuur staat nu een korte zin over regen, zoals ‘Regen · tot ongeveer 21:00’ of ‘Bewolkt · regen vanaf 19:40’. Die komt van de neerslagradar van Buienradar, voor de komende 2 uur. Lukt dat niet, dan gebruikt de app de neerslag per kwartier van Open-Meteo.
+- Weer: de verwachting komt nu van Open-Meteo in plaats van de weer-entiteit.
+  - Je krijgt 7 dagen in plaats van 5, per uur, met wind, windstoten, zonuren, ‘voelt als’, kans op neerslag en UV.
+  - De wind van de komende dagen klopt nu. Buienradar gaf daar geen snelheid door, waardoor de app 0 Bft toonde.
+  - De temperatuur en wind van nu blijven van je weer-entiteit in Home Assistant.
+- Weer: de pagina ‘Komende 7 dagen’ is vernieuwd.
+  - Bovenaan staat ‘Deze week’: per dag de minimum- en maximumtemperatuur en de neerslag, met een as links (°C) en rechts (mm).
+  - Daaronder volgt per dag een grote kaart. Tik op een kaart om hem open te klappen. Je ziet dan een zin over de dag, zes vakken, een grafiek per uur en een strook per uur. Vandaag staat open.
+- De app haalt de verwachting rustig op: eens per half uur, en de radar eens per 5 minuten, alleen als iemand het weer bekijkt.
+
+## 1.8.3
+
+- Overzicht: het laadblok in de grafiek van de batterij toont nu wanneer de batterij vandaag echt van het net laadde (gemeten), niet meer het ingestelde schema. Laadde hij niet, dan staat er geen blok. De melding ‘niet vol geworden’ verschijnt alleen nog als er ook echt geladen is.
+- Warmte: ‘Warmte en buitentemperatuur’ volgt nu de keuze Dag, Maand of Jaar erboven: per uur van die dag, per dag van die maand, of per dag van het stookjaar.
+- Warmte: ‘Per jaar’ voegt perioden van hetzelfde meetjaar samen. Een tussentijdse meterstand (zoals in november 2023) gaf twee kolommen; nu is dat één kolom 23/24 met de waarden opgeteld.
+
+## 1.8.2
+
+- De add-on ondersteunt niet langer `armv7` (32-bit). Home Assistant stopt daarmee en gaf er een waarschuwing over in de log. Een Raspberry Pi 4 met Home Assistant OS draait op `aarch64` (64-bit) en blijft gewoon werken.
+
+## 1.8.1
+
+- Zonwering: in de kaart ‘Verbinding’ bij een gordijn staat nu ook de knop ‘Home Assistant herstarten’, voor als opnieuw verbinden niet helpt. Tik twee keer om te bevestigen. Deze stap doet de app nooit vanzelf.
+
+## 1.8.0
+
+- Zonwering: een gordijn dat over Bluetooth vastzit, laat de app nu zelf opnieuw verbinden.
+  - Komt een rail na 3 pogingen niet op zijn plek, of staat een gordijn na een scène uit de app niet goed, dan laat de app Bluetooth het gordijn vergeten, herlaadt de integratie PowerView (BLE) en probeert het na een minuut nog één keer.
+  - Gaat het binnen twee uur opnieuw mis, dan zet de app ook Bluetooth van de Pi even uit en aan.
+  - Hoogstens één keer per kwartier per gordijn. Lukt het daarna nog niet, dan krijg je een melding in Home Assistant.
+  - Op de pagina van een gordijn staat een kaart ‘Verbinding’ met de knop ‘Opnieuw verbinden’ (doet alle stappen, ook Bluetooth uit en aan) en wanneer het voor het laatst gebeurde.
+  - Het Bluetooth-adres zoekt de app zelf op in Home Assistant.
+- De add-on heeft daarvoor toegang tot Bluetooth van het systeem nodig (`host_dbus: true`). Home Assistant toont daardoor een iets lagere beveiligingsscore.
+
+## 1.7.3
+
+- Warmte: kijk je terug naar een andere dag, dan staat in de band de datum in plaats van ‘Vandaag’.
+- Warmte: de tegel ‘Kost totaal’ toont het totaal, met daaronder de opbouw: warmte plus vastrecht.
+
+## 1.7.2
+
+- Warmte:
+  - Tik je op een staaf, dan was de tekst in het vlak eronder onleesbaar (dezelfde kleur als de achtergrond). Opgelost, in licht en donker.
+  - GJ staat overal met drie cijfers achter de komma, ook op de assen van de grafieken en bij de jaren.
+  - ‘Per jaar’ toont ook het lopende jaar tot nu, gestreept.
+
+## 1.7.1
+
+- Warmte:
+  - Tarieven per periode: SVP past de prijs per GJ en het vastrecht elk jaar per 1 januari aan. Bij Instellingen → Algemeen → Stadsverwarming voeg je een tarief toe vanaf de dag dat het geldt (bijvoorbeeld 1 januari 2027). Elke dag rekent met het tarief dat die dag gold.
+  - Het vastrecht is een prijs per dag (standaard € 1,7792, de tariefkaart van SVP 2026). Instellingen van 1.7.0 worden vanzelf omgezet.
+  - ‘Jaar’ loopt nu van 1 maart tot 1 maart, zoals SVP afrekent. De kosten tot nu tellen het vastrecht per dag mee.
+  - De vergelijking met vorig jaar in een lopende maand gaat over dezelfde dagen.
+  - ‘Warmte en buitentemperatuur’ verschijnt meestal binnen een paar uur na het koppelen (de tekst zei ten onrechte ‘na een week of twee’).
+- Grafieken: alle grafieken hebben nu een y-as met eenheid. Grafieken met twee soorten gegevens hebben een as links en rechts (warmte in GJ links, buitentemperatuur in °C rechts). In ‘Uur voor uur’ heeft elke rij zijn eigen as: prijs (€/kWh, vanaf 0), verbruik en zon (kWh) en batterij (%).
+
+## 1.7.0
+
+- Nieuw: **Warmte** van Stadsverwarming Purmerend, als onderdeel van Huis → Klimaat.
+  - Op Klimaat een blok met de warmte van vandaag, wat het kost en hoe het zich verhoudt tot gisteren.
+  - Tik erop voor de pagina Warmte: per uur, per dag in een maand en per maand in een jaar, met de buitentemperatuur erbij; hoeveel elke graad kouder je kost; en per jaar van meterstand tot meterstand, met de kosten tot nu.
+  - Koppelen bij Instellingen → Algemeen → Stadsverwarming (SVP): gebruikersnaam, wachtwoord, prijs per GJ en vaste kosten (standaard de tariefkaart van SVP 2026).
+  - Zuinig voor SVP: één sessie, elk uur één verzoek voor vandaag, de historie één keer rustig (één dag per 15 seconden, hoogstens 40 per uur), dagen die binnen zijn nooit opnieuw, bij fouten steeds langer wachten en bij een fout wachtwoord stoppen.
+
+## 1.6.1
+
+- Voorspelling: ‘Waar de voorspelling op rust’ zei na een herstart van de app dat de prijzen voor morgen nog niet bekend waren, terwijl ze er wel waren. Het tijdstip waarop de prijzen binnenkwamen wordt nu bewaard; is het niet bekend, dan staat er ‘bekend’ zonder tijd.
+
+## 1.6.0
+
+- Nieuw: **Stroom → Voorspelling**, in plaats van Prijzen en Inzicht. Stroom heeft nu twee onderdelen: Overzicht · Voorspelling.
+  - Bovenaan het advies voor vannacht, met een zin uitleg, wat de dag naar verwachting kost en wat het scheelt. Zijn de prijzen van morgen nog niet bekend, dan zie je de rest van vandaag.
+  - ‘Uur voor uur’ voor vandaag en morgen: prijs, verwacht verbruik en zon, en de lading van de batterij onder elkaar. Tik op een uur voor de details.
+  - ‘Zo gaat de batterij’: wanneer hij laadt, levert en op reserve staat.
+  - ‘Waar de voorspelling op rust’: je verbruik van de laatste 4 keer dezelfde weekdag, de zon en de prijzen.
+  - ‘Klopte het gisteren?’: wat de app verwachtte naast wat er echt gebeurde (vanaf de tweede dag).
+  - Beste moment voor apparaten, en onderaan ‘Verder vooruit kijken’: vast laadschema, 2027 en de AI-modus.
+
+## 1.5.8
+
+- Historie: uren zonder eigen metingen worden beter gereconstrueerd als Home Assistant geen batterijgegevens heeft (zoals bij jou). De verbruiksteller van Enphase in Home Assistant telt dan zonder batterij en wordt niet meer gebruikt. In plaats daarvan:
+  - het huisverbruik komt uit je eigen gemeten verbruik op dezelfde weekdag en hetzelfde uur;
+  - komt er duidelijk meer van het net dan het huis gebruikt (zeker binnen het laadvenster uit je Enphase-logboek), dan ging dat de batterij in;
+  - staat het net rond nul terwijl het huis stroom nodig heeft, dan leverde de batterij;
+  - de laadtoestand wordt doorgerekend en vastgezet op de eigen meting na het gat en op het moment dat het nachtladen stopte (batterij vol).
+- De historie uit Home Assistant wordt nog één keer opnieuw opgehaald, met deze reconstructie.
+
+## 1.5.7
+
+- Nieuwe diagnosepagina voor de historie: `diagnose.html` (achter het adres van de app). Per uur zie je wat de app zelf mat, wat Home Assistant gaf en wat de app toont, plus de stukken zonder eigen metingen. Met een knop om alles te kopiëren.
+
+## 1.5.6
+
+- Historie: in uren zonder eigen metingen zet de app het laden van de batterij recht met de laadtoestand die hij zelf vlak ervoor en erna mat. Home Assistant heeft bij jouw installatie geen batterijtellers en telt het nachtladen anders als huisverbruik.
+- De laadtoestand in Home Assistant wordt ruimer gezocht (ook sensoren van Encharge en IQ Battery).
+- De historie uit Home Assistant wordt nog één keer opnieuw opgehaald, met deze verbetering.
+- Batterij-status ‘prop.not.done’ (een instelling uit de Enphase-app wordt nog doorgezet) is nu ‘let op’ (gele stip) in plaats van een storing.
+
+## 1.5.5
+
+- Historie klopt beter:
+  - Eigen metingen gaan voor. Mist de app een stukje van een uur (herstart, haperende gateway), dan wordt dat uur aangevuld uit de eigen metingen in plaats van helemaal vervangen door het uurtotaal uit Home Assistant.
+  - Onmogelijke uurwaarden uit Home Assistant (zoals 423 kWh opgewekt in één uur, als een levensduurteller even wegvalt) worden overgeslagen.
+  - Zien de batterijtellers in Home Assistant het laden niet, maar stijgt de laadtoestand wel, dan rekent de app het laden uit de laadtoestand. Nachtladen verschijnt dan als ‘net → batterij’ in plaats van ‘net → huis’.
+  - De historie uit Home Assistant wordt na de update één keer helemaal opnieuw opgehaald, met deze regels.
+- Energie per kwartier: de kleur van ‘Batterij’ in de legenda klopt weer (groen).
+
+## 1.5.4
+
+- De stip voor een systeemmelding staat nu bij Instellingen (waar Systeem sinds 1.5.0 staat), niet meer bij Stroom. Geel = let op, roze = storing.
+
+## 1.5.3
+
+- Zonwering: ‘Middelste rail’ en ‘Product’ heten nu ‘Bovenste rail’ en ‘Onderste rail’.
+- Weer: kies zelf de weerbron (Instellingen → Algemeen → Woning → Weerbron). Staat Buienradar in Home Assistant, dan kiest de app die automatisch; die gebruikt metingen van het dichtstbijzijnde KNMI-weerstation. Eerder pakte de app de eerste weerbron op alfabet, meestal ‘Forecast Thuis’ van het Noorse Met.no.
+
+## 1.5.2
+
+- Inzicht: ‘Hoe goed is het advies?’ heet nu ‘Wat had het nachtadvies opgeleverd?’, met een duidelijkere uitleg en het aantal nagerekende dagen.
+- Na 1 januari 2027: het vaste tarief vul je zelf in (Instellingen → Stroom → Vergelijken met een vast contract, of op de pagina zelf). Er staat geen aangenomen tarief meer; zonder tarief zie je alleen dynamisch.
+- Na 1 januari 2027: de periode toont de eerste en laatste dag met metingen, plus het aantal dagen.
+
+## 1.5.1
+
+- De kop verspringt niet meer: hij is op elk scherm even hoog, ook bij Licht met de knop ‘Alles uit’.
+
+## 1.5.0
+
+Ontwerp 7: een rustigere indeling.
+
+- Onderin nog drie knoppen: Stroom, Huis en Instellingen. Elk heeft drie onderdelen bovenin, en de app onthoudt per knop waar je het laatst was.
+- Stroom: Overzicht, Prijzen en Inzicht.
+- Huis: Klimaat, Zonwering en Licht. Het grote weerblok staat bij Klimaat; Zonwering en Licht hebben een smalle weerregel (zon onder en wind, of hoe lang het nog licht is). Tik erop voor 7 dagen.
+- Instellingen: Algemeen (weergave, taal, woning, meldingen), Stroom (Enphase-instellingen en de panelen voor het advies) en Systeem (panelen, batterij, gateway; stond eerst bij Stroom).
+- iPad: de zijbalk heeft drie groepen met elk drie onderdelen.
+
+## 1.4.0
+
+Ontwerp 6.
+
+- Stroom heeft vier onderdelen: Overzicht, Prijzen, Inzicht en Systeem. Op Inzicht staan Hoe goed is het advies, Vast laadschema, AI-modus en Na 1 januari 2027.
+- Eén betekenis per kleur: zon geel, batterij groen, stroomnet en kosten roze, goedkope uren blauwgroen, oranje alleen als accent.
+- Bedragen overal hetzelfde: € 8,88, € 0,345, − € 0,26 (ook in de meldingen).
+- Grote getallen in een tweede lettertype (Bricolage Grotesque), met cijfers van vaste breedte.
+- De band kleurt mee met de zon: zonsopkomst, overdag, zonsondergang en nacht (met sterren). Nieuw thema ‘Met de zon’: licht van zonsopkomst tot zonsondergang, daarna donker.
+- Energiestroom: afbeeldingen in de bollen (zonnepanelen, batterij met de echte lading, hoogspanningsmast, huis).
+- Weerblok: vloeibaar glas, een mooiere lucht met de polder onderaan; regen, sneeuw en sterren bewegen (niet als ‘Minder beweging’ aan staat).
+
+## 1.3.0
+
+Ontwerp 5.
+
+- Instellingen → Enphase-instellingen: leg vast wat er in de Enphase-app staat (Zelfverbruik of AI-optimalisatie, laden van het net, reserve) en vanaf welke dag. Het advies en alle vergelijkingen rekenen daarmee, ook als je een advies niet opvolgt. Eerder vastgelegde instellingen blijven in een lijst staan.
+- De app leest de modus ook uit de gateway, als de firmware dat toestaat (alleen lezen). Wijkt die af van wat je vastlegde, dan zie je een waarschuwing.
+- Prijzen & advies → Vast laadschema: het goedkoopste vaste schema van de afgelopen 4 weken, elke maandag opnieuw berekend. Scheelt het minder dan € 1 per maand, dan staat er ‘Je schema is goed’. Tik voor de vergelijking, de stappen in de Enphase-app en de knop ‘Ik heb het aangepast’.
+- Prijzen & advies → Na 1 januari 2027: jouw verbruik en zon van dit jaar met de regels van 2027 (geen saldering), dynamisch tegenover een vast tarief. De bedragen van het vaste tarief vul je zelf in.
+- Prijzen & advies → AI-modus van Enphase: voor de dagen waarop de AI-modus vastgelegd staat, wat je echt betaalde tegenover je eigen schema op dezelfde dag.
+
+## 1.2.1
+
+- Zonwering: het hulpscript `script.zonwering_gordijn` staat niet meer tussen de scènes.
+
+## 1.2.0
+
+Ontwerp 4.
+
+- Zonwering betrouwbaarder: na een opdracht vanuit de app kijkt hij na 25 seconden of de rail op de goede stand staat, en probeert hij het zo nodig tot 3 keer opnieuw. Lukt het niet, dan komt er een melding in Home Assistant.
+- Werkt samen met de nieuwe zonweringsscripts (versie 2, met `script.zonwering_gordijn`): de app herkent de scène weer aan de stand van de gordijnen.
+- Prijzen & advies: tik op een uur in de prijsgrafiek voor het tarief van dat uur (vandaag en morgen); tik ernaast om te sluiten.
+- Klimaat: kleine tegels, twee per regel, met verdieping, temperatuur, doel en luchtvochtigheid. Tik op een ruimte voor een pagina met de huidige temperatuur, luchtvochtigheid, ingestelde temperatuur en een schuif.
+- Zonwering: Links en Rechts naast elkaar. Tik op een gordijn voor een pagina met een schuif per rail; tijdens het schuiven zie je naar welk percentage de rail gaat.
+- Weerbericht: minimum- en maximumtemperatuur van vandaag in plaats van de luchtvochtigheid. Tik op het weer voor de verwachting van 7 dagen.
+- iPad liggend: deze pagina's openen in een paneel rechts.
+
+## 1.1.0
+
+Minder is meer: Ontwerp 3.
+
+- Menu: Stroom · Klimaat · Licht · Zonwering · Instellingen. De pagina Thuis is weg. De app opent op de pagina waar je het laatst was.
+- Energie heet nu **Stroom**, zonder tandwiel. Drie tabs: Overzicht, Prijzen & advies en Systeem. Op de iPad staan ze als submenu onder Stroom in de zijbalk.
+- Overzicht: geen melding meer over wanneer het tarief zakt en geen goedkoop/duur-label. Nieuw: de batterijgrafiek van vandaag, met het nachtlaadblok.
+- Prijzen & advies (was Prijzen en Advies):
+  - het advies voor vannacht staat bovenaan;
+  - één prijsgrafiek voor vandaag en morgen, met de verwachte zon (gele lijn) en het laadblok van vannacht (groen), alles in de legenda;
+  - daaronder Beste moment voor apparaten, Waarom dit advies en Hoe goed is het advies;
+  - het blok met de stappen voor de Enphase-app is weg, net als de lijst met prijsblokken en de opbouw van de prijs.
+- Het advies verschijnt zodra de prijzen van morgen binnen zijn en wordt om 00:00 nog eens doorgerekend met de nieuwste weersverwachting. Er komt geen pushmelding meer voor het advies.
+- Systeem: alleen de status in het oranje blok; paneeltegels met opbrengst in 3 decimalen, zonder de teksten over het zwakste en beste paneel; de batterijgrafiek staat nu op Overzicht.
+- Klimaat en Zonwering: het weer als lucht op de achtergrond van het blok, met het adres van de woning, zon op en zon onder, luchtvochtigheid en wind. Het adres stel je in bij Instellingen → Woning.
+- Klimaat: de kleuren lopen nu van blauw bij 10° tot rood bij 25°.
+- Zonwering: de app herkent aan de stand van de gordijnen welke scène actief is (binnen 3%), ook als iemand ze met de hand of de PowerView-app heeft verzet. Anders staat er "Eigen stand". Geen vinkje meer, alleen uitlichten.
+- Kopjes van blokken zijn groter dan de tekst eronder.
+
+## 1.0.0
+
+- Nieuw ontwerp (Ontwerp 2) voor iPhone en iPad, met dezelfde onderdelen op elk scherm: titel boven de oranje band, glazen kaarten, één soort knoppen en schakelaars.
+- Menu onderin: de actieve pagina licht oranje op en staat vetgedrukt. Thuis is alleen oranje als je erop staat.
+- Energie heeft vier moderne tabs bovenaan die blijven staan bij scrollen: Overzicht, Prijzen, Advies en Systeem.
+  - Overzicht (was Nu en Historie): stroomkosten van vandaag en het uurtarief, de energiestromen en daaronder de historie. Tik op een staaf in de grafiek voor de waarden van dat moment; tik ernaast en je ziet weer het geheel.
+  - Advies is een eigen tab en verschijnt zodra de prijzen van morgen binnen zijn (de app kijkt vanaf 12:00 elke 5 minuten), met "prijzen bekend sinds".
+  - Systeem (was Systeem en Status): 9 paneeltegels met status, opbrengst van vandaag, vermogen en temperatuur; de batterij met grafiek en statusgegevens; de gateway. Meters en "Over je panelen" zijn weg; de app-status staat nu bij Instellingen.
+- Thuis: bovenaan Woonkamer, stroomkosten tot nu en batterij. Nieuw: "Nu slim om te doen" (zonwering bij veel zon, goedkoopste uren, batterij-advies), de Hue-groepen als snelle knoppen, zonwerings-scènes, en de ruimtes per verdieping in de kleur van hun temperatuur.
+- Klimaat: weerbericht (temperatuur, weer, luchtvochtigheid, windkracht en -richting) en de ruimtes per verdieping uit Home Assistant, gekleurd van 10° blauw tot 30° rood.
+- Licht: Hue-kamers en -zones (Keuken met Keukenraam, Eettafel, Woonkamer, Achtertuin) met een schakelaar en helderheid van laag tot hoog. Scènes per groep via ✦ in een onderblad.
+- Zonwering: weerbericht in de band.
+
+## 0.9.0
+
+- De Enphase energie-app heet nu **Veerman Home**: één app voor het hele huis, met een nieuw icoon (glazen huis met de zon erachter).
+- Nieuw menu: Energie · Klimaat · Thuis · Licht · Zonwering. Thuis staat in het midden en is het startscherm.
+- Energie: de vijf bestaande schermen (Nu, Historie, Prijzen, Systeem, Status) staan ongewijzigd achter een schakelaar bovenin.
+- Thuis: binnentemperatuur, stroomprijs en batterij, de zonwering met snelle scènes, de ruimtes, de lampen en de energie van dit moment.
+- Klimaat: temperatuur, vochtigheid en doeltemperatuur per ruimte, met − en + (Tado X via Matter).
+- Licht: Hue-scènes, alle lampen per ruimte aan en uit, helderheid, en "Alles uit".
+- Zonwering: de zeven PowerView-scènes en per zonwering de middelste rail en het product, met een raampje dat de stand laat zien.
+- iPad: liggend staat het menu als zijbalk links en staat de inhoud in kolommen; staand is de app iets breder.
+- Instellingen open je met het tandwiel op Thuis of Energie (en op de iPad onderin de zijbalk).
+
+## 0.8.0
+
+- Adviseur voor het nachtladen: elke middag, zodra de prijzen van morgen bekend zijn, rekent de app uit wanneer en tot hoever je de batterij vannacht het beste van het net laadt. De app stuurt zelf niets aan; je stelt het in de Enphase-app in.
+- Zonverwachting via Open-Meteo voor jouw dak (richting en hellingshoek), elke dag bijgesteld aan de werkelijke opbrengst.
+- Verwacht verbruik per uur op basis van je eigen metingen.
+- Adviesblok op Nu, een pagina met het hele advies en een stappenplan, en "Hoe goed is het advies?" (achteraf doorgerekend t.o.v. je vaste schema).
+- Instellingen: je huidige laadschema en je dak. Melding om 15:00 als het advies afwijkt van je schema.
+
+## 0.7.0
+
+- Nieuwe pagina Systeem (was Batterij): opbrengst van vandaag per zonnepaneel, met een waarschuwing als een paneel duidelijk achterblijft, daaronder de batterij, en "Over je panelen" met totalen, records en temperatuur.
+- "Gisteren" en de lijst met dagen op de batterijpagina zijn vervallen.
+- Menu in de volgorde Historie, Systeem, Nu, Status, Prijzen.
+- Nu: de prijsgrafiek per uur is vervallen.
+- Historie: geen klikken meer op de grafiek en geen batterijgrafiek; nieuw: zelfvoorzienend en eigen gebruik van zon.
+- Prijzen: beste moment voor apparaten (1, 2 of 3 uur), omlijnd in de grafiek.
+- Meldingen via de Home Assistant-app: negatieve of zeer lage prijs, goedkoopste moment morgen, batterij niet vol, storing, token verloopt bijna. In te stellen bij Instellingen.
+
+## 0.6.0
+
+- Historie vernieuwd: dagoverzicht met een ring (welk deel van je verbruik uit zon, batterij en net kwam), een grafiek met boven de lijn wat binnenkwam en onder de lijn waar het naartoe ging, per kwartier op de dagweergave, en de laadtoestand van de batterij.
+- Tik op een kolom voor de waarden van dat moment.
+
+- Het ophalen van de historie uit Home Assistant startte niet: de toegangssleutel werd bij de start van de container gewist. Opgelost.
+- Op Status staat nu altijd of de historie uit Home Assistant aan staat, en zo niet, waarom.
+- Tijden in het logboek staan nu in Nederlandse tijd.
+- Nieuw app-icoon: een glazen zon met een gloeiende bliksem.
+- Historie: stroomkosten met twee cijfers achter de komma.
+
+## 0.5.1
+
+- Historie aanvullen uit Home Assistant: de app haalt uurtotalen op uit het Energie-dashboard (of de Enphase-integratie) voor de periode van vóór de app, inclusief de prijzen van die dagen. Te zien op Status onder App.
+- Omvormers die 's nachts slapen geven geen storing meer. Een storing komt alleen nog als een omvormer overdag langer dan een uur niets meldt terwijl de rest wel werkt.
+
+## 0.5.0
+
+- Nieuw liquid-glass-ontwerp: doorschijnende glaskaarten, glanzend oranje kop en een zwevend glazen menu.
+- Nieuw lettertype: Manrope.
+- Instellingenpagina via het tandwiel naast "Live" op Nu.
+- Weergave Licht, Donker of Automatisch (volgt je telefoon, ook bij zonsopgang en zonsondergang).
+- Taal Nederlands of English; alle teksten in beide talen.
+
+## 0.4.1
+
+- Historie: het blokje met de opbrengst van de batterij is weg; de stroomkosten staan nu gecentreerd.
+
+## 0.4.0
+
+- Nieuw scherm Status: werkt alles nog? Per onderdeel de stand van zaken, met bovenaan een samenvatting en eventuele aandachtspunten.
+  - Zonnepanelen en omvormers: per paneel het huidige vermogen, laatste melding, en of de omvormer communiceert.
+  - Batterij: status, laadtoestand, temperatuur, communicatie, slaapstand.
+  - Gateway: bereikbaarheid, wifi of ethernet en signaal, verbinding met de Enphase-cloud, opslag, firmware, en tot wanneer het token geldig is.
+  - Meters: of de meters voor productie, verbruik en batterij actief zijn.
+  - App: versie, prijzen binnen, database.
+- Een rode stip bij Status in het menu als er iets aandacht nodig heeft, ook als je op een ander scherm bent.
+- Menu met vijf knoppen: Prijzen, Historie, Nu (uitgelicht in het midden), Batterij, Status.
+- Waarschuwing als het token binnen 30 dagen verloopt.
+
+## 0.3.4
+
+- iPhone-icoon: oranje zonnepaneel op een donkere achtergrond, zodat het oranje ook in de donkere stijl van het beginscherm zichtbaar blijft.
+
+## 0.3.3
+
+- iPhone-icoon: wit zonnepaneel op oranje, zodat het ook zichtbaar blijft als het beginscherm in de donkere stijl staat.
+
+## 0.3.2
+
+- Nieuw app-icoon: het zonnepaneel uit de zijbalk (solar-power-variant), zwart op oranje. Ook als PNG, zodat de iPhone het gebruikt bij "Zet op beginscherm".
+- Icoon en logo in de App Store van Home Assistant.
+
+## 0.3.1
+
+- Het paneel Energie is ook te openen voor gebruikers die geen beheerder zijn (`panel_admin: false`).
+
+## 0.3.0
+
+- Energiestromen: groter diagram waarin zon, batterij, net en huis allemaal met elkaar verbonden zijn. De app berekent welke stroom van waar naar waar gaat (bijvoorbeeld zon naar batterij, of net naar batterij bij nachtladen).
+- Geanimeerde stippen lopen van bron naar bestemming, twee keer per verversing. Lijndikte volgt het vermogen. Bij de systeeminstelling "minder beweging" staan de animaties uit.
+- Bedragen en kWh overal met drie decimalen, ook op Nu en Prijzen.
+
+## 0.2.1
+
+- Scherm Nu: de melding zegt nu vanaf wanneer stroom weer voordelig is (eventueel morgen), of tot wanneer het voordelig blijft. Komt er eerst een duur blok, dan waarschuwt hij daarvoor.
+- Historie en Batterij: kWh, bedragen en cycli met drie decimalen.
+
+## 0.2.0
+
+- Nieuw scherm Historie: kosten, verbruik, opwek, afname en teruglevering per dag, week, maand en jaar, met vergelijking met de vorige periode en een grafiek van waar je stroom vandaan kwam (zon, batterij of net).
+- Nieuw scherm Batterij: laadcurve van vandaag, controle of het nachtladen gelukt is, geladen en ontladen, verlies, cycli en opbrengst per dag.
+- Opbrengst van de batterij: waarde van de ontladen stroom min de inkoopwaarde van de stroom die daarvoor nodig was. Stroom die nog in de batterij zit telt niet als verlies.
+- Scherm Nu toont vermogens in watt.
+- Zwarte focusrand na een klik weggehaald; bij gebruik van het toetsenbord blijft hij zichtbaar.
+- Nieuwe instelling: batterijcapaciteit (standaard 5,0 kWh).
+
+## 0.1.1
+
+- Installatie gerepareerd: de app wordt gebouwd op de nieuwe basis-image van Home Assistant.
+
+## 0.1.0
+
+- Eerste versie: scherm Nu (live energiestromen, prijs van dit moment, kosten vandaag) en scherm Prijzen (vandaag en morgen, blokken, opbouw van de prijs).
+- Gateway lokaal uitlezen, opslag per minuut, EPEX-prijzen via EnergyZero, Vattenfall-tariefberekening.
+- Historie en Batterij volgen in een volgende versie.
