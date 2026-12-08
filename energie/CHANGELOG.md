@@ -1,5 +1,21 @@
 # Wijzigingen
 
+## 1.9.0
+
+- Klimaat: nieuw onderste deel van het weerblok.
+  - Bovenaan een zonneboog met waar de zon nu staat, en ernaast vandaag (min–max), de wind en de regen vandaag.
+  - Daaronder de komende 12 uur, met temperatuur en een staafje regen per uur.
+  - Er staan geen glazen vakken meer, zodat de bewegende lucht zichtbaar blijft. Een zachte waas houdt de tekst leesbaar, ook bij een heldere lucht.
+- Onder de temperatuur staat nu een korte zin over regen, zoals ‘Regen · tot ongeveer 21:00’ of ‘Bewolkt · regen vanaf 19:40’. Die komt van de neerslagradar van Buienradar, voor de komende 2 uur. Lukt dat niet, dan gebruikt de app de neerslag per kwartier van Open-Meteo.
+- Weer: de verwachting komt nu van Open-Meteo in plaats van de weer-entiteit.
+  - Je krijgt 7 dagen in plaats van 5, per uur, met wind, windstoten, zonuren, ‘voelt als’, kans op neerslag en UV.
+  - De wind van de komende dagen klopt nu. Buienradar gaf daar geen snelheid door, waardoor de app 0 Bft toonde.
+  - De temperatuur en wind van nu blijven van je weer-entiteit in Home Assistant.
+- Weer: de pagina ‘Komende 7 dagen’ is vernieuwd.
+  - Bovenaan staat ‘Deze week’: per dag de minimum- en maximumtemperatuur en de neerslag, met een as links (°C) en rechts (mm).
+  - Daaronder volgt per dag een grote kaart. Tik op een kaart om hem open te klappen. Je ziet dan een zin over de dag, zes vakken, een grafiek per uur en een strook per uur. Vandaag staat open.
+- De app haalt de verwachting rustig op: eens per half uur, en de radar eens per 5 minuten, alleen als iemand het weer bekijkt.
+
 ## 1.8.3
 
 - Overzicht: het laadblok in de grafiek van de batterij toont nu wanneer de batterij vandaag echt van het net laadde (gemeten), niet meer het ingestelde schema. Laadde hij niet, dan staat er geen blok. De melding ‘niet vol geworden’ verschijnt alleen nog als er ook echt geladen is.

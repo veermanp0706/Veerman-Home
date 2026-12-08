@@ -180,29 +180,87 @@ function dagVan(iso) {
   return d.toDateString() === nu.toDateString() ? t("weer.vandaag") : t("weer.morgen");
 }
 
+/* Weerblok (Klimaat): kop met temperatuur, zonneboog met lijstje, en de komende 12 uur. */
+const WINDI = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>';
+const windPijl = (graden, px = 11) => (graden == null ? "" : `<svg class="windpijl" width="${px}" height="${px}" viewBox="0 0 24 24" style="transform:rotate(${(graden + 180) % 360}deg)" aria-hidden="true"><path d="M12 3l6 15-6-4-6 4z" fill="currentColor"/></svg>`);
+const mmTekst = (v) => (v == null ? "–" : fmtGetal(v, v < 10 ? 1 : 0) + " mm");
+const toestandTekst = (code) => (code ? ((x) => (x.startsWith("weer.") ? code : x))(t("weer." + code)) : "");
+const uurVan = (iso) => new Date(iso).toLocaleTimeString(locale(), { hour: "2-digit" }).replace(/\D+$/, "");
+
+/** De korte zin onder de temperatuur: 'Regen · tot ongeveer 21:00' (radar van Buienradar). */
+function weerZin(w) {
+  if (!w) return "";
+  const rz = w.regenzin;
+  let toestand = toestandTekst(w.toestand);
+  if (!rz) return toestand;
+  if (rz.nu) return `${t("weer.rainy")} · ${rz.tot ? t("weer.rz_tot", { tijd: rz.tot }) : t("weer.rz_blijft")}`;
+  if (["rainy", "pouring"].includes(w.toestand)) toestand = t("weer.droog");
+  return `${toestand} · ${rz.vanaf ? t("weer.rz_vanaf", { tijd: rz.vanaf }) : t("weer.rz_droog")}`;
+}
+
+/** Zon op/onder voor vandaag (uit de verwachting), anders uit sun.sun. */
+function zonVandaag(d, w) {
+  const vv = vandaagVerwachting(w);
+  if (vv && vv.op && vv.onder) return { op: vv.op, onder: vv.onder, morgen_op: ((w.verwachting || [])[1] || {}).op };
+  const z = d && d.zon;
+  return z ? { op: z.op, onder: z.onder } : null;
+}
+
+function zonBoog(zon) {
+  const nu = Date.now();
+  const op = zon && Date.parse(zon.op), onder = zon && Date.parse(zon.onder);
+  const W = 150, cx = 75, cy = 70, r = 62;
+  let frac = null, regel = "";
+  if (op && onder && onder > op) {
+    if (nu < op) { frac = 0; regel = t("weer.boog_op", { tijd: tijdVan(zon.op) }); }
+    else if (nu > onder) { regel = zon.morgen_op ? t("weer.boog_morgen", { tijd: tijdVan(zon.morgen_op) }) : t("weer.boog_donker"); }
+    else {
+      frac = (nu - op) / (onder - op);
+      const min = Math.round((onder - nu) / 60000);
+      regel = t("weer.boog_licht", { duur: min >= 60 ? t("weer.duur_um", { u: Math.floor(min / 60), m: min % 60 }) : t("weer.duur_m", { m: min }) });
+    }
+  }
+  let zonnetje = "", gloed = "";
+  if (frac != null) {
+    const hoek = Math.PI * (1 - frac), zx = cx + r * Math.cos(hoek), zy = cy - r * Math.sin(hoek);
+    gloed = `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${zx.toFixed(1)} ${zy.toFixed(1)}" fill="none" stroke="#FFD54A" stroke-width="3" stroke-linecap="round"/>`;
+    zonnetje = `<circle cx="${zx.toFixed(1)}" cy="${zy.toFixed(1)}" r="7" fill="#FFE58A" class="boog-zon"/>`;
+  }
+  return `<svg class="zon-boog" viewBox="0 0 ${W} 100" role="img" aria-label="${esc(t("weer.boog_aria", { op: zon ? tijdVan(zon.op) : "–", onder: zon ? tijdVan(zon.onder) : "–" }))}">
+    <path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" stroke-dasharray="3 4"/>${gloed}${zonnetje}
+    <line x1="4" y1="${cy}" x2="${W - 4}" y2="${cy}" stroke="rgba(255,255,255,.5)" stroke-width="1"/>
+    <text x="6" y="88" class="boog-tijd">${zon ? tijdVan(zon.op) : "–"}</text><text x="${W - 6}" y="88" class="boog-tijd" text-anchor="end">${zon ? tijdVan(zon.onder) : "–"}</text>
+    <text x="${cx}" y="99" class="boog-regel" text-anchor="middle">${esc(regel)}</text></svg>`;
+}
+
+/** De komende 12 uur: tijd, icoon, temperatuur en een staafje regen. */
+function komendeUren(w, n = 12) {
+  const begin = Math.floor(Date.now() / 3600000) * 3600;
+  const uren = ((w && w.uren) || []).filter((u) => u.t >= begin).slice(0, n);
+  if (!uren.length) return "";
+  const maxr = Math.max(1.5, ...uren.map((u) => u.regen || 0));
+  return `<div class="weer-uren"><div class="wu-kop"><span>${esc(t("weer.komende12"))}</span><span>${esc(t("weer.regen_mm"))}</span></div>
+    <div class="wu-rij">${uren.map((u, i) => `<div class="wu-uur"><span class="wu-t">${i === 0 ? esc(t("weer.nu")) : uurVan(u.tijd)}</span>${dagIcoon(u.icoon, 24)}
+      <b>${u.temp == null ? "–" : Math.round(u.temp) + "°"}</b>
+      <span class="wu-staaf"><i style="height:${u.regen > 0 ? Math.max(2, u.regen / maxr * 22).toFixed(0) : 0}px"></i></span>
+      <span class="wu-mm">${u.regen >= 0.1 ? fmtGetal(u.regen, 1) : ""}</span></div>`).join("")}</div></div>`;
+}
+
 function tekenWeer(id) {
   const el = $(id);
   const d = thuisData && thuisData.ok ? thuisData : null;
   const w = d && d.weer;
   const soort = w ? w.icoon : "bewolkt";
-  const tegel = (icoon, label, waarde, sub) => `<div class="wtegel"><i class="wglans" aria-hidden="true"></i><span class="wl">${icoon}${esc(label)}</span><b>${waarde}</b><span class="wl">${sub}</span></div>`;
-  const op = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v4M12 4l-2 2M12 4l2 2"/></svg>';
-  const onder = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 18h16M7 14a5 5 0 0 1 10 0M12 4v4M12 8l-2-2M12 8l2-2"/></svg>';
-  const druppel = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg>';
-  const windI = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>';
-  const pijl = w && w.wind_graden != null ? `<svg class="windpijl" width="11" height="11" viewBox="0 0 24 24" style="transform:rotate(${(w.wind_graden + 180) % 360}deg)" aria-hidden="true"><path d="M12 3l6 15-6-4-6 4z" fill="currentColor"/></svg>` : "";
-  const z = d && d.zon;
   const vv = vandaagVerwachting(w);
-  const toestand = w ? ((x) => (x.startsWith("weer.") ? w.toestand : x))(t("weer." + w.toestand)) : "";
-  el.innerHTML = weerAchtergrond(soort) + `<div class="weer-inhoud">
+  const regel = (icoon, label, waarde) => `<div class="wl-regel"><span>${icoon}${esc(label)}</span><b>${waarde}</b></div>`;
+  const lijst = regel(THERMO, t("weer.vandaag_kort"), vv && vv.min != null ? `${Math.round(vv.min)}° – ${Math.round(vv.max)}°` : "–")
+    + regel(WINDI, t("weer.wind"), w && w.wind_bft != null ? `${w.wind_bft} Bft ${windPijl(w.wind_graden, 12)} ${esc(w.wind_richting || "")}` : "–")
+    + regel(DRUPPEL, t("weer.regen_vandaag"), vv ? mmTekst(vv.regen) : "–");
+  el.innerHTML = weerAchtergrond(soort) + `<div class="weer-waas" aria-hidden="true"></div><div class="weer-inhoud">
       <div class="weer-kop">${w && w.verwachting && w.verwachting.length && !(pagina && pagina.soort === "weer") ? `<span class="weer-meer">${esc(t("weer.dagen7"))} ›</span>` : ""}<span class="weer-adres">${esc((d && d.adres) || t("weer.buiten"))}</span>
-        <span class="hero weer-temp">${graden(w ? w.temp : d ? d.buiten : null)}</span><span class="weer-toestand">${esc(toestand)}</span></div>
-      <div class="weer-tegels">
-        ${tegel(op, t("weer.zon_op"), z ? tijdVan(z.op) : "–", z ? dagVan(z.op) : "")}
-        ${tegel(onder, t("weer.zon_onder"), z ? tijdVan(z.onder) : "–", z ? dagVan(z.onder) : "")}
-        ${tegel(THERMO, t("weer.vandaag_kort"), vv && vv.min != null ? `${Math.round(vv.min)}° / ${Math.round(vv.max)}°` : "–", esc(t("weer.min_max")))}
-        ${tegel(windI, t("weer.wind"), w && w.wind_bft != null ? w.wind_bft + " Bft" : "–", w ? `${pijl}${esc(w.wind_richting || "")}` : "")}
-      </div></div>`;
+        <span class="hero weer-temp">${graden(w ? w.temp : d ? d.buiten : null)}</span><span class="weer-toestand">${esc(weerZin(w))}</span></div>
+      <div class="weer-dag"><div class="weer-boog">${zonBoog(zonVandaag(d, w))}</div><div class="weer-lijst">${lijst}</div></div>
+      ${komendeUren(w)}</div>`;
   el.classList.toggle("nacht", soort === "nacht" || soort === "onweer");
   el.classList.toggle("klikbaar", !!(w && w.verwachting && w.verwachting.length));
   const c = LUCHT[soort] || LUCHT.bewolkt;
@@ -235,7 +293,7 @@ function tekenWeerStrook(id, voor) {
   el.classList.toggle("klikbaar", !!(w && w.verwachting && w.verwachting.length));
   el.setAttribute("aria-label", t("weer.strook_aria", { toestand, temp: graden(w ? w.temp : null) }));
   el.innerHTML = `<i class="ws-glans" aria-hidden="true"></i><span class="hero weer-temp">${graden(w ? w.temp : d ? d.buiten : null)}</span>
-    <span class="ws-tekst"><b>${esc(toestand || t("weer.buiten"))}</b><span>${esc(regel)}</span></span>
+    <span class="ws-tekst"><b>${esc((w && w.regenzin ? weerZin(w) : toestand) || t("weer.buiten"))}</b><span>${esc(regel)}</span></span>
     <span class="ws-icoon" aria-hidden="true">${dagIcoon(soort)}</span><span class="ws-pijl" aria-hidden="true">›</span>`;
 }
 
@@ -325,6 +383,7 @@ const detailEl = (scherm) => $({ klimaat: "kl-detail", zonwering: "zw-detail", l
 function openPagina(scherm, soort, id) {
   if (pagina) sluitPagina(true);
   pagina = { scherm, soort, id };
+  if (soort === "weer") weerOpen = null;
   const el = detailEl(scherm);
   el.hidden = false;
   $("scherm-" + scherm).classList.add("met-detail");
@@ -364,9 +423,12 @@ function tekenPagina() {
 
 /* ---------- Weerbericht ---------- */
 
+/** '2026-12-08' (Open-Meteo) of een volledige tijd (Home Assistant) -> Date, op de eigen dag. */
+const datumVan = (s) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(s) ? s + "T12:00" : s);
+
 function vandaagVerwachting(w) {
   const nu = new Date().toDateString();
-  return ((w && w.verwachting) || []).find((v) => v.datum && new Date(v.datum).toDateString() === nu) || null;
+  return ((w && w.verwachting) || []).find((v) => v.datum && datumVan(v.datum).toDateString() === nu) || null;
 }
 
 const DAG_ICOON = {
@@ -378,33 +440,138 @@ const DAG_ICOON = {
   sneeuw: '<path d="M7 15h11a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.4 1.6A3.3 3.3 0 0 0 7 15z" fill="#fff" stroke="#B9AEA4" stroke-width="1.2"/><g fill="#8DB8EE"><circle cx="9" cy="19" r="1.3"/><circle cx="13" cy="21" r="1.3"/><circle cx="17" cy="19" r="1.3"/></g>',
   mist: '<g stroke="#B9AEA4" stroke-width="2" stroke-linecap="round"><path d="M4 9h16M6 13h14M4 17h16"/></g>',
   wind: '<g fill="none" stroke="#9A8F86" stroke-width="2" stroke-linecap="round"><path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7"/></g>',
-  nacht: '<path d="M15 3a9 9 0 1 0 6 15A10 10 0 0 1 15 3z" fill="#5A6A9A"/>',
+  nacht: '<path d="M15 3a9 9 0 1 0 6 15A10 10 0 0 1 15 3z" fill="#C3CBEE" stroke="#5A6A9A" stroke-width="1.2" stroke-linejoin="round"/>',
 };
-const dagIcoon = (s) => `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true">${DAG_ICOON[s] || DAG_ICOON.bewolkt}</svg>`;
+const dagIcoon = (s, px = 30) => `<svg width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true">${DAG_ICOON[s] || DAG_ICOON.bewolkt}</svg>`;
+
+/* ---------- Pagina 'Komende 7 dagen' ---------- */
+let weerOpen = null; // datum van de opengeklapte dag (standaard vandaag)
+const buitenKleur = (v) => tempKleur(v == null ? null : v + 10); // 0° blauw … 15° rood
+const dagNaam = (datum, kort) => {
+  const dt = datumVan(datum);
+  if (dt.toDateString() === new Date().toDateString()) return t(kort ? "weer.vandaag_afk" : "weer.vandaag_kort");
+  const n = dt.toLocaleDateString(locale(), { weekday: kort ? "short" : "long" }).replace(".", "");
+  return n.charAt(0).toUpperCase() + n.slice(1);
+};
+
+/** 'Deze week': min–max per dag als staaf, neerslag erachter. °C links, mm rechts. */
+function weekGrafiek(dagen) {
+  const W = 340, H = 190, X0 = AS_L - 10, X1 = W - AS_R + 4, Y0 = 18, Y1 = 158;
+  const ta = netteTicks(Math.min(...dagen.map((x) => x.min ?? x.max ?? 0)) - 1, Math.max(...dagen.map((x) => x.max ?? x.min ?? 0)) + 1, 3);
+  const ra = netteTicks(0, Math.max(4, ...dagen.map((x) => x.regen || 0)), 3);
+  const ty = (v) => Y1 - (v - ta.lo) / (ta.hi - ta.lo) * (Y1 - Y0), ry = (v) => Y1 - v / ra.hi * (Y1 - Y0);
+  const bw = (X1 - X0) / dagen.length;
+  const g = [];
+  yAs(g, { ...ta, y0: Y0, y1: Y1, x0: X0, x1: X1, kant: "l", fmt: (v) => v + "°" });
+  yAs(g, { ...ra, lo: 0, y0: Y0, y1: Y1, x0: X0, x1: X1, kant: "r", fmt: (v) => fmtGetal(v, 0) });
+  g.push(`<text x="0" y="9" class="as-eenheid">°C</text><text x="${W}" y="9" class="as-eenheid regen" text-anchor="end">mm</text>`);
+  const defs = [];
+  dagen.forEach((x, i) => {
+    const xm = X0 + i * bw + bw / 2;
+    if (x.regen > 0) g.push(`<rect x="${(X0 + i * bw + bw * 0.12).toFixed(1)}" y="${ry(x.regen).toFixed(1)}" width="${(bw * 0.76).toFixed(1)}" height="${(Y1 - ry(x.regen)).toFixed(1)}" rx="3" class="wk-regen"/>`);
+    if (x.min != null && x.max != null) {
+      defs.push(`<linearGradient id="wk${i}" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="rgb(${buitenKleur(x.min)})"/><stop offset="1" stop-color="rgb(${buitenKleur(x.max)})"/></linearGradient>`);
+      g.push(`<rect x="${(xm - 5).toFixed(1)}" y="${ty(x.max).toFixed(1)}" width="10" height="${Math.max(4, ty(x.min) - ty(x.max)).toFixed(1)}" rx="5" fill="url(#wk${i})"/>`
+        + `<text x="${xm.toFixed(1)}" y="${(ty(x.max) - 5).toFixed(1)}" class="wk-max" text-anchor="middle">${Math.round(x.max)}°</text>`
+        + `<text x="${xm.toFixed(1)}" y="${(ty(x.min) + 12).toFixed(1)}" class="as-tekst" text-anchor="middle">${Math.round(x.min)}°</text>`);
+    }
+    g.push(`<text x="${xm.toFixed(1)}" y="${H - 4}" class="wk-dag" text-anchor="middle">${esc(dagNaam(x.datum, true))}</text>`);
+  });
+  return `<section class="card"><h2>${esc(t("weer.deze_week"))}</h2>
+    <svg class="wk-grafiek" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("weer.week_aria"))}"><defs>${defs.join("")}</defs>${g.join("")}</svg>
+    <div class="legenda"><span><i class="lg-temp"></i>${esc(t("weer.min_max_lang"))}</span><span><i class="lg-regen"></i>${esc(t("weer.neerslag"))}</span></div></section>`;
+}
+
+/** Per uur van één dag: temperatuur (lijn, °C links) en neerslag (staaf, mm rechts). */
+function dagUurGrafiek(uren) {
+  const W = 340, H = 140, X0 = AS_L - 10, X1 = W - AS_R + 4, Y0 = 14, Y1 = 116;
+  const temps = uren.map((u) => u.temp).filter((v) => v != null);
+  if (!temps.length) return "";
+  const ta = netteTicks(Math.min(...temps) - 0.5, Math.max(...temps) + 0.5, 3);
+  const ra = netteTicks(0, Math.max(1, ...uren.map((u) => u.regen || 0)), 2);
+  const ty = (v) => Y1 - (v - ta.lo) / (ta.hi - ta.lo) * (Y1 - Y0), ry = (v) => Y1 - v / ra.hi * (Y1 - Y0);
+  const bw = (X1 - X0) / 24;
+  const xVan = (u) => X0 + new Date(u.tijd).getHours() * bw;
+  const g = [];
+  yAs(g, { ...ta, y0: Y0, y1: Y1, x0: X0, x1: X1, kant: "l", fmt: (v) => fmtGetal(v, 0) + "°" });
+  yAs(g, { ...ra, lo: 0, y0: Y0, y1: Y1, x0: X0, x1: X1, kant: "r", fmt: (v) => fmtGetal(v, ra.stap < 1 ? 1 : 0) });
+  g.push(`<text x="0" y="8" class="as-eenheid">°C</text><text x="${W}" y="8" class="as-eenheid regen" text-anchor="end">mm</text>`);
+  for (const u of uren) if (u.regen > 0) g.push(`<rect x="${(xVan(u) + 1).toFixed(1)}" y="${ry(u.regen).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${(Y1 - ry(u.regen)).toFixed(1)}" rx="2" class="du-regen"/>`);
+  g.push(`<polyline points="${uren.filter((u) => u.temp != null).map((u) => `${(xVan(u) + bw / 2).toFixed(1)},${ty(u.temp).toFixed(1)}`).join(" ")}" class="du-temp"/>`);
+  const nu = new Date();
+  if (new Date(uren[0].tijd).toDateString() === nu.toDateString()) {
+    const x = X0 + (nu.getHours() + nu.getMinutes() / 60) * bw;
+    g.push(`<line x1="${x.toFixed(1)}" y1="${Y0}" x2="${x.toFixed(1)}" y2="${Y1}" class="du-nu"/><text x="${x.toFixed(1)}" y="${Y0 - 3}" class="du-nu-t" text-anchor="middle">${esc(t("weer.nu").toLowerCase())}</text>`);
+  }
+  for (const h of [0, 6, 12, 18, 24]) g.push(`<text x="${(X0 + h * bw).toFixed(1)}" y="${H - 6}" class="as-tekst" text-anchor="middle">${String(h).padStart(2, "0")}</text>`);
+  return `<svg class="du-grafiek" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("weer.uur_aria"))}">${g.join("")}</svg>`;
+}
+
+/** Een zin over de dag, uit de cijfers. */
+function dagZin(x, uren) {
+  const delen = [];
+  const nat = uren.filter((u) => (u.regen || 0) >= 0.1);
+  if (!nat.length) delen.push(t(x.regen > 0 ? "weer.zin_paar_druppels" : "weer.zin_droog"));
+  else {
+    const dagdeel = (h) => t(h < 6 ? "weer.dd_nacht" : h < 12 ? "weer.dd_ochtend" : h < 18 ? "weer.dd_middag" : "weer.dd_avond");
+    const delenNat = [...new Set(nat.map((u) => dagdeel(new Date(u.tijd).getHours())))];
+    const zwaar = Math.max(...nat.map((u) => u.regen)) >= 2;
+    const wanneer = delenNat.length > 1 ? delenNat.slice(0, -1).join(", ") + t("weer.en") + delenNat[delenNat.length - 1] : delenNat[0];
+    delen.push(t(zwaar ? "weer.zin_buien" : "weer.zin_regen", { wanneer }));
+  }
+  const bft = x.wind_bft;
+  if (bft != null) {
+    const woord = t(bft <= 2 ? "weer.wind_zwak" : bft <= 4 ? "weer.wind_matig" : bft <= 5 ? "weer.wind_vrij_krachtig" : bft <= 7 ? "weer.wind_krachtig" : "weer.wind_storm");
+    delen.push(t("weer.zin_wind", { woord, richting: t("weer.uit_" + (x.wind_richting || "W")) }));
+  }
+  if (x.max != null) delen.push(t("weer.zin_temp", { min: Math.round(x.min), max: Math.round(x.max) }));
+  return delen.join(" ");
+}
+
+function weerVak(label, waarde, sub) {
+  return `<div class="wd-vak"><span>${esc(label)}</span><b>${waarde}</b><span>${esc(sub || "")}</span></div>`;
+}
+
+function dagKaart(x, uren, open, lo, hi) {
+  const tekst = toestandTekst(x.toestand);
+  const datum = datumVan(x.datum).toLocaleDateString(locale(), { day: "numeric", month: "short" }).replace(".", "");
+  const span = Math.max(1, hi - lo);
+  const balk = x.min != null && x.max != null ? `<span class="wd-balk"><i style="left:${((x.min - lo) / span * 100).toFixed(0)}%;right:${(100 - (x.max - lo) / span * 100).toFixed(0)}%;background:linear-gradient(90deg, rgb(${buitenKleur(x.min)}), rgb(${buitenKleur(x.max)}))"></i></span>` : "";
+  const kop = `<div class="wd-kop">${dagIcoon(x.icoon, 46)}<div class="wd-naam"><b>${esc(dagNaam(x.datum))}</b><span>${esc(datum)} · ${esc(tekst)}</span></div>
+      <div class="wd-temp"><b>${x.max == null ? "–" : Math.round(x.max) + "°"}</b><span>${x.min == null ? "–" : Math.round(x.min) + "°"}</span></div></div>
+    <div class="wd-samen"><span class="wd-regen">${DRUPPEL} ${mmTekst(x.regen)}${x.regenkans != null ? " · " + Math.round(x.regenkans) + "%" : ""}</span>
+      ${x.wind_bft != null ? `<span>${windPijl(x.wind_graden, 12)} ${x.wind_bft} Bft ${esc(x.wind_richting || "")}</span>` : ""}
+      ${x.zonuren != null ? `<span>☀ ${fmtGetal(x.zonuren, 1)} u</span>` : ""}${balk}</div>`;
+  if (!open) return `<button type="button" class="card wd-kaart" data-a="weerdag" data-dag="${esc(x.datum)}" aria-expanded="false">${kop}</button>`;
+  const uv = x.uv == null ? null : Math.round(x.uv);
+  const vakken = weerVak(t("weer.neerslag"), mmTekst(x.regen), x.regenkans != null ? t("weer.kans", { n: Math.round(x.regenkans) }) : "")
+    + weerVak(t("weer.wind"), x.wind_bft != null ? `${windPijl(x.wind_graden, 13)}${x.wind_bft} Bft` : "–", x.wind_kmh != null ? `${x.wind_richting || ""} · ${x.wind_kmh} km/u` : "")
+    + weerVak(t("weer.stoten"), x.stoten_kmh != null ? `${x.stoten_kmh} km/u` : "–", t("weer.max"))
+    + weerVak(t("weer.zon"), x.zonuren != null ? `${fmtGetal(x.zonuren, 1)} u` : "–", x.op && x.onder ? `${tijdVan(x.op)} – ${tijdVan(x.onder)}` : "")
+    + weerVak(t("weer.voelt_als"), x.voelt_min != null ? `${Math.round(x.voelt_min)}°` : "–", t("weer.voelt_min"))
+    + weerVak(t("weer.uv"), uv == null ? "–" : String(uv), uv == null ? "" : t(uv <= 2 ? "weer.uv_laag" : uv <= 5 ? "weer.uv_matig" : uv <= 7 ? "weer.uv_hoog" : "weer.uv_zeer_hoog"));
+  const begin = new Date(uren.length ? uren[0].tijd : 0).toDateString() === new Date().toDateString() ? Math.floor(Date.now() / 3600000) * 3600 : 0;
+  const strook = uren.filter((u) => u.t >= begin).map((u, i) => `<div class="wd-uur${begin && i === 0 ? " nu" : ""}"><span>${begin && i === 0 ? esc(t("weer.nu")) : uurVan(u.tijd)}</span>${dagIcoon(u.icoon, 22)}<b>${u.temp == null ? "–" : Math.round(u.temp) + "°"}</b><span class="wd-mm">${u.regen >= 0.1 ? fmtGetal(u.regen, 1) : ""}</span></div>`).join("");
+  return `<section class="card wd-kaart open" aria-expanded="true"><button type="button" class="wd-knop" data-a="weerdag" data-dag="${esc(x.datum)}">${kop}</button>
+    ${uren.length ? `<p class="wd-zin">${esc(dagZin(x, uren))}</p>` : ""}
+    <div class="wd-vakken">${vakken}</div>
+    ${uren.length ? `<div class="wd-per-uur"><b>${esc(t("weer.per_uur"))}</b>${dagUurGrafiek(uren)}<div class="wd-strook">${strook}</div></div>` : ""}</section>`;
+}
 
 function weerPagina(d) {
   const w = d.weer;
-  const dagen = (w && w.verwachting) || [];
+  const dagen = ((w && w.verwachting) || []).filter((x) => x.datum && datumVan(x.datum) >= new Date(new Date().toDateString()));
+  const uren = (w && w.uren) || [];
+  if (weerOpen === null || (weerOpen && !dagen.some((x) => x.datum === weerOpen))) weerOpen = dagen.length ? dagen[0].datum : null;
   const lo = Math.min(...dagen.map((x) => x.min ?? x.max ?? 0)), hi = Math.max(...dagen.map((x) => x.max ?? x.min ?? 0));
-  const span = Math.max(1, hi - lo);
-  const vandaag = new Date().toDateString();
-  const rijen = dagen.map((x) => {
-    const dt = new Date(x.datum);
-    const naam = dt.toDateString() === vandaag ? t("weer.vandaag_kort")
-      : dt.toLocaleDateString(locale(), { weekday: "short", day: "numeric" }).replace(".", "");
-    const mn = x.min ?? x.max, mx = x.max ?? x.min;
-    const toestand = ((y) => (y.startsWith("weer.") ? x.toestand : y))(t("weer." + x.toestand));
-    return `<div class="dag-rij">
-      <b class="dag-naam">${esc(naam.charAt(0).toUpperCase() + naam.slice(1))}</b>
-      <span class="dag-ico" title="${esc(toestand)}">${dagIcoon(x.icoon)}</span>
-      <span class="note dag-min">${mn == null ? "–" : Math.round(mn) + "°"}</span>
-      <span class="dag-balk"><i style="left:${(((mn ?? lo) - lo) / span * 100).toFixed(0)}%;right:${(100 - ((mx ?? hi) - lo) / span * 100).toFixed(0)}%"></i></span>
-      <b class="dag-max">${mx == null ? "–" : Math.round(mx) + "°"}</b>
-      <span class="note dag-extra">${DRUPPEL} ${x.regen == null ? "–" : fmtGetal(x.regen, x.regen < 10 ? 1 : 0) + " mm"}${x.regenkans != null ? " · " + Math.round(x.regenkans) + "%" : ""}${x.wind_bft != null ? ` · ${esc(t("weer.wind"))} ${x.wind_bft} Bft ${esc(x.wind_richting || "")}` : ""}</span>
-    </div>`;
+  const kaarten = dagen.map((x) => {
+    const dag = datumVan(x.datum).toDateString();
+    return dagKaart(x, uren.filter((u) => new Date(u.tijd).toDateString() === dag), x.datum === weerOpen, lo, hi);
   }).join("");
+  const bron = w && w.verwachting_bron === "open-meteo" ? t("weer.bron_open_meteo") : t("weer.bron_ha");
   return paginaKop(t("tab." + pagina.scherm), t("weer.titel"), d.adres || "")
-    + `<section class="card"><h2>${esc(t("weer.komende"))}</h2>${rijen || `<p class="note">${esc(t("weer.geen_verwachting"))}</p>`}</section>`;
+    + (dagen.length ? weekGrafiek(dagen) + kaarten : `<section class="card"><p class="note">${esc(t("weer.geen_verwachting"))}</p></section>`)
+    + `<p class="note wd-bron">${esc(bron)}${w && w.regenzin && w.regenzin.bron === "buienradar" ? " " + esc(t("weer.bron_radar")) : ""}</p>`;
 }
 
 /* ---------- Klimaat ---------- */
@@ -667,7 +834,16 @@ for (const id of ["kl-detail", "zw-detail", "li-detail"]) {
   el.addEventListener("pointerdown", (e) => { if (e.target.matches("input[type=range]")) schuiftNu = true; });
   el.addEventListener("input", (e) => { if (e.target.matches("input[type=range]")) { schuiftNu = true; schuifInvoer(e.target); } });
   el.addEventListener("change", (e) => { if (e.target.matches("input[type=range]")) schuifLos(e.target); });
-  el.addEventListener("click", (e) => { if (e.target.closest('[data-a="sluit"]')) sluitPagina(); });
+  el.addEventListener("click", (e) => {
+    if (e.target.closest('[data-a="sluit"]')) { sluitPagina(); return; }
+    const dag = e.target.closest('[data-a="weerdag"]');
+    if (dag) {
+      weerOpen = weerOpen === dag.dataset.dag ? "" : dag.dataset.dag;
+      tekenPagina();
+      const kaart = el.querySelector(`.wd-kaart.open`);
+      if (kaart && kaart.getBoundingClientRect().top < 0) kaart.scrollIntoView({ block: "start", behavior: "smooth" });
+    }
+  });
 }
 for (const [id, scherm] of [["kl-weer", "klimaat"], ["zw-strook", "zonwering"], ["li-strook", "licht"]]) {
   $(id).addEventListener("click", () => {
