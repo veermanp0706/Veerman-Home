@@ -721,10 +721,22 @@ function vulAdviesInstellingen() {
   $("ai-kwp").value = c.kwp;
   $("ai-azimut").value = c.azimut;
   $("ai-helling").value = c.helling;
+  $("sl-prijs").value = c.batterij_prijs ?? 5000;
+  $("sl-cycli").value = c.batterij_cycli ?? 6000;
+  $("sl-drempel").value = c.extra_drempel ?? 0.25;
+  toonSlijtage();
+}
+
+function toonSlijtage() {
+  const cap = (advies && advies.plan && advies.plan.capaciteit) || 5;
+  const p = parseFloat($("sl-prijs").value), n = parseFloat($("sl-cycli").value);
+  const per = Number.isFinite(p) && n > 0 ? p / (cap * n) : null;
+  $("sl-per-kwh").textContent = per == null ? "–" : euro(per);
+  $("sl-uitleg").textContent = per == null ? "" : t("sl.per_kwh_u", { prijs: fmtGetal(p, 0), kwh: fmtGetal(cap, 0), cycli: fmtGetal(n, 0) });
 }
 
 async function bewaarAdviesInstellingen(extra) {
-  const body = extra && "vast_tarief" in extra ? extra : {
+  const body = extra && ("vast_tarief" in extra || "batterij_prijs" in extra) ? extra : {
     kwp: parseFloat($("ai-kwp").value), azimut: parseInt($("ai-azimut").value, 10), helling: parseInt($("ai-helling").value, 10),
   };
   for (const k of Object.keys(body)) if (!Number.isFinite(body[k]) && !(k.startsWith("vast_") && body[k] === null)) delete body[k];
@@ -734,6 +746,12 @@ async function bewaarAdviesInstellingen(extra) {
   } catch (e) { /* blijft zoals het was */ }
 }
 for (const id of ["ai-kwp", "ai-azimut", "ai-helling"]) $(id).addEventListener("change", () => bewaarAdviesInstellingen());
+for (const id of ["sl-prijs", "sl-cycli", "sl-drempel"]) {
+  $(id).addEventListener("input", toonSlijtage);
+  $(id).addEventListener("change", () => bewaarAdviesInstellingen({
+    batterij_prijs: parseFloat($("sl-prijs").value), batterij_cycli: parseFloat($("sl-cycli").value), extra_drempel: parseFloat($("sl-drempel").value),
+  }));
+}
 
 /* ---------- Enphase-instellingen: wat staat er in de Enphase-app ---------- */
 

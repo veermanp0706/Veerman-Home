@@ -175,8 +175,9 @@
       <button type="button" data-sub="voorspelling" data-t="et.voorspelling">Voorspelling</button>
     </nav>
     <header class="band" id="vs-band">
-      <div class="row"><span class="sub" id="vs-label" data-t="vs2.advies_nacht">Advies voor vannacht</span><span class="pil-klein" id="vs-pil" hidden></span></div>
+      <div class="row"><span class="sub" id="vs-label" data-t="vs3.advies_morgen">Advies voor morgen</span><span class="pil-klein" id="vs-pil" hidden></span></div>
       <b class="adv-hero" id="vs-kop">–</b>
+      <div class="vs-vakken" id="vs-vakken" hidden></div>
       <p class="band-uitleg" id="vs-uitleg"></p>
       <div class="tiles" id="vs-tegels"></div>
     </header>
@@ -189,13 +190,9 @@
           <button type="button" data-vdag="morgen" aria-pressed="false" data-t="prijs.morgen">Morgen</button>
         </div>
         <div class="vs-grafiek" id="vs-grafiek" role="img"></div>
-        <div class="axis as-l"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
         <div class="vs-pop" id="vs-pop" role="status" hidden></div>
-        <div class="legend wrap">
-          <span><i class="sw goedkoop"></i><span data-t="niveau.goedkoop">Goedkoop</span></span><span><i class="sw normaal"></i><span data-t="niveau.normaal">Normaal</span></span><span><i class="sw duur"></i><span data-t="niveau.duur">Duur</span></span>
-          <span><i class="lijn-sw c-bg-inkt"></i><span data-t="vs2.verbruik">Verbruik</span></span><span><i class="lijn-sw c-bg-zon"></i><span data-t="vs2.zon">Zon</span></span><span><i class="lijn-sw c-bg-bat"></i><span data-t="vs2.batterij">Batterij</span></span>
-        </div>
-        <p class="note" data-t="vs2.tik_uur">Tik op een uur voor de details. Lichte uren zijn al voorbij en gemeten.</p>
+        <div class="legend wrap vs-legenda" id="vs-legenda"></div>
+        <p class="note" id="vs-uur-noot"></p>
       </section>
       <section class="card" id="vs-bat" data-t-aria="vs2.zo_batterij" aria-label="Zo gaat de batterij">
         <h2 id="vs-bat-titel">–</h2>
@@ -208,18 +205,8 @@
         <div id="vs-basis-rijen"></div>
       </section>
       <section class="card" id="vs-gisteren" data-t-aria="vs2.gisteren" aria-label="Klopte het gisteren?" hidden>
-        <h2 data-t="vs2.gisteren">Klopte het gisteren?</h2>
+        <div class="row"><h2 data-t="vs2.gisteren">Klopte het gisteren?</h2><span class="note" id="vs-gisteren-dag"></span></div>
         <div id="vs-gisteren-inhoud"></div>
-      </section>
-      <section class="card" id="p-beste" data-t-aria="prijs.beste" aria-label="Beste moment voor apparaten">
-        <h2 data-t="prijs.beste">Beste moment voor apparaten</h2>
-        <div class="segment drie klein" role="group" data-t-aria="prijs.duur_kiezen" aria-label="Hoe lang">
-          <button type="button" data-blok="1" aria-pressed="false" data-t="prijs.1uur">1 uur</button>
-          <button type="button" data-blok="2" aria-pressed="true" data-t="prijs.2uur">2 uur</button>
-          <button type="button" data-blok="3" aria-pressed="false" data-t="prijs.3uur">3 uur</button>
-        </div>
-        <div class="row end"><b class="beste-tijd" id="p-beste-tijd">–</b><span class="c-goed beste-prijs" id="p-beste-prijs"></span></div>
-        <p class="note" id="p-beste-dag"></p>
       </section>
       <section class="card" id="vs-verder" data-t-aria="vs2.verder" aria-label="Verder vooruit kijken">
         <h2 data-t="vs2.verder">Verder vooruit kijken</h2>
@@ -484,6 +471,15 @@
         <div class="keuze rij"><span class="stack"><b data-t="adv.helling">Hellingshoek</b><small data-t="adv.helling_uitleg">Graden: 0 = plat</small></span><input id="ai-helling" type="number" step="1" min="0" max="90" inputmode="numeric"></div>
         <p class="note pad-y" data-t="adv.wanneer">Het advies verschijnt zodra de prijzen van morgen binnen zijn (rond 13:00) en wordt om 00:00 nog eens doorgerekend met de nieuwste weersverwachting.</p>
         <p class="note pad-y" data-t="adv.bron">De zonverwachting komt van Open-Meteo (gratis, zonder account), voor de locatie uit Home Assistant. De app stelt hem elke dag bij aan wat je panelen echt opwekten.</p>
+      </section>
+
+      <h2 class="sectie" id="kop-slijtage" data-t="sl.titel">Laden van het net: wanneer loont het?</h2>
+      <section class="card list" aria-labelledby="kop-slijtage" id="sl-inst">
+        <div class="keuze rij"><span class="stack"><b data-t="sl.prijs">Aanschafprijs batterij</b><small data-t="sl.prijs_u">Euro, zonder installatie</small></span><input id="sl-prijs" type="number" step="50" min="0" max="50000" inputmode="numeric"></div>
+        <div class="keuze rij"><span class="stack"><b data-t="sl.cycli">Levensduur</b><small data-t="sl.cycli_u">Laadcycli (garantie van Enphase: 6.000)</small></span><input id="sl-cycli" type="number" step="100" min="500" max="20000" inputmode="numeric"></div>
+        <div class="keuze rij"><span class="stack"><b data-t="sl.drempel">Minimaal voordeel per extra moment</b><small data-t="sl.drempel_u">Euro per dag; minder, dan blijft het bij één moment</small></span><input id="sl-drempel" type="number" step="0.05" min="0" max="5" inputmode="decimal"></div>
+        <div class="keuze rij"><span class="stack"><b data-t="sl.per_kwh">Slijtage per kWh</b><small id="sl-uitleg"></small></span><b id="sl-per-kwh" class="getal">–</b></div>
+        <p class="note pad-y" data-t="sl.noot">De app rekent elke dag 1 tot 3 laadmomenten door. Een extra moment komt alleen in het advies als het ná laad- en ontlaadverlies (samen ongeveer 10%) en ná slijtage genoeg oplevert.</p>
       </section>
 
     </main>

@@ -80,7 +80,6 @@ function tekenVoorspelling() {
   tekenVsBatterij();
   tekenVsBasis();
   tekenVsGisteren();
-  tekenBeste();
 }
 
 /* ---------- Band: het advies ---------- */
@@ -89,31 +88,53 @@ function vsTegel(label, waarde, klein, cls = "") {
   return `<div class="tile"><span>${esc(label)}</span><b class="${cls}">${esc(waarde)}</b>${klein ? `<small>${esc(klein)}</small>` : ""}</div>`;
 }
 
+function vakRegel(nr, v) {
+  const soort = v.soort === "dag" ? t("vs3.middag_of_dag", { deel: v.start < 12 ? t("vs3.ochtend") : v.start < 18 ? t("vs3.middag") : t("vs3.avond") }) : t("vs3.nacht");
+  const prijs = v.gem_prijs != null ? euro(v.gem_prijs) : "–";
+  const sub = t(v.soort === "dag" ? "vs3.vak_dag_uitleg" : "vs3.vak_nacht_uitleg", { prijs });
+  return `<div class="vs-vak"><span class="vs-vak-nr">${nr}</span><span class="stack"><b>${esc(soort)} · ${uurT(v.start)} – ${uurT(v.eind)}</b><small>${esc(sub)}</small></span><b class="vs-vak-lim">${v.limiet}%</b></div>`;
+}
+
+function adviesDatum(p) {
+  return new Date(p.dag + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" }).replace(".", "");
+}
+
 function tekenVsBand() {
   const d = vsData, p = d.advies || {};
   const pil = $("vs-pil");
+  const vakkenEl = $("vs-vakken");
   if (p.status === "ok") {
     const dagX = vsAdviesDag() || d.morgen || d.vandaag;
     const welke = dagX === d.morgen ? t("prijs.morgen") : t("prijs.vandaag");
-    $("vs-label").textContent = nachtLabel(p);
-    pil.hidden = !p.prijzen_sinds;
-    pil.textContent = p.prijzen_sinds ? t("adv.sinds", { tijd: p.prijzen_sinds }) : "";
-    $("vs-kop").textContent = adviesKop(p);
+    $("vs-label").textContent = t("vs3.advies_voor", { dag: adviesDatum(p) });
+    const vakken = (p.advies && p.advies.vakken) || (p.advies ? [p.advies] : []);
+    pil.hidden = !vakken.length;
+    pil.textContent = t(vakken.length === 1 ? "vs3.n_moment" : "vs3.n_momenten", { n: vakken.length });
+    $("vs-kop").hidden = vakken.length > 0;
+    $("vs-kop").textContent = vakken.length ? "" : adviesKop(p);
+    vakkenEl.hidden = !vakken.length;
+    vakkenEl.innerHTML = vakken.map((v, i) => vakRegel(i + 1, v)).join("");
     const zon = dagX.zon_kwh, verbruik = dagX.verbruik_kwh;
     const zonWoord = zon < 2 ? t("vs2.zon_weinig") : zon < 6 ? t("vs2.zon_wat") : t("vs2.zon_veel");
     let zin = t("vs2.uitleg_basis", { dag: welke, zonwoord: zonWoord, zon: fmtGetal(zon, 1), verbruik: fmtGetal(verbruik, 1) });
     if (p.advies) zin += " " + (dagX.leeg_om ? t("vs2.uitleg_tot", { tijd: dagX.leeg_om }) : t("vs2.uitleg_hele_dag"));
     else zin += " " + t("vs2.uitleg_niet");
+    if (p.extra_winst > 0) zin += " " + t("vs3.extra_ja", { bedrag: euro2(p.extra_winst) });
+    else if (p.extra_afgewezen) zin += " " + t("vs3.extra_nee", { bedrag: euro2(p.extra_afgewezen), drempel: euro2(p.drempel || 0.25) });
     $("vs-uitleg").textContent = zin;
     $("vs-tegels").innerHTML =
       vsTegel(welke, euro2(dagX.kosten_rest), t("vs2.verwacht")) +
       vsTegel(t("vs2.scheelt"), euro2(p.besparing_vs_niets), t("vs2.tov_niet")) +
-      vsTegel(t("vs2.je_schema"), p.gelijk_aan_schema ? t("vs2.gelijk") : euro2(p.besparing_vs_schema),
-        p.gelijk_aan_schema ? schemaTekst(p.schema) : t("vs2.scheelt_schema"));
+      (p.extra_winst > 0
+        ? vsTegel(t("vs3.extra_tegel"), euro2(p.extra_winst), t("vs3.na_slijtage"))
+        : vsTegel(t("vs2.je_schema"), p.gelijk_aan_schema ? t("vs2.gelijk") : euro2(p.besparing_vs_schema),
+          p.gelijk_aan_schema ? schemaTekst(p.schema) : t("vs2.scheelt_schema")));
   } else {
-    $("vs-label").textContent = t("vs2.advies_nacht");
+    $("vs-label").textContent = t("vs3.advies_morgen");
     pil.hidden = false;
     pil.textContent = t("vs2.volgt");
+    $("vs-kop").hidden = false;
+    vakkenEl.hidden = true;
     $("vs-kop").textContent = t("vs2.wachten");
     $("vs-uitleg").textContent = t("vs2.wacht_uitleg");
     const v = d.vandaag;
@@ -140,21 +161,27 @@ function tekenVsUur() {
   const datum = new Date(dag.datum + "T12:00:00");
   $("vs-uur-dag").textContent = datum.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" });
   const uren = dag.uren, n = 24, W = Math.max(300, Math.round($("vs-grafiek").clientWidth || 320));
-  const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n;
-  const ns = "http://www.w3.org/2000/svg";
+  const X0 = AS_L, X1 = W - 6, bw = (X1 - X0) / n, H = 392;
   const g = [];
-  g.push(`<svg viewBox="0 0 ${W} 300" xmlns="${ns}" style="width:100%;height:auto;display:block" aria-hidden="true">`);
-  g.push(`<defs><pattern id="vs-streep" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--bat)"/><rect width="2.5" height="6" fill="var(--bat-licht)"/></pattern></defs>`);
+  g.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block" aria-hidden="true">`);
   const col = (u) => parseInt(u.uur, 10);
   const xv = (u) => X0 + col(u) * bw;
-  // laadblok over alle rijen
-  for (const u of uren) if (u.laden) g.push(`<rect x="${xv(u).toFixed(1)}" y="14" width="${bw.toFixed(1)}" height="274" class="vs-laadvlak"/>`);
-  if (vsGekozen != null && uren[vsGekozen]) g.push(`<rect x="${xv(uren[vsGekozen]).toFixed(1)}" y="14" width="${bw.toFixed(1)}" height="274" rx="3" class="vs-gekozen"/>`);
+  const rij = (y, titel, eenheid) => g.push(`<text x="0" y="${y}" class="vs-rijlabel"><tspan class="vs-rijtitel">${esc(titel)}</tspan> ${esc(eenheid)}</text>`);
+  // laadblokken over alle rijen, genummerd
+  const blokken = [];
+  for (const u of uren) {
+    if (!u.laden) continue;
+    const laatste = blokken[blokken.length - 1];
+    if (laatste && laatste.eind === col(u)) laatste.eind++;
+    else blokken.push({ start: col(u), eind: col(u) + 1 });
+  }
+  for (const bl of blokken) g.push(`<rect x="${(X0 + bl.start * bw).toFixed(1)}" y="16" width="${((bl.eind - bl.start) * bw).toFixed(1)}" height="${H - 34}" rx="3" class="vs-laadvlak"/>`);
+  if (vsGekozen != null && uren[vsGekozen]) g.push(`<rect x="${xv(uren[vsGekozen]).toFixed(1)}" y="16" width="${bw.toFixed(1)}" height="${H - 34}" rx="3" class="vs-gekozen"/>`);
   // rij 1: prijs (€ per kWh), vanaf 0
-  g.push(`<text x="0" y="9" class="vs-rijlabel">${esc(t("vs2.r_prijs"))} (€/kWh)</text>`);
+  rij(10, t("vs2.r_prijs"), t("vs3.eenheid_prijs"));
   const prijzen = uren.map((u) => u.allin).filter((x) => x != null);
   const pa = netteTicks(Math.min(0, ...prijzen), Math.max(0.1, ...prijzen), 3);
-  const top = 18, onder = 88;
+  const top = 22, onder = 108;
   const yp = (v) => onder - (v - pa.lo) / (pa.hi - pa.lo) * (onder - top);
   yAs(g, { ...pa, y0: top, y1: onder, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 2) });
   for (const u of uren) {
@@ -162,26 +189,30 @@ function tekenVsUur() {
     const y = yp(u.allin), y0 = yp(0);
     g.push(`<rect x="${(xv(u) + 1.3).toFixed(1)}" y="${Math.min(y, y0).toFixed(1)}" width="${(bw - 2.6).toFixed(1)}" height="${Math.max(1.5, Math.abs(y0 - y)).toFixed(1)}" rx="2" class="vs-p ${u.niveau || "normaal"}${u.bron === "gemeten" ? " voorbij" : ""}"/>`);
   }
-  // rij 2: verbruik en zon (beide kWh: één as)
-  const y0 = 120, y1 = 190;
-  g.push(`<text x="0" y="${y0 - 11}" class="vs-rijlabel">${esc(t("vs2.r_verbruik"))}</text>`);
-  const ea = netteTicks(0, Math.max(0.4, ...uren.map((u) => Math.max(u.verbruik || 0, u.zon || 0))), 2);
+  // rij 2: verbruik en zon (kWh per uur): doorgetrokken = gemeten, stippel = verwacht
+  const y0 = 146, y1 = 248;
+  rij(y0 - 12, t("vs3.r_verbruik_zon"), t("vs3.eenheid_kwh"));
+  const alle = uren.flatMap((u) => [u.verbruik, u.zon, u.verbruik_v, u.zon_v]).filter((x) => x != null);
+  const ea = netteTicks(0, Math.max(0.4, ...alle), 2);
   yAs(g, { ...ea, y0, y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, ea.stap < 0.1 ? 2 : 1) });
   const pt = (u, v) => `${(xv(u) + bw / 2).toFixed(1)},${(y1 - (v - ea.lo) / (ea.hi - ea.lo) * (y1 - y0)).toFixed(1)}`;
-  const metZon = uren.filter((u) => u.zon != null);
-  if (metZon.some((u) => u.zon > 0.01)) {
-    const z = metZon.map((u) => pt(u, u.zon)).join(" ");
-    g.push(`<polygon points="${(xv(metZon[0]) + bw / 2).toFixed(1)},${y1} ${z} ${(xv(metZon[metZon.length - 1]) + bw / 2).toFixed(1)},${y1}" class="vs-zonvlak"/>`);
-    g.push(`<polyline points="${z}" class="vs-zonlijn"/>`);
+  const gem = uren.filter((u) => u.bron === "gemeten");
+  const verw = uren.filter((u) => u.bron !== "gemeten");
+  // verwachting: voor voorbije uren de toenmalige verwachting, daarna de verwachting
+  const zonV = uren.map((u) => ({ u, v: u.bron === "gemeten" ? u.zon_v : u.zon })).filter((x) => x.v != null);
+  const verbrV = uren.map((u) => ({ u, v: u.bron === "gemeten" ? u.verbruik_v : u.verbruik })).filter((x) => x.v != null);
+  if (zonV.some((x) => x.v > 0.01)) {
+    const z = zonV.map((x) => pt(x.u, x.v)).join(" ");
+    g.push(`<polygon points="${(xv(zonV[0].u) + bw / 2).toFixed(1)},${y1} ${z} ${(xv(zonV[zonV.length - 1].u) + bw / 2).toFixed(1)},${y1}" class="vs-zonvlak"/>`);
+    g.push(`<polyline points="${z}" class="vs-zonlijn verwacht"/>`);
   }
-  const vb = uren.filter((u) => u.verbruik != null);
-  const verledenV = vb.filter((u) => u.bron === "gemeten"), komendV = vb.filter((u) => u.bron !== "gemeten");
-  if (komendV.length && verledenV.length) komendV.unshift(verledenV[verledenV.length - 1]);
-  if (verledenV.length > 1) g.push(`<polyline points="${verledenV.map((u) => pt(u, u.verbruik)).join(" ")}" class="vs-verbruik gemeten"/>`);
-  if (komendV.length > 1) g.push(`<polyline points="${komendV.map((u) => pt(u, u.verbruik)).join(" ")}" class="vs-verbruik"/>`);
+  if (verbrV.length > 1) g.push(`<polyline points="${verbrV.map((x) => pt(x.u, x.v)).join(" ")}" class="vs-verbruik verwacht"/>`);
+  const gz = gem.filter((u) => u.zon != null), gv = gem.filter((u) => u.verbruik != null);
+  if (gz.length > 1 && gz.some((u) => u.zon > 0.01)) g.push(`<polyline points="${gz.map((u) => pt(u, u.zon)).join(" ")}" class="vs-zonlijn"/>`);
+  if (gv.length > 1) g.push(`<polyline points="${gv.map((u) => pt(u, u.verbruik)).join(" ")}" class="vs-verbruik"/>`);
   // rij 3: batterij (%)
-  const y3 = 218, y4 = 288;
-  g.push(`<text x="0" y="${y3 - 11}" class="vs-rijlabel">${esc(t("vs2.r_batterij"))} (%)</text>`);
+  const y3 = 286, y4 = 360;
+  rij(y3 - 12, t("vs2.r_batterij"), t("vs3.eenheid_soc"));
   yAs(g, { ticks: [0, 50, 100], lo: 0, hi: 100, y0: y3, y1: y4, x0: X0, x1: X1, fmt: (v) => v + "%" });
   const ry = y4 - (d.reserve / 100) * (y4 - y3);
   g.push(`<line x1="${X0}" y1="${ry.toFixed(1)}" x2="${X1}" y2="${ry.toFixed(1)}" class="vs-reserve"/>`);
@@ -192,17 +223,35 @@ function tekenVsUur() {
     g.push(`<polygon points="${(xv(eerste) + bw).toFixed(1)},${y4} ${soc.join(" ")} ${soc[soc.length - 1].split(",")[0]},${y4}" class="vs-socvlak"/>`);
     g.push(`<polyline points="${soc.join(" ")}" class="vs-soclijn"/>`);
   }
+  if (verw.length) blokken.forEach((bl, i) => {
+    const x = X0 + (bl.start + bl.eind) / 2 * bw;
+    g.push(`<circle cx="${x.toFixed(1)}" cy="${y3 - 3}" r="8" class="vs-vak-bol"/><text x="${x.toFixed(1)}" y="${y3 + 0.5}" class="vs-vak-bol-t" text-anchor="middle">${i + 1}</text>`);
+  });
   // nu-lijn
   if (vsDag === "vandaag" && d.nu) {
     const x = X0 + parseInt(d.nu, 10) * bw;
-    g.push(`<line x1="${x.toFixed(1)}" y1="14" x2="${x.toFixed(1)}" y2="288" class="vs-nu"/>`);
+    g.push(`<line x1="${x.toFixed(1)}" y1="16" x2="${x.toFixed(1)}" y2="${H - 18}" class="vs-nu"/><text x="${x.toFixed(1)}" y="10" class="vs-nu-t" text-anchor="middle">${esc(t("weer.nu").toLowerCase())}</text>`);
   }
+  for (const h of [0, 6, 12, 18, 24]) g.push(`<text x="${(X0 + h * bw).toFixed(1)}" y="${H - 3}" class="as-tekst" text-anchor="${h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}</text>`);
   // tikvlakken
-  uren.forEach((u, i) => g.push(`<rect x="${xv(u).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="292" class="vs-tik" data-i="${i}"/>`));
+  uren.forEach((u, i) => g.push(`<rect x="${xv(u).toFixed(1)}" y="0" width="${bw.toFixed(1)}" height="${H - 16}" class="vs-tik" data-i="${i}"/>`));
   g.push("</svg>");
   const el = $("vs-grafiek");
   el.innerHTML = g.join("");
   el.setAttribute("aria-label", t("vs2.grafiek_aria", { dag: $("vs-uur-dag").textContent }));
+  // legenda en zin over hoe goed het tot nu klopte
+  const lijn = (cls, tekst) => `<span><svg width="18" height="6" aria-hidden="true"><line x1="0" y1="3" x2="18" y2="3" class="${cls}"/></svg>${esc(tekst)}</span>`;
+  const blok = (cls, tekst) => `<span><i class="sw ${cls}"></i>${esc(tekst)}</span>`;
+  const metGemeten = gem.length > 0;
+  $("vs-legenda").innerHTML = blok("goedkoop", niveau("goedkoop")) + blok("normaal", niveau("normaal")) + blok("duur", niveau("duur"))
+    + (metGemeten ? lijn("vs-verbruik", t("vs3.verbruik_gemeten")) : "") + lijn("vs-verbruik verwacht", t("vs3.verbruik_verwacht"))
+    + (metGemeten ? lijn("vs-zonlijn", t("vs3.zon_gemeten")) : "") + lijn("vs-zonlijn verwacht", t("vs3.zon_verwacht"))
+    + lijn("vs-soclijn", t("vs2.batterij")) + (blokken.length ? blok("laad", t("vs3.laden_net")) : "");
+  const tn = dag.tot_nu;
+  const pct = (v) => (v > 0 ? "+" : "") + v + "%";
+  $("vs-uur-noot").textContent = metGemeten
+    ? t("vs3.noot_vandaag") + (tn && tn.verbruik_pct != null ? " " + t(tn.zon_pct != null ? "vs3.noot_ernaast_zon" : "vs3.noot_ernaast", { v: pct(tn.verbruik_pct), z: tn.zon_pct != null ? pct(tn.zon_pct) : "" }) : "")
+    : t("vs3.noot_morgen");
   tekenVsPop();
 }
 
@@ -242,7 +291,7 @@ window.addEventListener("resize", () => {
 $("vs-pop").addEventListener("click", () => { vsGekozen = null; tekenVsUur(); });
 document.querySelectorAll("[data-vdag]").forEach((b) => b.addEventListener("click", () => {
   vsDag = b.dataset.vdag; vsGekozen = null;
-  tekenVsUur(); tekenVsBatterij(); tekenBeste();
+  tekenVsUur(); tekenVsBatterij();
 }));
 
 /* ---------- Zo gaat de batterij ---------- */
@@ -275,20 +324,28 @@ function tekenVsBasis() {
   $("vs-basis").hidden = false;
   const rij = (ico, titel, tekst) => `<div class="vs-basis-rij">${ico}<div class="stack"><b>${esc(titel)}</b><span class="note">${esc(tekst)}</span></div></div>`;
   const wd = new Date(b.dag + "T12:00:00").toLocaleDateString(locale(), { weekday: "long" });
-  const n = b.voorbeelden.length;
-  const mw = Math.max(260, Math.round(($("vs-basis-rijen").clientWidth || 300) - 8)), mx0 = AS_L, mx1 = mw - 4, my0 = 6, my1 = 60;
-  const ma = netteTicks(0, Math.max(0.3, ...b.profiel, ...b.voorbeelden.flatMap((v) => v.uren.filter((x) => x != null))), 2);
-  const lijn = (vals) => vals.map((v, i) => (v == null ? null : `${(mx0 + (i + 0.5) * (mx1 - mx0) / 24).toFixed(1)},${(my1 - v / ma.hi * (my1 - my0)).toFixed(1)}`)).filter(Boolean).join(" ");
+  const datum = new Date(b.dag + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "short" }).replace(".", "");
+  const zon = b.zon || [];
+  const mw = Math.max(260, Math.round(($("vs-basis-rijen").clientWidth || 300) - 8)), mx0 = AS_L, mx1 = mw - 4, my0 = 8, my1 = 92;
+  const ma = netteTicks(0, Math.max(0.3, ...b.profiel, ...zon, ...b.voorbeelden.flatMap((v) => v.uren.filter((x) => x != null))), 2);
+  const px = (i) => mx0 + (i + 0.5) * (mx1 - mx0) / 24, py = (v) => my1 - v / ma.hi * (my1 - my0);
+  const lijn = (vals) => vals.map((v, i) => (v == null ? null : `${px(i).toFixed(1)},${py(v).toFixed(1)}`)).filter(Boolean).join(" ");
   const mg = [];
   yAs(mg, { ...ma, y0: my0, y1: my1, x0: mx0, x1: mx1, fmt: (v) => fmtGetal(v, ma.stap < 0.1 ? 2 : 1) });
-  const mini = `<svg viewBox="0 0 ${mw} 66" class="vs-mini" aria-hidden="true">${mg.join("")}${b.voorbeelden.map((v) => `<polyline points="${lijn(v.uren)}" class="vs-mini-dag"/>`).join("")}<polyline points="${lijn(b.profiel)}" class="vs-mini-gem"/></svg>`
-    + `<div class="axis as-l"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>`;
+  mg.push(`<text x="0" y="6" class="as-eenheid">kWh</text>`);
+  if (zon.some((z) => z > 0.01)) mg.push(`<polygon points="${px(0).toFixed(1)},${my1} ${lijn(zon)} ${px(23).toFixed(1)},${my1}" class="vs-zonvlak"/><polyline points="${lijn(zon)}" class="vs-zonlijn"/>`);
+  for (const h of [0, 6, 12, 18, 24]) mg.push(`<text x="${(mx0 + h * (mx1 - mx0) / 24).toFixed(1)}" y="108" class="as-tekst" text-anchor="${h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}</text>`);
+  const mini = `<svg viewBox="0 0 ${mw} 112" class="vs-mini" role="img" aria-label="${esc(t("vs3.mini_aria"))}">${mg.join("")}${b.voorbeelden.map((v) => `<polyline points="${lijn(v.uren)}" class="vs-mini-dag"/>`).join("")}<polyline points="${lijn(b.profiel)}" class="vs-mini-gem"/></svg>`
+    + `<div class="legend wrap"><span><i class="lijn-sw c-bg-inkt"></i>${esc(t("vs3.l_verwacht"))}</span><span><i class="lijn-sw vs-l-dag"></i>${esc(t("vs3.l_eerder"))}</span>${zon.some((z) => z > 0.01) ? `<span><i class="sw vs-l-zon"></i>${esc(t("vs3.l_zon"))}</span>` : ""}</div>`;
+  const w = b.weging || {};
+  const vak = (x, tekst) => `<div class="vs-weeg"><b>${x}</b><span>${esc(tekst)}</span></div>`;
+  const weging = w.dagen ? `<div class="vs-weging">${vak("× 3", t("vs3.w_weekdag", { dag: wd, n: w.weekdag }))}${vak("× 2", t("vs3.w_recent", { n: w.recent }))}${vak("× 1", t(w.vorig_jaar ? "vs3.w_vorig_jaar" : "vs3.w_vorig_jaar_geen", { datum, n: w.vorig_jaar }))}</div>` : "";
   const prijsTekst = b.prijzen_sinds ? t("vs2.b_prijzen", { tijd: b.prijzen_sinds })
     : b.prijzen_bekend ? t(b.prijzen_dag === "morgen" ? "vs2.b_prijzen_morgen" : "vs2.b_prijzen_vandaag") : t("vs2.b_prijzen_niet");
   const soc = b.soc_middernacht;
-  $("vs-basis-rijen").innerHTML =
+  $("vs-basis-rijen").innerHTML = mini +
     rij(vsIcoon("huis", "var(--inkt)"), t("vs2.b_verbruik", { kwh: fmtGetal(b.verbruik_kwh, 1) }),
-      n >= 2 ? t("vs2.b_verbruik_u", { n, dag: wd }) : t("vs2.b_verbruik_u2")) + mini +
+      w.dagen ? t("vs3.b_verbruik_u", { n: w.dagen }) : t("vs2.b_verbruik_u2")) + weging +
     rij(vsIcoon("zon", "var(--zon)"), t("vs2.b_zon", { kwh: fmtGetal(b.zon_kwh, 1) }),
       t("vs2.b_zon_u", { azimut: b.azimut, helling: b.helling, factor: Math.round((b.zon_factor || 1) * 100) })) +
     rij(vsIcoon("prijs", "var(--net)"), prijsTekst, t("vs2.b_prijzen_u")) +
@@ -302,63 +359,57 @@ function tekenVsGisteren() {
   const kaart = $("vs-gisteren");
   kaart.hidden = !g;
   if (!g) return;
-  const naam = { verbruik: t("vs2.g_verbruik"), zon: t("vs2.g_zon"), leeg: t("vs2.g_leeg") };
-  const waarde = (r, v) => (v == null ? (r.wat === "leeg" ? t("vs2.g_niet_leeg") : "–") : r.wat === "leeg" ? v : vsKwh(v));
-  let html;
-  if (g.rijen.length) {
-    html = `<div class="vs-gist"><span></span><span class="note">${esc(t("vs2.g_verwacht"))}</span><span class="note">${esc(t("vs2.g_echt"))}</span><span></span>` +
-      g.rijen.map((r) => `<span class="note">${esc(naam[r.wat])}</span><span>${esc(waarde(r, r.verwacht))}</span><span>${esc(waarde(r, r.echt))}</span>
-        <b class="${r.klopte ? "c-bat" : "c-duur"}">${esc(r.klopte ? t("vs2.g_klopte") : t("vs2.g_ernaast"))}</b>`).join("") + "</div>";
-  } else {
-    html = `<p class="vs-gist-los">${esc(t("vs2.g_alleen", { verbruik: fmtGetal(g.verbruik, 1), zon: fmtGetal(g.zon, 1) }))}</p>
-      <p class="note">${esc(t("vs2.g_vanaf_morgen"))}</p>`;
+  $("vs-gisteren-dag").textContent = new Date(g.dag + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" }).replace(".", "");
+  let html = "";
+  // bovenaan: wat het laden van het net opleverde
+  const opbrengst = g.schema_vs_niets;
+  if (opbrengst != null) {
+    const goed = opbrengst >= 0;
+    const sub = g.achteraf == null ? "" : Math.abs(g.achteraf) < 0.01 ? t("vs3.g_zelfde_als_advies")
+      : g.achteraf > 0 ? t("vs3.g_advies_beter", { bedrag: euro2(g.achteraf) }) : t("vs3.g_schema_beter", { bedrag: euro2(-g.achteraf) });
+    html += `<div class="vs-gist-kop ${goed ? "goed" : "slecht"}"><span class="vs-gist-vink" aria-hidden="true">${goed ? "✓" : "!"}</span>
+      <div class="stack"><span class="vs-gist-label">${esc(t(g.modus === "ai" ? "vs3.g_ai" : "vs3.g_je_schema"))}</span>
+      <b class="vs-gist-bedrag">${esc(goed ? t("vs3.g_bespaard", { bedrag: euro2(opbrengst) }) : t("vs3.g_kostte", { bedrag: euro2(-opbrengst) }))}</b>
+      <span class="note">${esc(t("vs3.g_tov_niet") + (sub ? " · " + sub : ""))}</span></div></div>`;
   }
-  const a = g.achteraf;
-  if (a != null) html += `<p class="note">${esc(Math.abs(a) < 0.01 ? t("vs2.g_gelijk") : a > 0 ? t("vs2.g_beter", { bedrag: euro2(a) }) : t("vs2.g_schema_beter", { bedrag: euro2(-a) }))}</p>`;
+  const r = Object.fromEntries((g.rijen || []).map((x) => [x.wat, x]));
+  const balkVak = (x, titel, kleur, schaal) => {
+    const pct = x.echt && x.verwacht ? Math.round((x.echt - x.verwacht) / x.verwacht * 100) : null;
+    const oordeel = pct == null ? "" : pct === 0 ? t("vs3.g_precies") : t(pct > 0 ? "vs3.g_meer" : "vs3.g_minder", { pct: Math.abs(pct) });
+    const b = (v, op) => `<i class="vs-gbalk" style="width:${Math.min(100, v / schaal * 100).toFixed(0)}%;background:${kleur};opacity:${op}"></i>`;
+    return `<div class="vs-gvak"><div class="row"><b>${esc(titel)}</b><span class="vs-oordeel ${x.klopte ? "c-bat" : "c-duur"}">${esc(oordeel)}</span></div>
+      <div class="vs-gbalken"><span class="note">${esc(t("vs2.g_verwacht"))}</span><span class="vs-gspoor">${b(x.verwacht, 0.4)}</span><span>${esc(vsKwh(x.verwacht))}</span>
+      <span class="note">${esc(t("vs2.g_echt"))}</span><span class="vs-gspoor">${b(x.echt, 1)}</span><b>${esc(vsKwh(x.echt))}</b></div></div>`;
+  };
+  if (r.verbruik || r.zon) {
+    const schaal = Math.max(...[r.verbruik, r.zon].filter(Boolean).flatMap((x) => [x.verwacht || 0, x.echt || 0]), 1);
+    html += (r.verbruik ? balkVak(r.verbruik, t("vs2.g_verbruik"), "var(--inkt)", Math.max(r.verbruik.verwacht, r.verbruik.echt) * 1.05) : "")
+      + (r.zon ? balkVak(r.zon, t("vs2.g_zon"), "var(--zon)", Math.max(r.zon.verwacht, r.zon.echt, 0.5) * 1.05) : "");
+    void schaal;
+  }
+  if (r.leeg) {
+    const min = (x) => (x ? parseInt(x.slice(0, 2), 10) * 60 + parseInt(x.slice(3, 5), 10) : null);
+    const a = min(r.leeg.verwacht), e = min(r.leeg.echt);
+    let tekst;
+    if (a != null && e != null) tekst = Math.abs(e - a) < 10 ? t("vs3.g_leeg_precies") : t(e < a ? "vs3.g_leeg_eerder" : "vs3.g_leeg_later", { min: Math.abs(e - a) });
+    else tekst = "";
+    const lo = Math.min(...[a, e].filter((x) => x != null), 17 * 60) - 60, hi = Math.max(...[a, e].filter((x) => x != null), 21 * 60) + 60;
+    const pos = (m) => ((m - lo) / (hi - lo) * 100).toFixed(1);
+    const ticks = []; for (let h = Math.ceil(lo / 120) * 2; h * 60 <= hi; h += 2) ticks.push(h);
+    html += `<div class="vs-gvak"><div class="row"><b>${esc(t("vs2.g_leeg"))}</b><span class="vs-oordeel ${r.leeg.klopte ? "c-bat" : "c-duur"}">${esc(tekst)}</span></div>
+      <div class="vs-tijdlijn">${a != null && e != null ? `<i class="vs-tl-band" style="left:${pos(Math.min(a, e))}%;width:${(pos(Math.max(a, e)) - pos(Math.min(a, e))).toFixed(1)}%"></i>` : ""}
+        ${a != null ? `<i class="vs-tl-verwacht" style="left:${pos(a)}%"></i>` : ""}${e != null ? `<i class="vs-tl-echt" style="left:${pos(e)}%"></i>` : ""}
+        ${ticks.map((h) => `<span style="left:${pos(h * 60)}%">${String(h).padStart(2, "0")}:00</span>`).join("")}</div>
+      <div class="vs-tl-leg"><span><i class="vs-tl-echt klein"></i>${esc(t("vs2.g_echt"))} <b>${esc(r.leeg.echt || t("vs2.g_niet_leeg"))}</b></span><span class="note"><i class="vs-tl-verwacht klein"></i>${esc(t("vs2.g_verwacht"))} ${esc(r.leeg.verwacht || t("vs2.g_niet_leeg"))}</span></div></div>`;
+  }
+  if (!g.rijen || !g.rijen.length) {
+    html += `<p class="vs-gist-los">${esc(t("vs2.g_alleen", { verbruik: fmtGetal(g.verbruik, 1), zon: fmtGetal(g.zon, 1) }))}</p><p class="note">${esc(t("vs2.g_vanaf_morgen"))}</p>`;
+  }
+  const tr = g.trend;
+  if (tr && tr.dagen >= 2) {
+    const cel = (label, waarde, sub) => `<div class="stack"><span class="note">${esc(label)}</span><b class="vs-trend-w">${esc(waarde)}</b><span class="note">${esc(sub)}</span></div>`;
+    html += `<div class="vs-trend">${cel(t("vs2.g_verbruik"), tr.verbruik_pct != null ? "± " + tr.verbruik_pct + "%" : "–", t("vs3.g_gem_ernaast", { n: tr.dagen }))}${cel(t("vs2.g_zon"), tr.zon_pct != null ? "± " + tr.zon_pct + "%" : "–", t("vs3.g_gem_ernaast", { n: tr.dagen }))}${cel(t("vs3.g_laden"), tr.bespaard != null ? euro2(tr.bespaard) : "–", t("vs3.g_bespaard_n", { n: tr.dagen }))}</div>`;
+  }
   $("vs-gisteren-inhoud").innerHTML = html;
 }
 
-/* ---------- Beste moment voor apparaten ---------- */
-
-function besteBlok(uren, n, van, tot) {
-  let beste = null;
-  for (let i = 0; i + n <= uren.length; i++) {
-    const u = parseInt(uren[i].uur, 10);
-    if (u < van || u + n > tot) continue;
-    const blok = uren.slice(i, i + n);
-    if (blok.some((x) => x.allin == null)) continue;
-    if (parseInt(blok[n - 1].uur, 10) - u !== n - 1) continue;
-    const gem = blok.reduce((a, h) => a + h.allin, 0) / n;
-    if (!beste || gem < beste.gem) beste = { i, gem };
-  }
-  return beste;
-}
-
-function tekenBeste() {
-  document.querySelectorAll("[data-blok]").forEach((b) => b.setAttribute("aria-pressed", String(parseInt(b.dataset.blok, 10) === blokLengte)));
-  const kaart = $("p-beste");
-  const dag = vsDagData();
-  if (!dag) { kaart.hidden = true; return; }
-  const vanaf = vsDag === "vandaag" ? parseInt(vsData.nu, 10) : 0;
-  const b = besteBlok(dag.uren, blokLengte, vanaf, 24);
-  kaart.hidden = !b;
-  if (!b) return;
-  const u = parseInt(dag.uren[b.i].uur, 10);
-  $("p-beste-tijd").textContent = `${vsUur(u)} – ${vsUurEind(u + blokLengte)}`;
-  $("p-beste-prijs").textContent = t("prijs.gem", { prijs: euro(b.gem) });
-  const overdag = besteBlok(dag.uren, blokLengte, Math.max(vanaf, 8), 17);
-  if (overdag && overdag.i !== b.i) {
-    const v = parseInt(dag.uren[overdag.i].uur, 10);
-    $("p-beste-dag").innerHTML = t("prijs.overdag", { tijd: `<b>${vsUur(v)} – ${vsUurEind(v + blokLengte)}</b>`, prijs: euro(overdag.gem) });
-  } else {
-    $("p-beste-dag").textContent = t(vsDag === "morgen" ? "vs2.beste_morgen" : "vs2.beste_vandaag");
-  }
-}
-
-document.querySelectorAll("[data-blok]").forEach((b) =>
-  b.addEventListener("click", () => {
-    blokLengte = parseInt(b.dataset.blok, 10);
-    try { localStorage.setItem("blok", String(blokLengte)); } catch (e) { /* geen opslag */ }
-    tekenBeste();
-  })
-);

@@ -35,7 +35,10 @@ STANDAARD = {
     "schema_start": 2, "schema_eind": 4, "schema_limiet": 100,
     "azimut": 205, "helling": 30, "kwp": 3.33, "reserve": 5,
     "vast_tarief": None, "vast_terug": None,   # vast contract om mee te vergelijken (euro per kWh), zelf in te vullen
+    # Wanneer loont een extra laadmoment? Slijtage = aanschafprijs / (capaciteit × cycli) per kWh door de batterij.
+    "batterij_prijs": 5000, "batterij_cycli": 6000, "extra_drempel": 0.25,
 }
+MAX_EXTRA = 2            # naast het nachtladen hooguit 2 extra laadmomenten per dag
 MODI = ("zelfverbruik", "ai")   # zoals in de Enphase-app: Zelfconsumptie of AI-optimalisatie
 
 
@@ -95,6 +98,11 @@ class Advisor(threading.Thread):
                         self.cfg[k] = None
                     elif isinstance(v, (int, float)) and not isinstance(v, bool):
                         self.cfg[k] = max(0.0, min(2.0, float(v))) if k == "vast_tarief" else max(-1.0, min(2.0, float(v)))
+                    continue
+                if k in ("batterij_prijs", "batterij_cycli", "extra_drempel"):
+                    if isinstance(v, (int, float)) and not isinstance(v, bool):
+                        grens = {"batterij_prijs": (0, 50000), "batterij_cycli": (500, 20000), "extra_drempel": (0, 5)}[k]
+                        self.cfg[k] = max(grens[0], min(grens[1], v))
                     continue
                 if k in STANDAARD and not k.startswith("schema_") and k != "reserve" and isinstance(v, (int, float)) \
                         and not isinstance(v, bool):
@@ -282,27 +290,77 @@ class Advisor(threading.Thread):
     # --- verbruiksprofiel -----------------------------------------------------------
 
     def _profiel(self):
-        """Verwacht verbruik per (weekdag, uur) en per uur, uit de afgelopen 4 weken."""
+        """Verbruik per uur van elke dag met een (bijna) volledige meting, uit alle historie.
+        Eens per uur opnieuw opgebouwd."""
+        c = self._cache.get("profiel")
+        if c and time.time() - c[0] < 3600:
+            return c[1]
         nu = int(time.time())
-        rows = self.store.hourly(nu - 28 * 86400, nu - nu % 3600)
-        per_wd, per_uur = {}, {}
+        vandaag = dt.datetime.now(TZ).date()
+        rows = self.store.hourly(nu - 800 * 86400, nu - nu % 3600)
+        dagen = {}
         for h, v in rows.items():
-            if v["minutes"] < 50:
+            if (v.get("minutes") or 0) < 50:
                 continue
             t = dt.datetime.fromtimestamp(h, TZ)
-            kwh = v["load"] / 60000
-            per_wd.setdefault((t.weekday(), t.hour), []).append(kwh)
-            per_uur.setdefault(t.hour, []).append(kwh)
-        return per_wd, per_uur
+            if t.date() >= vandaag:
+                continue
+            dagen.setdefault(t.date(), [None] * 24)[t.hour] = v["load"] / 60000
+        dagen = {d: u for d, u in dagen.items() if sum(x is not None for x in u) >= 20}
+        prof = {"dagen": dagen, "tot": {d: sum(x for x in u if x is not None) * 24 / sum(x is not None for x in u) for d, u in dagen.items()},
+                "gew": {}}
+        self._cache["profiel"] = (time.time(), prof)
+        return prof
 
     @staticmethod
-    def _verwacht(per_wd, per_uur, ts):
+    def _seizoen_afstand(a, b):
+        x = abs(a.timetuple().tm_yday - b.timetuple().tm_yday)
+        return min(x, 365 - x)
+
+    def gewichten(self, prof, dag):
+        """Welke dagen tellen mee voor `dag`, en hoe zwaar:
+        dezelfde weekdag × 3; de laatste 4 weken × 2, dezelfde weken van vorig jaar (± 3 weken) × 1,
+        verder binnen 8 weken van het seizoen × 0,25. Dagen die eruit springen tellen niet mee."""
+        if dag in prof["gew"]:
+            return prof["gew"][dag]
+        kand = []
+        for d in prof["dagen"]:
+            if d >= dag:
+                continue
+            afstand, seizoen = (dag - d).days, self._seizoen_afstand(dag, d)
+            if afstand <= 28:
+                w, soort = 2.0, "recent"
+            elif afstand > 300 and seizoen <= 21:
+                w, soort = 1.0, "vorig_jaar"
+            elif seizoen <= 56:
+                w, soort = 0.25, "seizoen"
+            else:
+                continue
+            weekdag = d.weekday() == dag.weekday()
+            if weekdag:
+                w *= 3
+            kand.append((d, w, soort, weekdag))
+        if len(kand) >= 6:
+            tot = sorted(prof["tot"][d] for d, *_ in kand)
+            med = tot[len(tot) // 2]
+            mad = sorted(abs(x - med) for x in tot)[len(tot) // 2]
+            ruimte = max(3 * 1.4826 * mad, 0.35 * med)
+            kand = [k for k in kand if abs(prof["tot"][k[0]] - med) <= ruimte]
+        prof["gew"][dag] = kand
+        return kand
+
+    def _verwacht(self, prof, ts):
         t = dt.datetime.fromtimestamp(ts, TZ)
-        a = per_wd.get((t.weekday(), t.hour), [])
-        if len(a) >= 2:
-            return sum(a) / len(a)
-        b = per_uur.get(t.hour, [])
-        return sum(b) / len(b) if b else 0.35
+        som = wsom = 0.0
+        for d, w, _, _ in self.gewichten(prof, t.date()):
+            v = prof["dagen"][d][t.hour]
+            if v is not None:
+                som += w * v
+                wsom += w
+        if wsom >= 0.5:
+            return som / wsom
+        alle = [u[t.hour] for u in prof["dagen"].values() if u[t.hour] is not None]
+        return sum(alle) / len(alle) if alle else 0.35
 
     # --- simulatie ---------------------------------------------------------------------
 
@@ -344,7 +402,7 @@ class Advisor(threading.Thread):
 
         prijzen = {h["t"]: h for h in calc.price_day(self.store, self.app.tariffs, nu.date())}
         prijzen.update({h["t"]: h for h in calc.price_day(self.store, self.app.tariffs, dag)})
-        per_wd, per_uur = self._profiel()
+        prof = self._profiel()
         start_uur = int(time.time()) - int(time.time()) % 3600
         _, eind = day_bounds(dag)
         uren = []
@@ -352,7 +410,7 @@ class Advisor(threading.Thread):
             if t not in prijzen:
                 continue
             z = self.zon_kwh(t)
-            uren.append({"t": t, "zon": z or 0.0, "verbruik": self._verwacht(per_wd, per_uur, t),
+            uren.append({"t": t, "zon": z or 0.0, "verbruik": self._verwacht(prof, t),
                          "allin": prijzen[t]["allin"], "terug": prijzen[t]["terug"], "zon_bekend": z is not None})
         if not uren:
             return {"dag": dag.isoformat(), "advies": None, "status": "geen_gegevens"}
@@ -408,15 +466,83 @@ class Advisor(threading.Thread):
         keuze = min(opties, key=lambda o: (round(o["kosten"] + MARGE * o["net"], 3), o["limiet"]))
 
         dag_uren = [u for u in uren if u["t"] >= nacht_start]
+
+        # 4. Extra laadmomenten overdag. Een moment telt alleen als het, ná laad- en ontlaadverlies
+        #    (zit in de simulatie) en ná slijtage, minstens 'extra_drempel' oplevert.
+        slijt = self.slijtage_kwh()
+        drempel = float(self.cfg.get("extra_drempel") or 0.25)
+
+        def sim_vakken(vk):
+            laad = {t for v in vk for t in v["uren"]}
+            lim = {t: v["lim"] for v in vk for t in v["uren"]}
+            k, _, net, _, _ = self._simuleer(uren, soc0, laad, lim)
+            return k, net
+
+        kand = [u for u in uren if nacht_start + NACHT[1] * 3600 <= u["t"] < nacht_start + 22 * 3600]
+        blokken = []
+        for i in range(len(kand)):
+            for n in (1, 2, 3):
+                b = kand[i:i + n]
+                if len(b) == n and b[-1]["t"] - b[0]["t"] == (n - 1) * 3600:
+                    blokken.append(([u["t"] for u in b], sum(u["allin"] for u in b) / n))
+
+        def met_extra(nacht_optie):
+            """Begin met dit nachtladen en voeg zolang het loont een moment overdag toe."""
+            vk = []
+            if nacht_optie["uren"]:
+                vk.append({"uren": nacht_optie["uren"], "lim": cap * nacht_optie["limiet"] / 100, "limiet": nacht_optie["limiet"],
+                           "gem": nacht_optie["gem"], "soort": "nacht", "winst": None})
+            k0, net0 = sim_vakken(vk)
+            afgew = None
+            for _ in range(MAX_EXTRA):
+                bezet = {t for v in vk for t in v["uren"]}
+                beste = None
+                for ts, gem in blokken:
+                    if any(t in bezet or t - 3600 in bezet or t + 3600 in bezet for t in ts):
+                        continue
+                    for lim in range(30, 101, 10):
+                        k, net = sim_vakken(vk + [{"uren": ts, "lim": cap * lim / 100}])
+                        extra = net - net0
+                        if extra < 0.2:
+                            continue
+                        winst = (k0 - k) - slijt * RENDEMENT * extra
+                        if beste is None or winst > beste["winst"] + 0.005:
+                            beste = {"uren": ts, "lim": cap * lim / 100, "limiet": lim, "winst": winst, "k": k, "net": net,
+                                     "gem": gem, "soort": "dag"}
+                if not beste or beste["winst"] < drempel:
+                    if beste and beste["winst"] > 0.01:
+                        afgew = round(beste["winst"], 2)
+                    break
+                vk.append(beste)
+                k0, net0 = beste["k"], beste["net"]
+            nacht_net = nacht_optie["net"] if nacht_optie["uren"] else 0.0
+            score = k0 + MARGE * nacht_net + slijt * RENDEMENT * max(net0 - nacht_net, 0)
+            return score, vk, k0, net0, afgew
+
+        # De nacht en de dag samen: probeer elke nachtlimiet met de beste momenten overdag erbij.
+        # Alleen als er een moment overdag bij komt, kan een andere nachtlimiet winnen.
+        beste_combi = met_extra(keuze)
+        for o in opties:
+            if o is keuze:
+                continue
+            c = met_extra(o)
+            if any(v["soort"] == "dag" for v in c[1]) and c[0] < beste_combi[0] - 0.01:
+                beste_combi = c
+        _, vakken, basis_k, basis_net, afgewezen = beste_combi
+        vakken.sort(key=lambda v: v["uren"][0])
+
+        def vak_uit(v):
+            return {"start": dt.datetime.fromtimestamp(v["uren"][0], TZ).hour,
+                    "eind": (dt.datetime.fromtimestamp(v["uren"][-1], TZ).hour + 1) % 24,
+                    "limiet": v["limiet"], "gem_prijs": round(v["gem"], 4) if v["gem"] is not None else None,
+                    "soort": v["soort"], "winst": None if v["winst"] is None else round(v["winst"], 2)}
+
         advies = None
-        if keuze["uren"]:
-            advies = {
-                "start": dt.datetime.fromtimestamp(keuze["uren"][0], TZ).hour,
-                "eind": (dt.datetime.fromtimestamp(keuze["uren"][-1], TZ).hour + 1) % 24,
-                "limiet": keuze["limiet"],
-                "laden_kwh": round(keuze["net"], 2),
-                "gem_prijs": round(keuze["gem"], 4),
-            }
+        if vakken:
+            eerste = vakken[0]
+            advies = {**vak_uit(eerste), "laden_kwh": round(basis_net, 2), "vakken": [vak_uit(v) for v in vakken]}
+        laad_alle = {t for v in vakken for t in v["uren"]}
+        k_keuze = basis_k
         gelijk = (advies is not None and advies["start"] == s and advies["eind"] == e
                   and abs(advies["limiet"] - self.cfg["schema_limiet"]) <= 5) or \
                  (advies is None and self.cfg["schema_limiet"] == 0)
@@ -430,8 +556,13 @@ class Advisor(threading.Thread):
             "laden": advies is not None,
             "gelijk_aan_schema": gelijk,
             "schema": {"start": s, "eind": e, "limiet": self.cfg["schema_limiet"]},
-            "besparing_vs_schema": round(k_schema - keuze["kosten"], 2),
-            "besparing_vs_niets": round(k_niets - keuze["kosten"], 2),
+            "besparing_vs_schema": round(k_schema - k_keuze, 2),
+            "besparing_vs_niets": round(k_niets - k_keuze, 2),
+            "extra_winst": round(sum(v["winst"] or 0 for v in vakken), 2),
+            "extra_afgewezen": afgewezen,
+            "slijtage_kwh": round(slijt, 3),
+            "capaciteit": cap,
+            "drempel": drempel,
             "soc_begin_nacht": round(soc_nacht / cap * 100),
             "zon_kwh": round(sum(u["zon"] for u in dag_uren), 2),
             "zon_bekend": all(u["zon_bekend"] for u in dag_uren),
@@ -439,7 +570,7 @@ class Advisor(threading.Thread):
             "gebruik_prijs": round(gebruik_prijs, 4) if gebruik_prijs else None,
             "factor": round(self.factor, 2),
             "uren": [{"uur": hhmm(u["t"]), "zon": round(u["zon"], 3), "verbruik": round(u["verbruik"], 3),
-                      "allin": u["allin"], "laden": u["t"] in set(keuze["uren"])} for u in dag_uren],
+                      "allin": u["allin"], "laden": u["t"] in laad_alle} for u in dag_uren],
             "ingesteld": self.dagen.get(dag.isoformat(), {}).get("ingesteld"),
             "prijzen_sinds": self._sinds(dag),
         }
@@ -451,6 +582,14 @@ class Advisor(threading.Thread):
             self.dagen = {k: v for k, v in self.dagen.items() if k >= grens}
             self._bewaar()
         return plan
+
+    def slijtage_kwh(self):
+        """Slijtage in euro per kWh die door de batterij gaat."""
+        cap = self.app.capacity or 5.0
+        try:
+            return float(self.cfg.get("batterij_prijs") or 0) / (cap * float(self.cfg.get("batterij_cycli") or 6000))
+        except (TypeError, ValueError, ZeroDivisionError):
+            return 0.0
 
     def _sinds(self, dag):
         p = self.app.prices
@@ -491,11 +630,17 @@ class Advisor(threading.Thread):
             def kosten(st):
                 if not st or not st.get("limiet"):
                     return self._simuleer(uren, soc0, set(), 0, ins.get("reserve"))[0]
-                a, b = st["start"], st["eind"]
-                laad = {s + h * 3600 for h in range(a, b if b > a else b + 24)}
-                return self._simuleer(uren, soc0, laad, cap * st["limiet"] / 100, ins.get("reserve"))[0]
+                laad, lim = set(), {}
+                for v in st.get("vakken") or [st]:
+                    a, b = v["start"], v["eind"]
+                    for h in range(a, b if b > a else b + 24):
+                        laad.add(s + h * 3600)
+                        lim[s + h * 3600] = cap * v["limiet"] / 100
+                return self._simuleer(uren, soc0, laad, lim, ins.get("reserve"))[0]
 
             d["achteraf"] = round(kosten(d["schema"]) - kosten(d.get("advies")), 2)
+            d["schema_vs_niets"] = round(kosten(None) - kosten(d["schema"]), 2)
+            d["advies_vs_niets"] = round(kosten(None) - kosten(d.get("advies")), 2)
             d["zon_echt"] = round(sum(u["zon"] for u in uren), 2)
             gewijzigd = True
         if gewijzigd:

@@ -1,5 +1,28 @@
 # Wijzigingen
 
+## 1.10.0
+
+- Voorspelling van je verbruik: de app gebruikt nu alle dagen met een volledige meting, niet alleen de laatste 4 weken. Dagen die meer op de dag van de voorspelling lijken, tellen zwaarder mee.
+  - Dezelfde weekdag telt × 3, voor het ritme van werken, thuiswerken en school.
+  - De laatste 4 weken tellen × 2, dezelfde weken van vorig jaar (± 3 weken) tellen × 1, en de rest van het seizoen telt licht mee.
+  - Dagen die eruit springen, zoals een vakantie of een gat in de meting, tellen niet mee.
+- Advies: de app rekent nu met meer dan één laadmoment per dag. Een extra moment overdag komt alleen in het advies als het genoeg oplevert, na aftrek van:
+  - laad- en ontlaadverlies;
+  - slijtage van de batterij (aanschafprijs gedeeld door capaciteit × cycli; standaard € 5.000 en 6.000 cycli, dat is € 0,17 per kWh).
+
+  Het moet minstens € 0,25 per dag opleveren. De app bekijkt de nacht en de dag samen, dus soms is minder laden in de nacht en meer op de middag het goedkoopst.
+- Het advies heet nu ‘Advies voor’ met de datum erbij. Elk laadmoment staat op een eigen regel met tijd, gemiddelde prijs en percentage.
+- Instellingen → Stroom: nieuwe kaart ‘Laden van het net: wanneer loont het?’, met de aanschafprijs, de levensduur in cycli en het minimale voordeel per extra moment.
+- Uur voor uur: de grafiek is hoger en elke rij heeft een as met eenheid.
+  - Een doorgetrokken lijn is gemeten, een stippellijn is verwacht. Bij vandaag zie je voor de uren die al voorbij zijn allebei, en eronder hoe ver het verbruik en de zon er tot nu toe naast zaten.
+  - De laadmomenten zijn genummerd.
+- Waar de voorspelling op rust: het grafiekje toont nu ook de verwachte zon, met assen. Daaronder staat op welke dagen de verwachting rust en hoe zwaar die meetellen.
+- Klopte het gisteren?: dit is nu een eigen kaart.
+  - Bovenaan wat je laadschema opleverde tegenover niet laden.
+  - Daaronder verbruik en zon (verwacht tegenover echt, met balkjes) en een tijdlijn voor ‘batterij leeg om’.
+  - Onderaan hoe goed het de laatste 7 dagen klopte.
+- ‘Beste moment voor apparaten’ is weg.
+
 ## 1.9.2
 
 - Warmte, grafiek ‘Warmte en buitentemperatuur’ bij Dag: voor vandaag telden ook de uren mee die nog moesten komen. SVP geeft die uren als 0 door en de temperatuur kwam uit de verwachting, waardoor er een hele dag aan stippen stond. Nu tellen alleen de uren die al voorbij zijn en waarvoor SVP al een meting heeft. Ook de staafgrafiek van vandaag laat de komende uren leeg.

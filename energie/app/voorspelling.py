@@ -33,8 +33,9 @@ def traject(uren, soc0, cap, reserve_pct, laad, limiet_kwh):
         netto = u["verbruik"] - u["zon"]
         van_net = terug = 0.0
         actie = "net"
-        if u["t"] in laad and soc < limiet_kwh - 0.01:
-            bij = min(LAADVERMOGEN * RENDEMENT, limiet_kwh - soc)
+        lim = limiet_kwh.get(u["t"], 0) if isinstance(limiet_kwh, dict) else limiet_kwh
+        if u["t"] in laad and soc < lim - 0.01:
+            bij = min(LAADVERMOGEN * RENDEMENT, lim - soc)
             soc += bij
             van_net = bij / RENDEMENT + max(netto, 0)
             terug = max(-netto, 0)
@@ -80,21 +81,30 @@ def _leeg_om(uren, reserve_pct, vanaf_uur=7):
     return None
 
 
-def _profiel_dagen(adv, dag):
-    """De laatste vier dezelfde weekdagen vóór `dag`: verbruik per uur (kWh), alleen hele uren."""
-    store = adv.store
-    voorbeelden = []
-    for w in range(1, 5):
-        d = dag - dt.timedelta(days=7 * w)
-        s, e = day_bounds(d)
-        rows = store.hourly(s, e)
-        per = [None] * 24
-        for h, v in rows.items():
-            if (v.get("minutes") or 0) >= 50:
-                per[_uur(h)] = round(v["load"] / 60000, 3)
-        if sum(x is not None for x in per) >= 18:
-            voorbeelden.append({"dag": d.isoformat(), "uren": per})
-    return voorbeelden
+def _profiel_dagen(adv, prof, dag):
+    """De dagen waar de verwachting voor `dag` op rust: de zwaarst tellende als voorbeeld, plus de telling."""
+    kand = adv.gewichten(prof, dag)
+    zwaar = sorted(kand, key=lambda k: (-k[1], (dag - k[0]).days))[:6]
+    voorbeelden = [{"dag": d.isoformat(), "gewicht": w, "uren": [None if x is None else round(x, 3) for x in prof["dagen"][d]]}
+                   for d, w, _, _ in zwaar]
+    weging = {"dagen": len(kand),
+              "weekdag": sum(1 for k in kand if k[3]),
+              "recent": sum(1 for k in kand if k[2] == "recent"),
+              "vorig_jaar": sum(1 for k in kand if k[2] == "vorig_jaar"),
+              "seizoen": sum(1 for k in kand if k[2] == "seizoen")}
+    return voorbeelden, weging
+
+
+def _tot_nu(uren):
+    """Hoe ver zaten verbruik en zon er tot nu toe naast (alleen voor vandaag)."""
+    g = [u for u in uren if u["bron"] == "gemeten" and u.get("verbruik") is not None and u.get("verbruik_v") is not None]
+    if len(g) < 3:
+        return None
+    ve, vv = sum(u["verbruik"] for u in g), sum(u["verbruik_v"] for u in g)
+    gz = [u for u in g if u.get("zon_v") is not None]
+    ze, zv = sum(u["zon"] or 0 for u in gz), sum(u["zon_v"] for u in gz)
+    return {"verbruik_pct": round((ve - vv) / vv * 100) if vv > 0.2 else None,
+            "zon_pct": round((ze - zv) / zv * 100) if zv > 0.3 else None}
 
 
 def bouw(adv):
@@ -110,7 +120,7 @@ def bouw(adv):
 
     plan = adv.plan or {}
     advies = plan.get("advies") if plan.get("status") == "ok" else None
-    per_wd, per_uur = adv._profiel()
+    prof = adv._profiel()
 
     prijzen = {}
     for d in (vandaag, morgen):
@@ -120,13 +130,15 @@ def bouw(adv):
     morgen_bekend = app.prices.complete(morgen)
 
     # Laadblok uit het advies (in de nacht van plan['dag'])
-    laad, limiet = set(), cap
+    laad, limiet = set(), {}
     if advies:
         pd = dt.date.fromisoformat(plan["dag"])
         s0, _ = day_bounds(pd)
-        a, b = advies["start"], advies["eind"]
-        laad = {s0 + h * 3600 for h in range(a, b if b > a else b + 24)}
-        limiet = cap * advies["limiet"] / 100
+        for vak in advies.get("vakken") or [advies]:
+            a, b = vak["start"], vak["eind"]
+            for h in range(a, b if b > a else b + 24):
+                laad.add(s0 + h * 3600)
+                limiet[s0 + h * 3600] = cap * vak["limiet"] / 100
 
     # Vandaag: voorbije uren uit de metingen
     s_vandaag, e_vandaag = day_bounds(vandaag)
@@ -151,6 +163,9 @@ def bouw(adv):
                       "laden": (e["batt_in"] or 0) / 60000 > 0.3 and (e["import"] or 0) / 60000 > 0.3})
         else:
             u.update({"verbruik": None, "zon": None, "net": None, "bron": "gemeten", "laden": False})
+        zv = adv.zon_kwh(t)
+        u["verbruik_v"] = round(adv._verwacht(prof, t), 3)
+        u["zon_v"] = round(zv, 3) if zv is not None else None
         s = soc_per_uur.get(t)
         u["soc"] = round(s, 1) if s is not None else None
         bi = (e["batt_in"] or 0) / 60000 if e else 0
@@ -166,7 +181,7 @@ def bouw(adv):
         if u["allin"] is None:
             continue
         z = adv.zon_kwh(t)
-        u.update({"verbruik": round(adv._verwacht(per_wd, per_uur, t), 3), "zon": round(z or 0.0, 3),
+        u.update({"verbruik": round(adv._verwacht(prof, t), 3), "zon": round(z or 0.0, 3),
                   "laden": t in laad})
         toekomst.append(u)
     latest = app.collector.latest if app.collector else None
@@ -186,15 +201,16 @@ def bouw(adv):
         return {
             "datum": d.isoformat(),
             "bekend": alle_bekend,
-            "uren": [{k: u.get(k) for k in ("uur", "allin", "niveau", "verbruik", "zon", "soc", "actie", "net", "laden", "bron")}
+            "uren": [{k: u.get(k) for k in ("uur", "allin", "niveau", "verbruik", "zon", "verbruik_v", "zon_v", "soc", "actie", "net", "laden", "bron")}
                      for u in uren],
             "verbruik_kwh": round(sum(u["verbruik"] or 0 for u in uren), 2),
             "zon_kwh": round(sum(u["zon"] or 0 for u in uren), 2),
             "kosten_rest": round(kosten, 2),
-            "leeg_om": _leeg_om(verw, reserve),
+            "leeg_om": _leeg_om(verw, reserve, max(7, (int(laaduren[-1]["uur"][:2]) + 1) if laaduren else 7)),
             "laadblok": ({"start": laaduren[0]["uur"], "eind": hhmm(day_bounds(d)[0] + (int(laaduren[-1]["uur"][:2]) + 1) * 3600)}
                          if laaduren else None),
             "segmenten": _segmenten(uren, reserve) if verw else [],
+            "tot_nu": _tot_nu(uren),
         }
 
     s_morgen = day_bounds(morgen)[0]
@@ -205,13 +221,15 @@ def bouw(adv):
     # Waar de voorspelling op rust: de dag van het advies (morgen als die bekend is)
     basis_dag = morgen if morgen_uren else vandaag
     basis_uren = morgen_uren or vandaag_uren
-    voorbeelden = _profiel_dagen(adv, basis_dag)
-    gem = [round(adv._verwacht(per_wd, per_uur, day_bounds(basis_dag)[0] + h * 3600), 3) for h in range(24)]
+    voorbeelden, weging = _profiel_dagen(adv, prof, basis_dag)
+    gem = [round(adv._verwacht(prof, day_bounds(basis_dag)[0] + h * 3600), 3) for h in range(24)]
     basis = {
         "dag": basis_dag.isoformat(),
         "verbruik_kwh": round(sum(gem), 1),
         "profiel": gem,
         "voorbeelden": voorbeelden,
+        "weging": weging,
+        "zon": [round(u["zon"] or 0, 3) for u in basis_uren] if len(basis_uren) == 24 else None,
         "zon_kwh": round(sum(u["zon"] or 0 for u in basis_uren), 1),
         "zon_factor": round(adv.factor, 2),
         "prijzen_sinds": plan.get("prijzen_sinds"),
@@ -227,14 +245,15 @@ def bouw(adv):
             d = adv.dagen.setdefault(morgen.isoformat(), {})
             d.update({"verbruik_verwacht": round(sum(u["verbruik"] for u in morgen_uren), 2),
                       "zon_verwacht": round(sum(u["zon"] for u in morgen_uren), 2),
-                      "leeg_om_verwacht": _leeg_om(morgen_uren, reserve)})
+                      "leeg_om_verwacht": _leeg_om(morgen_uren, reserve, max([7] + [_uur(u["t"]) + 1 for u in morgen_uren if u.get("laden")]))})
             adv._bewaar()
 
     return {
         "nu": hhmm(nu_uur),
         "reserve": reserve,
         "advies": {k: plan.get(k) for k in ("dag", "status", "advies", "gelijk_aan_schema", "schema", "besparing_vs_schema",
-                                           "besparing_vs_niets", "soc_begin_nacht", "prijzen_sinds", "ingesteld")},
+                                           "besparing_vs_niets", "soc_begin_nacht", "prijzen_sinds", "ingesteld", "extra_winst",
+                                           "extra_afgewezen", "slijtage_kwh", "drempel", "verbruik_kwh", "zon_kwh")},
         "vandaag": dag_uit(vandaag, vandaag_uren, True),
         "morgen": dag_uit(morgen, morgen_uren, True) if morgen_uren else None,
         "basis": basis,
@@ -271,4 +290,32 @@ def gisteren(adv, dag, reserve):
             ok = a == b
         rijen.append({"wat": "leeg", "verwacht": a, "echt": b, "klopte": ok})
     return {"dag": dag.isoformat(), "rijen": rijen, "achteraf": d.get("achteraf"),
-            "verbruik": round(verbruik, 1), "zon": round(zon, 1)}
+            "schema_vs_niets": d.get("schema_vs_niets"), "advies_vs_niets": d.get("advies_vs_niets"),
+            "ingesteld": d.get("ingesteld"), "modus": d.get("modus"),
+            "verbruik": round(verbruik, 1), "zon": round(zon, 1), "trend": _trend(adv, dag)}
+
+
+def _trend(adv, tot):
+    """De laatste 7 dagen tot en met `tot`: gemiddeld hoe ver verbruik en zon ernaast zaten, en wat het schema opleverde."""
+    v_af, z_af, bespaard, n = [], [], 0.0, 0
+    for i in range(7):
+        dag = tot - dt.timedelta(days=i)
+        d = adv.dagen.get(dag.isoformat()) or {}
+        s, e = day_bounds(dag)
+        echt = adv.store.hourly(s, e)
+        if len(echt) < 20:
+            continue
+        verbruik = sum(v["load"] for v in echt.values()) / 60000
+        zon = sum(v["pv"] for v in echt.values()) / 60000
+        if d.get("verbruik_verwacht") and verbruik > 0.5:
+            v_af.append(abs(verbruik - d["verbruik_verwacht"]) / verbruik * 100)
+        if d.get("zon_verwacht") is not None and zon > 0.5:
+            z_af.append(abs(zon - d["zon_verwacht"]) / zon * 100)
+        if d.get("schema_vs_niets") is not None:
+            bespaard += d["schema_vs_niets"]
+            n += 1
+    if not v_af and not z_af and not n:
+        return None
+    return {"verbruik_pct": round(sum(v_af) / len(v_af)) if v_af else None,
+            "zon_pct": round(sum(z_af) / len(z_af)) if z_af else None,
+            "bespaard": round(bespaard, 2) if n else None, "dagen": max(len(v_af), n)}
