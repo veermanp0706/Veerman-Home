@@ -172,7 +172,7 @@ function wRegressie(r) {
   const W = Math.max(280, Math.round(wBreedte || 300)), H = 190, xs = r.punten.map((p) => p.temp), ys = r.punten.map((p) => p.gj);
   const X0 = AS_L, X1 = W - 8, Y0 = 22, Y1 = H - 38;
   const xa = netteTicks(Math.floor(Math.min(...xs)) - 1, Math.ceil(Math.max(...xs)) + 1, 4);
-  const ya = netteTicks(0, Math.max(...ys), 3);
+  const ya = netteTicks(0, Math.max(0.003, ...ys), 3); // stappen van minstens 0,001 GJ (drie decimalen)
   const px = (x) => X0 + (x - xa.lo) / (xa.hi - xa.lo) * (X1 - X0), py = (y) => Y1 - (y - ya.lo) / (ya.hi - ya.lo) * (Y1 - Y0);
   const g = [];
   yAs(g, { ...ya, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: gj3 });

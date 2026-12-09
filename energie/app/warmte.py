@@ -562,6 +562,14 @@ class Warmte(threading.Thread):
             for h in range(24):
                 ts = int(dt.datetime.combine(d, dt.time(h), TZ).timestamp())
                 uren.append({"label": f"{h:02d}", "uur": h, "gj": w.get(ts), "temp": t.get(ts)})
+            if d == vandaag:
+                # Vandaag: uren die nog moeten komen hebben nog geen meting (SVP geeft daar 0).
+                # De laatste uren met 0 zijn vaak nog niet doorgegeven: die tellen ook nog niet mee.
+                nu_uur = dt.datetime.now(TZ).hour
+                laatste = max((x["uur"] for x in uren if x["uur"] < nu_uur and (x["gj"] or 0) > 0), default=-1)
+                for x in uren:
+                    if x["uur"] >= nu_uur or x["uur"] > laatste:
+                        x["gj"] = None
             uit["staven"] = uren
             per_dag = {d: sum((x["gj"] or 0) for x in uren)} if any(x["gj"] is not None for x in uren) else {}
             gist = self._per_dag(d - dt.timedelta(days=1), d).get(d - dt.timedelta(days=1))

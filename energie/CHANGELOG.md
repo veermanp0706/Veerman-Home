@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.9.2
+
+- Warmte, grafiek ‘Warmte en buitentemperatuur’ bij Dag: voor vandaag telden ook de uren mee die nog moesten komen. SVP geeft die uren als 0 door en de temperatuur kwam uit de verwachting, waardoor er een hele dag aan stippen stond. Nu tellen alleen de uren die al voorbij zijn en waarvoor SVP al een meting heeft. Ook de staafgrafiek van vandaag laat de komende uren leeg.
+- De as van die grafiek gaat nu in stappen van minstens 0,001 GJ, zodat er niet twee keer ‘0,001’ op staat.
+
 ## 1.9.1
 
 - Weer: bij de dag die openstaat viel de markering van ‘Nu’ in de strook per uur over de rand, met een witte lijn eromheen. Dat is opgelost.
