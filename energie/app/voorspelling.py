@@ -44,7 +44,7 @@ def traject(uren, soc0, cap, reserve_pct, laad, limiet_kwh):
             uit = min(netto, max(soc - res, 0) * RENDEMENT, LAADVERMOGEN)
             soc -= uit / RENDEMENT
             van_net = netto - uit
-            if uit > 0.02:
+            if uit > 0.1:
                 actie = "zon" if u["zon"] > 0.1 else "levert"
         else:
             bij = min(-netto * RENDEMENT, cap - soc, LAADVERMOGEN * RENDEMENT)
@@ -61,6 +61,8 @@ def _segmenten(uren, reserve_pct):
     out = []
     for u in uren:
         a = u["actie"]
+        if a == "levert" and u.get("soc") is not None and u["soc"] <= reserve_pct + 2:
+            a = "net"   # een batterij op reserve levert niets meer, ook al druppelt er nog wat uit
         if a == "net" and (u.get("soc") or 0) > reserve_pct + 2:
             a = "vol" if u["soc"] >= 98 else "rust"
         if out and out[-1]["actie"] == a:
@@ -201,7 +203,10 @@ def bouw(adv):
         u["soc"] = round(s, 1) if s is not None else None
         bi = (e["batt_in"] or 0) / 60000 if e else 0
         bo = (e["batt_out"] or 0) / 60000 if e else 0
-        u["actie"] = "laden" if u["laden"] else ("levert" if bo > 0.05 else ("zon" if bi > 0.05 else "net"))
+        # Pas 'levert' als de batterij echt een deel van het huis dekt; op reserve druppelt er vaak nog wat uit
+        huis = (e["load"] or 0) / 60000 if e else 0
+        levert = bo >= 0.15 and bo >= 0.25 * huis
+        u["actie"] = "laden" if u["laden"] else ("levert" if levert else ("zon" if bi > 0.05 else "net"))
         gemeten.append(u)
 
     # Vanaf nu: verwachting

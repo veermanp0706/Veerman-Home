@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.11.2
+
+- Vandaag, ‘Zo gaat de batterij’: de app toonde ‘levert aan het huis’ terwijl de batterij al op reserve stond. Een batterij op reserve laat vaak nog een beetje stroom door (enkele tientallen watts), en dat telde al mee. Nu telt ‘levert’ pas als de batterij echt een deel van het huis dekt: minstens 0,15 kWh in een uur én minstens een kwart van het verbruik. Bij een batterij op reserve staat er ‘het huis neemt van het net’.
+
 ## 1.11.1
 
 - Minder schrijven naar de SD-kaart.
