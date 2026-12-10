@@ -659,7 +659,7 @@ function instellingTekst(x) {
   if (x.modus === "ai") return `${modusNaam("ai")} · ${t("en.reserve_k", { r: x.reserve })}`;
   return `${modusNaam(x.modus)} · ${schemaKort(x)} · ${t("en.reserve_k", { r: x.reserve })}`;
 }
-const vanafTekst = (x) => (x.bron === "begin" ? t("en.vanaf_begin") : t("en.sinds", { datum: datumKort(x.vanaf) }));
+const vanafTekst = (x) => (x.bron === "begin" ? t("en.vanaf_begin") : t("en.vanaf_datum", { datum: datumKort(x.vanaf) }));
 let enModus = "zelfverbruik";
 
 function zetEnModus(m) {
@@ -697,7 +697,7 @@ function vulEnphase() {
     $("en-vanaf").value = vandaagIso();
   }
   $("en-log").innerHTML = e.log.map((x, i) => `
-    <div class="keuze rij en-regel"><span class="stack"><b>${esc(instellingTekst(x))}</b><small>${esc(vanafTekst(x))}${x.bron === "advies" ? " · " + esc(t("en.bron_advies")) : x.bron === "vast" ? " · " + esc(t("en.bron_vast")) : ""}${i === 0 ? " · " + esc(t("en.geldt_nu")) : ""}</small></span>
+    <div class="keuze rij en-regel"><span class="stack"><b>${esc(instellingTekst(x))}</b><small>${esc(vanafTekst(x))}${x.bron === "advies" ? " · " + esc(t("en.bron_advies")) : x.bron === "vast" ? " · " + esc(t("en.bron_vast")) : ""}${x.vanaf === nu.vanaf ? " · " + esc(t("en.geldt_nu")) : x.vanaf > nu.vanaf ? " · " + esc(t("en.komt_nog")) : ""}</small></span>
       ${e.log.length > 1 ? `<button type="button" class="rond klein" data-weg="${esc(x.vanaf)}" aria-label="${esc(t("en.verwijder"))}">${SLUIT}</button>` : ""}</div>`).join("");
 }
 

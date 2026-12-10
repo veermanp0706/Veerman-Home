@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.12.3
+
+- Instellingen → Stroom, Enphase-instellingen: duidelijkere teksten.
+  - Bovenaan staat nu ‘Vandaag wordt gerekend met’ in plaats van ‘Nu ingesteld in de Enphase-app’. Als je voor morgen al iets anders hebt vastgelegd, klopte die tekst niet.
+  - ‘De gateway meldt ook’ is ‘De gateway meldt’ geworden.
+  - In de lijst staat ‘vanaf’ in plaats van ‘sinds’.
+  - ‘Geldt vandaag’ staat nu bij de regel die echt vandaag geldt, niet bij de nieuwste. Een regel voor een latere dag krijgt ‘gaat nog in’.
+
 ## 1.12.2
 
 - Vandaag toonde een ander laadmoment dan je had ingesteld. Het advies werd na middernacht nog opnieuw berekend met de nieuwste weersverwachting, en die nieuwe versie verscheen op Vandaag, ook al had je het advies van de avond ervoor al in de Enphase-app gezet.
