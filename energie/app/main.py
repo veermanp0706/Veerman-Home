@@ -4,6 +4,7 @@ import datetime as dt
 import json
 import logging
 import os
+import signal
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,7 +29,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.11.0"
+VERSION = "1.11.1"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -536,6 +537,18 @@ def main():
     app = App()
     app.start()
     server = ThreadingHTTPServer(("0.0.0.0", PORT), make_handler(app))
+
+    def stop(*_):
+        # Home Assistant stopt de app met SIGTERM: eerst de laatste metingen wegschrijven
+        log.info("Afsluiten: laatste metingen opslaan")
+        try:
+            app.store.schrijf_weg()
+        except Exception as e:
+            log.warning("opslaan bij afsluiten mislukt: %s", e)
+        os._exit(0)
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
     log.info("Veerman Home %s luistert op poort %d", VERSION, PORT)
     server.serve_forever()
 

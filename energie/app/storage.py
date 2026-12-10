@@ -2,6 +2,7 @@
 
 import sqlite3
 import threading
+import time
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS minute (
@@ -63,22 +64,52 @@ def hour_from_kwh(pv, load, imp, exp, b_in, b_out):
     }
 
 
+SCHRIJF_ELKE = 600  # metingen per minuut eens per 10 minuten in één keer naar de SD-kaart
+
+
 class Storage:
+    """SQLite op de SD-kaart. Om die te sparen gaan de metingen per minuut eerst naar een tabel
+    in het geheugen (temp.minute_nieuw) en eens per 10 minuten in één keer naar de kaart.
+    De tijdelijke view 'minute' toont beide, zodat alle zoekopdrachten gewoon blijven werken."""
+
     def __init__(self, path):
         self._lock = threading.Lock()
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=NORMAL")
+        self._db.execute("PRAGMA temp_store=MEMORY")
         self._db.executescript(SCHEMA)
+        self._db.executescript("""
+            CREATE TEMP TABLE IF NOT EXISTS minute_nieuw (
+                ts INTEGER PRIMARY KEY, pv REAL, load REAL, grid REAL, batt REAL, soc REAL, n INTEGER);
+            CREATE TEMP VIEW IF NOT EXISTS minute AS
+                SELECT ts, pv, load, grid, batt, soc, n FROM main.minute
+                 WHERE ts NOT IN (SELECT ts FROM temp.minute_nieuw)
+                UNION ALL
+                SELECT ts, pv, load, grid, batt, soc, n FROM temp.minute_nieuw;
+        """)
         self._db.commit()
+        self._geschreven = time.time()
 
     def write_minute(self, ts, pv, load, grid, batt, soc, n):
         with self._lock:
             self._db.execute(
-                "INSERT OR REPLACE INTO minute (ts, pv, load, grid, batt, soc, n) VALUES (?,?,?,?,?,?,?)",
+                "INSERT OR REPLACE INTO temp.minute_nieuw (ts, pv, load, grid, batt, soc, n) VALUES (?,?,?,?,?,?,?)",
                 (ts, pv, load, grid, batt, soc, n),
             )
-            self._db.commit()
+            if time.time() - self._geschreven >= SCHRIJF_ELKE:
+                self._schrijf_weg()
+
+    def _schrijf_weg(self):
+        self._db.execute("INSERT OR REPLACE INTO main.minute SELECT ts, pv, load, grid, batt, soc, n FROM temp.minute_nieuw")
+        self._db.execute("DELETE FROM temp.minute_nieuw")
+        self._db.commit()
+        self._geschreven = time.time()
+
+    def schrijf_weg(self):
+        """Alles wat nog in het geheugen staat naar de kaart (bij afsluiten)."""
+        with self._lock:
+            self._schrijf_weg()
 
     def minutes(self, start, end):
         with self._lock:
@@ -203,8 +234,10 @@ class Storage:
     def meta(self, key, value=None):
         with self._lock:
             if value is not None:
-                self._db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, str(value)))
-                self._db.commit()
+                r = self._db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+                if not r or r[0] != str(value):   # alleen schrijven als het verandert
+                    self._db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, str(value)))
+                    self._db.commit()
                 return str(value)
             r = self._db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
             return r[0] if r else None

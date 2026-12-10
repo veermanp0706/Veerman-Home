@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.11.1
+
+- Minder schrijven naar de SD-kaart.
+  - De metingen per minuut gaan eerst naar het geheugen en worden eens per 10 minuten in één keer weggeschreven, in plaats van elke minuut. In de app zie je ze nog steeds meteen.
+  - Bij het stoppen of herstarten van de app worden de laatste metingen eerst opgeslagen. Alleen bij plotseling stroomverlies kun je hooguit 10 minuten aan metingen kwijtraken. Voor die minuten vult de app de geschiedenis later aan uit Home Assistant.
+  - De verwachting voor morgen wordt alleen opgeslagen als hij verandert, niet meer bij elke keer dat je de pagina opent.
+  - Kleine instellingen, zoals wanneer de prijzen binnenkwamen, worden alleen opgeslagen als ze veranderen.
+
 ## 1.11.0
 
 - Stroom heeft nu drie delen: Overzicht · Vandaag · Morgen. Voorspelling is opgesplitst, zodat elke pagina alleen laat zien wat bij die dag hoort. Overzicht is niet veranderd.

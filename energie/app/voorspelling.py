@@ -274,12 +274,14 @@ def bouw(adv):
 
     # Wat we nu verwachten bewaren, om er morgen op terug te kijken
     if morgen_uren:
+        nieuw = {"verbruik_verwacht": round(sum(u["verbruik"] for u in morgen_uren), 1),
+                 "zon_verwacht": round(sum(u["zon"] for u in morgen_uren), 1),
+                 "leeg_om_verwacht": _leeg_om(morgen_uren, reserve, max([7] + [_uur(u["t"]) + 1 for u in morgen_uren if u.get("laden")]))}
         with adv.lock:
             d = adv.dagen.setdefault(morgen.isoformat(), {})
-            d.update({"verbruik_verwacht": round(sum(u["verbruik"] for u in morgen_uren), 2),
-                      "zon_verwacht": round(sum(u["zon"] for u in morgen_uren), 2),
-                      "leeg_om_verwacht": _leeg_om(morgen_uren, reserve, max([7] + [_uur(u["t"]) + 1 for u in morgen_uren if u.get("laden")]))})
-            adv._bewaar()
+            if any(d.get(k) != w for k, w in nieuw.items()):   # alleen schrijven als het verandert
+                d.update(nieuw)
+                adv._bewaar()
 
     return {
         "nu": hhmm(nu_uur),
