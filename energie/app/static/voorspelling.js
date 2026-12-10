@@ -10,9 +10,10 @@ let vsTimer = null;
 let blokLengte = 2;
 try { blokLengte = parseInt(localStorage.getItem("blok") || "2", 10) || 2; } catch (e) { /* geen opslag */ }
 
-const VS_KLEUR = { net: "var(--net)", laden: "url(#vs-streep)", levert: "var(--bat)", zon: "var(--zon)", vol: "var(--bat-licht)", rust: "var(--normaal)" };
+const VS_KLEUR = { net: "var(--net)", laden: "url(#vs-streep)", levert: "var(--bat)", zon_bat: "var(--bat)", zon: "var(--zon)", zon_vol: "var(--zon)", vol: "var(--bat-licht)", rust: "var(--normaal)" };
 const VS_KLEUR_CSS = {
   net: "var(--net)", levert: "var(--bat)", zon: "var(--zon)", vol: "var(--bat-licht)", rust: "var(--normaal)",
+  zon_bat: "linear-gradient(180deg, var(--zon) 0 30%, var(--bat) 30% 100%)", zon_vol: "linear-gradient(180deg, var(--zon) 0 70%, var(--bat-licht) 70% 100%)",
   laden: "repeating-linear-gradient(135deg, var(--bat) 0 5px, var(--bat-licht) 5px 9px)",
 };
 const vsUur = (u) => String(((u % 24) + 24) % 24).padStart(2, "0") + ":00";
@@ -156,7 +157,8 @@ function tekenVsVandaag() {
   $("vv-label").textContent = t("vs3.vandaag_datum", { dag: datum });
   $("vv-pil").textContent = t("vs3.live_om", { tijd: new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) });
   $("vv-kop").textContent = v.soc_nu != null ? t("vs3.batterij_pct", { pct: v.soc_nu }) : "–";
-  $("vv-leeg").textContent = v.leeg_om ? t("vs3.leeg_rond", { tijd: v.leeg_om }) : t("vs3.niet_leeg");
+  const opReserve = v.soc_nu != null && v.soc_nu <= d.reserve + 2;
+  $("vv-leeg").textContent = opReserve ? t("vs3.op_reserve") : v.leeg_om ? t("vs3.leeg_rond", { tijd: v.leeg_om }) : t("vs3.niet_leeg");
   const vakken = v.vakken || [];
   const el = $("vv-vakken");
   el.hidden = !vakken.length;
@@ -172,7 +174,8 @@ function tekenVsVandaag() {
   if (!vakken.length) zin = t("vs3.vv_geen_laden");
   else if (vakken.some((x) => x.status !== "nog" && !x.geladen)) zin = t("vs3.vv_niet_gevolgd");
   else zin = t("vs3.vv_volgt");
-  if (v.leeg_om) zin += " " + t("vs3.vv_leeg", { tijd: v.leeg_om });
+  if (opReserve) zin += " " + t("vs3.vv_reserve");
+  else if (v.leeg_om) zin += " " + t("vs3.vv_leeg", { tijd: v.leeg_om });
   $("vv-uitleg").textContent = zin;
   const nu = v.uren.find((u) => u.uur === d.nu);
   $("vv-tegels").innerHTML =
@@ -301,7 +304,7 @@ function tekenVsPop() {
   let zin;
   if (u.actie === "laden") zin = t("vs2.p_laden");
   else if (u.actie === "levert") zin = t("vs2.p_levert");
-  else if (u.actie === "zon") zin = t("vs2.p_zon");
+  else if (u.actie === "zon" || u.actie === "zon_bat" || u.actie === "zon_vol") zin = t("vs2.p_" + u.actie);
   else if (u.soc != null && u.soc <= res + 2) zin = t("vs2.p_reserve");
   else zin = t("vs2.p_net");
   if (u.bron === "gemeten") zin = t("vs2.p_gemeten") + " " + zin.charAt(0).toLowerCase() + zin.slice(1);

@@ -1,5 +1,20 @@
 # Wijzigingen
 
+## 1.12.2
+
+- Vandaag toonde een ander laadmoment dan je had ingesteld. Het advies werd na middernacht nog opnieuw berekend met de nieuwste weersverwachting, en die nieuwe versie verscheen op Vandaag, ook al had je het advies van de avond ervoor al in de Enphase-app gezet.
+  - Vandaag toont nu het laadschema uit je logboek (Instellingen → Stroom): wat er echt in de Enphase-app staat. Daarop rekent ook de rest van de dag.
+  - Heb je een advies overgenomen, dan wordt het vastgezet. Een latere herberekening verandert het niet meer, en ‘Klopte het gisteren?’ rekent met het advies dat je overnam.
+- Staat de batterij al op reserve, dan staat er nu ‘op reserve’ in plaats van ‘leeg rond …’.
+
+## 1.12.1
+
+- ‘Zo gaat de batterij’ klopte niet altijd. Als de zon bijna genoeg leverde en de batterij alleen het kleine tekort aanvulde, stond er ‘staat stil: het huis neemt van het net’, terwijl er niets van het net kwam. Daarna ‘levert’ de batterij ineens weer, wat niet kan.
+  - Nu telt elk uur waarin de batterij iets aanvult, ook als het weinig is. Zo’n uur heet ‘de zon en de batterij dekken samen het huis’.
+  - Nieuw is ook ‘vol; de zon dekt het huis, de rest gaat terug’, voor uren waarin de batterij vol is en de zon meer levert dan het huis nodig heeft.
+  - ‘De zon dekt het huis en laadt de batterij’ staat er alleen nog als de batterij echt bijlaadt.
+  - Voor gemeten uren (Vandaag) geldt hetzelfde: komt er (bijna) niets van het net en levert de batterij iets, dan staat er ‘levert’.
+
 ## 1.12.0
 
 - Stroom → Overzicht: de energiestromen hebben nu drie weergaven. Je wisselt met de kleine schakelaar rechtsboven in de kaart.

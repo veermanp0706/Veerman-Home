@@ -119,6 +119,11 @@ class Advisor(threading.Thread):
             p = self.plan
             d = self.dagen.setdefault(dag, {})
             d["ingesteld"] = bool(gedaan)
+            # het advies zoals de gebruiker het overnam vastzetten: latere herberekeningen veranderen het niet meer
+            if gedaan and p and p["dag"] == dag and p["advies"]:
+                d["advies_ingesteld"] = dict(p["advies"])
+            elif not gedaan:
+                d.pop("advies_ingesteld", None)
             self._bewaar()
         if gedaan and p and p["dag"] == dag and p["advies"]:
             a = p["advies"]
@@ -576,8 +581,12 @@ class Advisor(threading.Thread):
         }
         with self.lock:
             d = self.dagen.setdefault(dag.isoformat(), {})
-            d.update({"advies": advies, "schema": plan["schema"], "zon_verwacht": plan["zon_kwh"],
-                      "verwacht_vs_schema": plan["besparing_vs_schema"]})
+            if d.get("advies_ingesteld"):
+                # al overgenomen: het nieuwste advies apart bewaren, het overgenomen advies blijft staan
+                d["advies_laatst"] = advies
+            else:
+                d.update({"advies": advies, "schema": plan["schema"], "zon_verwacht": plan["zon_kwh"],
+                          "verwacht_vs_schema": plan["besparing_vs_schema"]})
             grens = (nu.date() - dt.timedelta(days=60)).isoformat()
             self.dagen = {k: v for k, v in self.dagen.items() if k >= grens}
             self._bewaar()

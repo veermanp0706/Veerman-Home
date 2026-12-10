@@ -44,13 +44,14 @@ def traject(uren, soc0, cap, reserve_pct, laad, limiet_kwh):
             uit = min(netto, max(soc - res, 0) * RENDEMENT, LAADVERMOGEN)
             soc -= uit / RENDEMENT
             van_net = netto - uit
-            if uit > 0.1:
-                actie = "zon" if u["zon"] > 0.1 else "levert"
+            if uit > 0.005:
+                # de batterij vult aan wat de zon tekortkomt (ook als dat maar weinig is)
+                actie = "zon_bat" if u["zon"] > 0.1 else "levert"
         else:
             bij = min(-netto * RENDEMENT, cap - soc, LAADVERMOGEN * RENDEMENT)
             soc += bij
             terug = -netto - bij / RENDEMENT
-            actie = "zon"
+            actie = "zon" if bij > 0.005 else ("zon_vol" if u["zon"] > 0.1 else "net")
         kosten += van_net * (u["allin"] or 0) - terug * (u["terug"] or 0)
         u.update({"soc": round(soc / cap * 100, 1), "actie": actie, "net": round(van_net, 3), "bron": "verwacht"})
     return kosten
@@ -61,7 +62,7 @@ def _segmenten(uren, reserve_pct):
     out = []
     for u in uren:
         a = u["actie"]
-        if a == "levert" and u.get("soc") is not None and u["soc"] <= reserve_pct + 2:
+        if a in ("levert", "zon_bat") and u.get("soc") is not None and u["soc"] <= reserve_pct + 2:
             a = "net"   # een batterij op reserve levert niets meer, ook al druppelt er nog wat uit
         if a == "net" and (u.get("soc") or 0) > reserve_pct + 2:
             a = "vol" if u["soc"] >= 98 else "rust"
@@ -97,17 +98,35 @@ def _profiel_dagen(adv, prof, dag):
     return voorbeelden, weging
 
 
-def _vakken_vandaag(advies, gemeten, nu):
-    """De laadmomenten van vandaag, met hoe ver ze zijn: klaar, bezig of nog te gaan."""
-    if not advies:
+def schema_vandaag(adv, dag):
+    """De laadmomenten die op `dag` echt ingesteld stonden.
+    Het nachtvak komt uit het logboek van de Enphase-instellingen. Had je het advies overgenomen,
+    dan komen de laadmomenten overdag uit dat (vastgezette) advies."""
+    ins = adv.instelling_op(dag)
+    if ins.get("modus") == "ai":
         return []
+    vakken = []
+    if ins.get("limiet") and ins.get("start") != ins.get("eind"):
+        vakken.append({"start": ins["start"], "eind": ins["eind"], "limiet": ins["limiet"], "soort": "nacht"})
+    d = adv.dagen.get(dag.isoformat()) or {}
+    overgenomen = d.get("advies_ingesteld")
+    if overgenomen:
+        vakken += [dict(v) for v in (overgenomen.get("vakken") or []) if v.get("soort") == "dag"]
+    return vakken
+
+
+def _vakken_vandaag(vakken, gemeten, uren, nu):
+    """De laadmomenten van vandaag, met hoe ver ze zijn: klaar, bezig of nog te gaan."""
+    prijs = {int(u["uur"][:2]): u.get("allin") for u in uren if u.get("uur")}
     uit = []
-    for v in advies.get("vakken") or [advies]:
+    for v in vakken:
         a, b = v["start"], v["eind"] if v["eind"] > v["start"] else v["eind"] + 24
         status = "klaar" if nu.hour >= b else "bezig" if nu.hour >= a else "nog"
         geladen = [u for u in gemeten if a <= int(u["uur"][:2]) < b]
         soc_eind = next((u["soc"] for u in reversed(geladen) if u.get("soc") is not None), None)
-        uit.append({"start": v["start"], "eind": v["eind"], "limiet": v["limiet"], "gem_prijs": v.get("gem_prijs"),
+        pr = [prijs[h % 24] for h in range(a, b) if prijs.get(h % 24) is not None]
+        uit.append({"start": v["start"], "eind": v["eind"], "limiet": v["limiet"],
+                    "gem_prijs": v.get("gem_prijs") or (round(sum(pr) / len(pr), 4) if pr else None),
                     "soort": v.get("soort", "nacht"), "status": status,
                     "geladen": any(u.get("laden") for u in geladen), "soc_eind": soc_eind})
     return uit
@@ -161,11 +180,10 @@ def bouw(adv):
                 laad.add(s0 + h * 3600)
                 limiet[s0 + h * 3600] = cap * vak["limiet"] / 100
 
-    advies_vandaag = (adv.dagen.get(vandaag.isoformat()) or {}).get("advies")
-    if advies and plan.get("dag") == vandaag.isoformat():
-        advies_vandaag = advies
-    if advies_vandaag:
-        voeg_toe(vandaag, advies_vandaag.get("vakken") or [advies_vandaag])
+    # Vandaag telt wat er echt in de Enphase-app staat, niet het nieuwste advies: dat kan na middernacht
+    # nog bijgesteld zijn, terwijl jij het advies van gisteravond al had ingesteld.
+    vakken_vandaag = schema_vandaag(adv, vandaag)
+    voeg_toe(vandaag, vakken_vandaag)
     if advies and plan.get("dag") == morgen.isoformat():
         voeg_toe(morgen, advies.get("vakken") or [advies])
     else:
@@ -205,8 +223,21 @@ def bouw(adv):
         bo = (e["batt_out"] or 0) / 60000 if e else 0
         # Pas 'levert' als de batterij echt een deel van het huis dekt; op reserve druppelt er vaak nog wat uit
         huis = (e["load"] or 0) / 60000 if e else 0
-        levert = bo >= 0.15 and bo >= 0.25 * huis
-        u["actie"] = "laden" if u["laden"] else ("levert" if levert else ("zon" if bi > 0.05 else "net"))
+        imp = (e["import"] or 0) / 60000 if e else 0
+        zon = u.get("zon") or 0
+        # 'levert' als de batterij een echt deel van het huis dekt, of als hij aanvult wat de zon tekortkomt
+        # zodat er (bijna) niets van het net komt. Op reserve druppelt er vaak nog wat uit: dat telt niet.
+        levert = (bo >= 0.15 and bo >= 0.25 * huis) or (bo >= 0.02 and imp < 0.05 and huis > 0)
+        if u["laden"]:
+            u["actie"] = "laden"
+        elif levert:
+            u["actie"] = "zon_bat" if zon > 0.1 else "levert"
+        elif bi > 0.05:
+            u["actie"] = "zon"
+        elif zon > 0.1 and zon >= huis and imp < 0.05:
+            u["actie"] = "zon_vol"
+        else:
+            u["actie"] = "net"
         gemeten.append(u)
 
     # Vanaf nu: verwachting
@@ -295,7 +326,7 @@ def bouw(adv):
                                            "besparing_vs_niets", "soc_begin_nacht", "prijzen_sinds", "ingesteld", "extra_winst",
                                            "extra_afgewezen", "slijtage_kwh", "drempel", "verbruik_kwh", "zon_kwh")},
         "vandaag": {**dag_uit(vandaag, vandaag_uren, True), "soc_nu": round(soc_nu) if soc_nu is not None else None,
-                    "vakken": _vakken_vandaag(advies_vandaag, gemeten, nu)},
+                    "vakken": _vakken_vandaag(vakken_vandaag, gemeten, vandaag_uren, nu)},
         "morgen": dag_uit(morgen, morgen_uren, morgen_bekend) if morgen_uren else None,
         "basis": basis,
         "gisteren": gisteren(adv, vandaag - dt.timedelta(days=1), reserve),
