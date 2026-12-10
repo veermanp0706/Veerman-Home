@@ -1,5 +1,20 @@
 # Wijzigingen
 
+## 1.11.0
+
+- Stroom heeft nu drie delen: Overzicht · Vandaag · Morgen. Voorspelling is opgesplitst, zodat elke pagina alleen laat zien wat bij die dag hoort. Overzicht is niet veranderd.
+- Vandaag:
+  - Een band met de batterij nu en wanneer hij leeg is.
+  - De laadmomenten van vandaag, elk met ‘klaar’, ‘bezig’ of ‘nog te gaan’, en of de batterij toen echt laadde.
+  - Wat je tot nu betaalde, wat er nog komt en de prijs van nu.
+  - Daaronder ‘Uur voor uur’ van vandaag, ‘Zo gaat de batterij de rest van vandaag’ (met een streep bij nu) en ‘Klopte het gisteren?’.
+- Morgen:
+  - Het advies voor morgen met de datum.
+  - ‘Uur voor uur’ en ‘Zo gaat de batterij’ voor morgen, ‘Waar de voorspelling op rust’ en ‘Verder vooruit kijken’.
+  - Vóór 13:00 zie je ‘Nog even wachten’, met het verwachte verbruik, de zon en de batterij om middernacht. De batterij volgt dan je huidige schema.
+- De schakelaar Vandaag/Morgen in ‘Uur voor uur’ is weg. De nummers bij de laadmomenten in de grafiek zijn dezelfde als in de band.
+- Een laadmoment overdag uit het advies van vandaag rekent de app nu ook mee als er al een nieuw advies voor morgen is.
+
 ## 1.10.0
 
 - Voorspelling van je verbruik: de app gebruikt nu alle dagen met een volledige meting, niet alleen de laatste 4 weken. Dagen die meer op de dag van de voorspelling lijken, tellen zwaarder mee.

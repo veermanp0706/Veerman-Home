@@ -918,7 +918,7 @@ function tekenPaPagina() {
   const el = $("pa-detail");
   const v = vergelijking;
   document.querySelectorAll("#vs-verder .tik").forEach((k) => k.classList.toggle("gekozen", k.dataset.pagina === paPagina));
-  const terug = t("et.voorspelling");
+  const terug = t("et.morgen");
   if (!v) { el.innerHTML = paginaKop(terug, "…", ""); return; }
   if (paPagina === "vast") {
     const vs = v.vast;
@@ -1070,12 +1070,13 @@ $("m-test").addEventListener("click", async () => {
 // Hoofdmenu: Stroom · Klimaat · Licht · Zonwering · Instellingen. Stroom heeft drie tabbladen.
 // Drie werelden met elk drie onderdelen; de app onthoudt per wereld waar je was
 const GROEPEN = {
-  energie: ["overzicht", "voorspelling"],
+  energie: ["overzicht", "vandaag", "morgen"],
   huis: ["klimaat", "zonwering", "licht"],
   instellingen: ["instellingen", "inst-stroom", "systeem"],
 };
 const ENERGIE = GROEPEN.energie;
-const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "voorspelling", prijzen: "voorspelling", inzicht: "voorspelling", thuis: "klimaat" };
+const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "morgen", prijzen: "morgen", inzicht: "morgen", voorspelling: "morgen", thuis: "klimaat" };
+const isVs = (naam) => naam === "vandaag" || naam === "morgen";
 const TABS = Object.values(GROEPEN).flat();
 const laatste = { energie: "overzicht", huis: "klimaat", instellingen: "instellingen" };
 for (const g of Object.keys(GROEPEN)) {
@@ -1091,7 +1092,8 @@ function toon(naam) {
   if (GROEPEN[naam] && !GROEPEN[naam].includes(naam)) naam = laatste[naam];
   if (!TABS.includes(naam)) naam = "overzicht";
   tab = naam;
-  for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "scherm-" + naam;
+  const scherm = isVs(naam) ? "voorspelling" : naam;   // Vandaag en Morgen delen één scherm
+  for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "scherm-" + scherm;
   const actief = hoofdVan(naam);
   for (const b of document.querySelectorAll(".tabs [data-tab]")) {
     if (b.dataset.tab === actief) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
@@ -1099,8 +1101,13 @@ function toon(naam) {
   document.querySelectorAll("[data-sub]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sub === naam)));
   window.scrollTo(0, 0);
   if (naam === "overzicht" || naam === "systeem") verversNu();
-  if (naam !== "voorspelling") sluitPaPagina();
-  if (naam === "voorspelling") verversVoorspelling();
+  if (naam !== "morgen") sluitPaPagina();
+  if (isVs(naam)) {
+    if (vsDag !== naam) vsGekozen = null;
+    vsDag = naam;
+    $("scherm-voorspelling").dataset.dag = naam;
+    verversVoorspelling();
+  }
   if (naam === "overzicht") { sluitDetail(); verversHistorie(); verversSysteem(); laadAdvies().then(() => laatsteSysteem && tekenSysteem(laatsteSysteem)); }
   if (naam === "systeem") { verversSysteem(); verversStatus(); }
   if (naam === "instellingen") { pasTaalToe(); if (!laatsteStatus) verversStatus(); laadMeldingen(); }

@@ -38,9 +38,10 @@
       <div class="kop-tekst"><h1 id="titel-overzicht" data-t="tab.stroom">Stroom</h1></div>
       <div class="kop-acties"><div class="live" id="live"><span class="dot"></span><span id="live-tekst" data-t="live.verbinden">Verbinden…</span></div></div>
     </div>
-    <nav class="etabs glas twee" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
+    <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="voorspelling" data-t="et.voorspelling">Voorspelling</button>
+      <button type="button" data-sub="vandaag" data-t="et.vandaag">Vandaag</button>
+      <button type="button" data-sub="morgen" data-t="et.morgen">Morgen</button>
     </nav>
     <header class="band">
       <div class="row end">
@@ -170,11 +171,19 @@
       <div class="kop-tekst"><h1 id="titel-voorspelling" data-t="tab.stroom">Stroom</h1></div>
       <div class="kop-acties"></div>
     </div>
-    <nav class="etabs glas twee" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
+    <nav class="etabs glas" data-t-aria="tab.stroom_delen" aria-label="Onderdelen van Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="voorspelling" data-t="et.voorspelling">Voorspelling</button>
+      <button type="button" data-sub="vandaag" data-t="et.vandaag">Vandaag</button>
+      <button type="button" data-sub="morgen" data-t="et.morgen">Morgen</button>
     </nav>
-    <header class="band" id="vs-band">
+    <header class="band" id="vs-band-vandaag" data-alleen="vandaag">
+      <div class="row"><span class="sub" id="vv-label">–</span><span class="pil-klein" id="vv-pil"></span></div>
+      <div class="vv-kop"><b class="adv-hero" id="vv-kop">–</b><span class="sub" id="vv-leeg"></span></div>
+      <div class="vs-vakken" id="vv-vakken" hidden></div>
+      <p class="band-uitleg" id="vv-uitleg"></p>
+      <div class="tiles" id="vv-tegels"></div>
+    </header>
+    <header class="band" id="vs-band" data-alleen="morgen">
       <div class="row"><span class="sub" id="vs-label" data-t="vs3.advies_morgen">Advies voor morgen</span><span class="pil-klein" id="vs-pil" hidden></span></div>
       <b class="adv-hero" id="vs-kop">–</b>
       <div class="vs-vakken" id="vs-vakken" hidden></div>
@@ -185,10 +194,6 @@
       <p class="card leeg" id="vs-leeg" hidden></p>
       <section class="card" id="vs-uur" data-t-aria="vs2.uur_voor_uur" aria-label="Uur voor uur">
         <div class="row"><h2 data-t="vs2.uur_voor_uur">Uur voor uur</h2><span class="note" id="vs-uur-dag"></span></div>
-        <div class="segment donker" role="group" data-t-aria="prijs.dagkiezen" aria-label="Dag kiezen">
-          <button type="button" data-vdag="vandaag" aria-pressed="false" data-t="prijs.vandaag">Vandaag</button>
-          <button type="button" data-vdag="morgen" aria-pressed="false" data-t="prijs.morgen">Morgen</button>
-        </div>
         <div class="vs-grafiek" id="vs-grafiek" role="img"></div>
         <div class="vs-pop" id="vs-pop" role="status" hidden></div>
         <div class="legend wrap vs-legenda" id="vs-legenda"></div>
@@ -200,15 +205,15 @@
         <div class="axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
         <div id="vs-bat-rijen"></div>
       </section>
-      <section class="card" id="vs-basis" data-t-aria="vs2.basis" aria-label="Waar de voorspelling op rust">
+      <section class="card" id="vs-basis" data-alleen="morgen" data-t-aria="vs2.basis" aria-label="Waar de voorspelling op rust">
         <h2 data-t="vs2.basis">Waar de voorspelling op rust</h2>
         <div id="vs-basis-rijen"></div>
       </section>
-      <section class="card" id="vs-gisteren" data-t-aria="vs2.gisteren" aria-label="Klopte het gisteren?" hidden>
+      <section class="card" id="vs-gisteren" data-alleen="vandaag" data-t-aria="vs2.gisteren" aria-label="Klopte het gisteren?" hidden>
         <div class="row"><h2 data-t="vs2.gisteren">Klopte het gisteren?</h2><span class="note" id="vs-gisteren-dag"></span></div>
         <div id="vs-gisteren-inhoud"></div>
       </section>
-      <section class="card" id="vs-verder" data-t-aria="vs2.verder" aria-label="Verder vooruit kijken">
+      <section class="card" id="vs-verder" data-alleen="morgen" data-t-aria="vs2.verder" aria-label="Verder vooruit kijken">
         <h2 data-t="vs2.verder">Verder vooruit kijken</h2>
         <button type="button" class="vs-rij tik" data-pagina="vast"><span class="stack"><b data-t="vs.titel">Een vast laadschema</b><span class="note" id="vs-rij-vast"></span></span><span class="pijl" aria-hidden="true">›</span></button>
         <button type="button" class="vs-rij tik" data-pagina="contract"><span class="stack"><b data-t="c27.titel">Na 1 januari 2027</b><span class="note" id="vs-rij-contract"></span></span><span class="pijl" aria-hidden="true">›</span></button>
@@ -490,7 +495,8 @@
     <button type="button" data-tab="energie"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span data-t="tab.stroom">Stroom</span></button>
     <div class="submenu" aria-label="Stroom">
       <button type="button" data-sub="overzicht" data-t="et.overzicht">Overzicht</button>
-      <button type="button" data-sub="voorspelling" data-t="et.voorspelling">Voorspelling</button>
+      <button type="button" data-sub="vandaag" data-t="et.vandaag">Vandaag</button>
+      <button type="button" data-sub="morgen" data-t="et.morgen">Morgen</button>
     </div>
     <button type="button" data-tab="huis"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 3l9 8"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></span><span data-t="tab.huis">Huis</span></button>
     <div class="submenu" aria-label="Huis">

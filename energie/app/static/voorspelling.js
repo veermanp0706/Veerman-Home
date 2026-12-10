@@ -54,7 +54,7 @@ async function verversVoorspelling(stil = false) {
   tekenVoorspelling();
   laadAdvies().then(() => { laadVergelijking().then(tekenVergelijkKaarten); });
   tekenVergelijkKaarten();
-  if (tab === "voorspelling") vsTimer = setTimeout(() => verversVoorspelling(true), 10 * MIN);
+  if (tab === "vandaag" || tab === "morgen") vsTimer = setTimeout(() => verversVoorspelling(true), 10 * MIN);
 }
 
 function vsAdviesDag() {
@@ -74,8 +74,8 @@ function tekenVoorspelling() {
     $("vs-kop").textContent = d ? "–" : "…";
     return;
   }
-  if (!vsDag || (vsDag === "morgen" && !d.morgen)) vsDag = d.morgen ? "morgen" : "vandaag";
-  tekenVsBand();
+  if (!vsDag) vsDag = "morgen";
+  if (vsDag === "vandaag") tekenVsVandaag(); else tekenVsBand();
   tekenVsUur();
   tekenVsBatterij();
   tekenVsBasis();
@@ -103,8 +103,8 @@ function tekenVsBand() {
   const d = vsData, p = d.advies || {};
   const pil = $("vs-pil");
   const vakkenEl = $("vs-vakken");
-  if (p.status === "ok") {
-    const dagX = vsAdviesDag() || d.morgen || d.vandaag;
+  if (p.status === "ok" && d.morgen && p.dag === d.morgen.datum) {
+    const dagX = d.morgen;
     const welke = dagX === d.morgen ? t("prijs.morgen") : t("prijs.vandaag");
     $("vs-label").textContent = t("vs3.advies_voor", { dag: adviesDatum(p) });
     const vakken = (p.advies && p.advies.vakken) || (p.advies ? [p.advies] : []);
@@ -130,34 +130,65 @@ function tekenVsBand() {
         : vsTegel(t("vs2.je_schema"), p.gelijk_aan_schema ? t("vs2.gelijk") : euro2(p.besparing_vs_schema),
           p.gelijk_aan_schema ? schemaTekst(p.schema) : t("vs2.scheelt_schema")));
   } else {
-    $("vs-label").textContent = t("vs3.advies_morgen");
+    const m = d.morgen;
+    const dagM = m ? new Date(m.datum + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" }).replace(".", "") : null;
+    $("vs-label").textContent = dagM ? t("vs3.advies_voor", { dag: dagM }) : t("vs3.advies_morgen");
     pil.hidden = false;
     pil.textContent = t("vs2.volgt");
     $("vs-kop").hidden = false;
     vakkenEl.hidden = true;
     $("vs-kop").textContent = t("vs2.wachten");
-    $("vs-uitleg").textContent = t("vs2.wacht_uitleg");
-    const v = d.vandaag;
-    const nu = v.uren.find((u) => u.uur === d.nu);
-    $("vs-tegels").innerHTML =
-      vsTegel(t("vs2.rest_vandaag"), euro2(v.kosten_rest), t("vs2.verwacht")) +
-      vsTegel(t("vs2.batterij_leeg"), v.leeg_om || t("vs2.niet_vandaag"), t("vs2.verwacht")) +
-      vsTegel(t("vs2.nu"), nu && nu.allin != null ? euro(nu.allin) : "–", t("vs2.per_kwh"));
+    $("vs-uitleg").textContent = t("vs3.wacht_uitleg");
+    const soc = d.basis && d.basis.soc_middernacht;
+    $("vs-tegels").innerHTML = m
+      ? vsTegel(t("vs2.g_verbruik"), vsKwh(m.verbruik_kwh), t("vs2.verwacht")) +
+        vsTegel(t("vs2.g_zon"), vsKwh(m.zon_kwh), t("vs2.verwacht")) +
+        vsTegel(t("vs3.om_middernacht"), soc != null ? "≈ " + soc + "%" : "–", t("vs2.batterij").toLowerCase())
+      : "";
   }
+}
+
+/* ---------- Band: vandaag ---------- */
+
+function tekenVsVandaag() {
+  const d = vsData, v = d.vandaag;
+  const datum = new Date(v.datum + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" }).replace(".", "");
+  $("vv-label").textContent = t("vs3.vandaag_datum", { dag: datum });
+  $("vv-pil").textContent = t("vs3.live_om", { tijd: new Date().toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" }) });
+  $("vv-kop").textContent = v.soc_nu != null ? t("vs3.batterij_pct", { pct: v.soc_nu }) : "–";
+  $("vv-leeg").textContent = v.leeg_om ? t("vs3.leeg_rond", { tijd: v.leeg_om }) : t("vs3.niet_leeg");
+  const vakken = v.vakken || [];
+  const el = $("vv-vakken");
+  el.hidden = !vakken.length;
+  el.innerHTML = vakken.map((x, i) => {
+    const soort = x.soort === "dag" ? (x.start < 12 ? t("vs3.ochtend") : x.start < 18 ? t("vs3.middag") : t("vs3.avond")) : t("vs3.nacht");
+    const sub = x.status === "nog" ? t("vs3.vak_nog", { prijs: x.gem_prijs != null ? euro(x.gem_prijs) : "–" })
+      : x.geladen ? t("vs3.vak_geladen", { pct: x.soc_eind != null ? Math.round(x.soc_eind) : x.limiet })
+      : t("vs3.vak_niet_geladen");
+    const st = { klaar: t("vs3.st_klaar"), bezig: t("vs3.st_bezig"), nog: t("vs3.st_nog") }[x.status];
+    return `<div class="vs-vak ${x.status}"><span class="vs-vak-nr">${i + 1}</span><span class="stack"><b>${esc(soort)} · ${uurT(x.start)} – ${uurT(x.eind)} ${esc(t("vs3.tot"))} ${x.limiet}%</b><small>${esc(sub)}</small></span><span class="vs-vak-status ${x.status}">${esc(st)}</span></div>`;
+  }).join("");
+  let zin;
+  if (!vakken.length) zin = t("vs3.vv_geen_laden");
+  else if (vakken.some((x) => x.status !== "nog" && !x.geladen)) zin = t("vs3.vv_niet_gevolgd");
+  else zin = t("vs3.vv_volgt");
+  if (v.leeg_om) zin += " " + t("vs3.vv_leeg", { tijd: v.leeg_om });
+  $("vv-uitleg").textContent = zin;
+  const nu = v.uren.find((u) => u.uur === d.nu);
+  $("vv-tegels").innerHTML =
+    vsTegel(t("vs3.tot_nu"), euro2(v.kosten_tot_nu || 0), t("vs3.betaald")) +
+    vsTegel(t("vs3.rest"), euro2(v.kosten_rest), t("vs2.verwacht")) +
+    vsTegel(t("vs2.nu"), nu && nu.allin != null ? euro(nu.allin) : "–", t("vs2.per_kwh"));
 }
 
 /* ---------- Uur voor uur ---------- */
 
 function vsDagData() {
-  return vsData && (vsDag === "morgen" ? vsData.morgen : vsData.vandaag);
+  return vsData && (vsDag === "morgen" ? vsData.morgen || vsData.vandaag : vsData.vandaag);
 }
 
 function tekenVsUur() {
   const d = vsData, dag = vsDagData();
-  document.querySelectorAll("[data-vdag]").forEach((b) => {
-    b.setAttribute("aria-pressed", String(b.dataset.vdag === vsDag));
-    b.disabled = b.dataset.vdag === "morgen" && !d.morgen;
-  });
   const datum = new Date(dag.datum + "T12:00:00");
   $("vs-uur-dag").textContent = datum.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" });
   const uren = dag.uren, n = 24, W = Math.max(300, Math.round($("vs-grafiek").clientWidth || 320));
@@ -183,7 +214,8 @@ function tekenVsUur() {
   const pa = netteTicks(Math.min(0, ...prijzen), Math.max(0.1, ...prijzen), 3);
   const top = 22, onder = 108;
   const yp = (v) => onder - (v - pa.lo) / (pa.hi - pa.lo) * (onder - top);
-  yAs(g, { ...pa, y0: top, y1: onder, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 2) });
+  if (prijzen.length) yAs(g, { ...pa, y0: top, y1: onder, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 2) });
+  if (!prijzen.length) g.push(`<text x="${((X0 + X1) / 2).toFixed(0)}" y="${(top + onder) / 2 + 4}" class="vs-prijs-wacht" text-anchor="middle">${esc(t("vs3.prijzen_volgen"))}</text>`);
   for (const u of uren) {
     if (u.allin == null) continue;
     const y = yp(u.allin), y0 = yp(0);
@@ -223,9 +255,13 @@ function tekenVsUur() {
     g.push(`<polygon points="${(xv(eerste) + bw).toFixed(1)},${y4} ${soc.join(" ")} ${soc[soc.length - 1].split(",")[0]},${y4}" class="vs-socvlak"/>`);
     g.push(`<polyline points="${soc.join(" ")}" class="vs-soclijn"/>`);
   }
-  if (verw.length) blokken.forEach((bl, i) => {
+  // nummers zoals in de band: de laadmomenten van vandaag of van het advies voor morgen
+  const vk = vsDag === "vandaag" ? (d.vandaag.vakken || []) : (((d.advies || {}).advies || {}).vakken || []);
+  blokken.forEach((bl, i) => {
+    const nr = vk.length ? vk.findIndex((x) => x.start === bl.start) + 1 : (verw.length ? i + 1 : 0);
+    if (!nr) return;
     const x = X0 + (bl.start + bl.eind) / 2 * bw;
-    g.push(`<circle cx="${x.toFixed(1)}" cy="${y3 - 3}" r="8" class="vs-vak-bol"/><text x="${x.toFixed(1)}" y="${y3 + 0.5}" class="vs-vak-bol-t" text-anchor="middle">${i + 1}</text>`);
+    g.push(`<circle cx="${x.toFixed(1)}" cy="${y3 - 3}" r="8" class="vs-vak-bol"/><text x="${x.toFixed(1)}" y="${y3 + 0.5}" class="vs-vak-bol-t" text-anchor="middle">${nr}</text>`);
   });
   // nu-lijn
   if (vsDag === "vandaag" && d.nu) {
@@ -251,7 +287,7 @@ function tekenVsUur() {
   const pct = (v) => (v > 0 ? "+" : "") + v + "%";
   $("vs-uur-noot").textContent = metGemeten
     ? t("vs3.noot_vandaag") + (tn && tn.verbruik_pct != null ? " " + t(tn.zon_pct != null ? "vs3.noot_ernaast_zon" : "vs3.noot_ernaast", { v: pct(tn.verbruik_pct), z: tn.zon_pct != null ? pct(tn.zon_pct) : "" }) : "")
-    : t("vs3.noot_morgen");
+    : dag.bekend === false ? t("vs3.noot_schema") : t("vs3.noot_morgen");
   tekenVsPop();
 }
 
@@ -286,26 +322,26 @@ $("vs-grafiek").addEventListener("click", (e) => {
 let vsBreedte = 0;
 window.addEventListener("resize", () => {
   const b = $("vs-grafiek").clientWidth;
-  if (tab === "voorspelling" && vsData && vsData.vandaag && Math.abs(b - vsBreedte) > 8) { vsBreedte = b; tekenVsUur(); }
+  if ((tab === "vandaag" || tab === "morgen") && vsData && vsData.vandaag && Math.abs(b - vsBreedte) > 8) { vsBreedte = b; tekenVsUur(); }
 });
 $("vs-pop").addEventListener("click", () => { vsGekozen = null; tekenVsUur(); });
-document.querySelectorAll("[data-vdag]").forEach((b) => b.addEventListener("click", () => {
-  vsDag = b.dataset.vdag; vsGekozen = null;
-  tekenVsUur(); tekenVsBatterij();
-}));
 
 /* ---------- Zo gaat de batterij ---------- */
 
 function tekenVsBatterij() {
   const dag = vsDagData();
-  $("vs-bat-titel").textContent = t(vsDag === "morgen" ? "vs2.zo_morgen" : "vs2.zo_vandaag");
-  const seg = dag.segmenten || [];
+  const vandaag = vsDag === "vandaag";
+  $("vs-bat-titel").textContent = t(vandaag ? "vs3.zo_rest" : "vs2.zo_morgen");
+  const nuU = vandaag ? parseInt(vsData.nu, 10) + new Date().getMinutes() / 60 : null;
+  const alle = dag.segmenten || [];
+  const seg = vandaag ? alle.filter((s) => s.eind > nuU) : alle;
   $("vs-bat").hidden = !seg.length;
-  $("vs-balk").innerHTML = seg.map((s) =>
-    `<i style="left:${(s.start / 24 * 100).toFixed(2)}%;width:${((s.eind - s.start) / 24 * 100).toFixed(2)}%;background:${VS_KLEUR_CSS[s.actie] || "var(--normaal)"}"></i>`).join("");
+  $("vs-balk").innerHTML = alle.map((s) =>
+    `<i style="left:${(s.start / 24 * 100).toFixed(2)}%;width:${((s.eind - s.start) / 24 * 100).toFixed(2)}%;background:${VS_KLEUR_CSS[s.actie] || "var(--normaal)"}${vandaag && s.eind <= nuU ? ";opacity:.35" : ""}"></i>`).join("")
+    + (vandaag ? `<b class="vs-balk-nu" style="left:${(nuU / 24 * 100).toFixed(2)}%"></b>` : "");
   const tekst = (s) => s.actie === "laden" ? t("vs2.s_laden", { kwh: fmtGetal(s.kwh, 1) }) : t("vs2.s_" + s.actie, { reserve: vsData.reserve });
   $("vs-bat-rijen").innerHTML = seg.map((s) => `<div class="vs-seg"><i style="background:${VS_KLEUR_CSS[s.actie] || "var(--normaal)"}"></i>
-      <b>${vsUur(s.start)} – ${vsUurEind(s.eind)}</b><span>${esc(tekst(s))}</span></div>`).join("");
+      <b>${vandaag && s.start < nuU ? esc(t("vs3.nu_kort")) : vsUur(s.start)} – ${vsUurEind(s.eind)}</b><span>${esc(tekst(s))}</span></div>`).join("");
 }
 
 /* ---------- Waar de voorspelling op rust ---------- */

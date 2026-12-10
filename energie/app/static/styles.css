@@ -1403,3 +1403,22 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .vs-trend .stack { gap: 1px; }
 .vs-trend .note { font-size: 11px; }
 .vs-trend-w { font: 500 17px var(--getal); font-variant-numeric: tabular-nums; }
+
+/* ---------- 1.11.0 · Stroom: Vandaag en Morgen als eigen pagina ---------- */
+#scherm-voorspelling[data-dag="vandaag"] [data-alleen="morgen"],
+#scherm-voorspelling[data-dag="morgen"] [data-alleen="vandaag"] { display: none !important; }
+.vv-kop { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.vs-vak-status { font-size: 12px; font-weight: 700; white-space: nowrap; }
+.vs-vak-status.klaar { color: var(--bat); }
+.vs-vak-status.bezig { color: var(--oranje-diep); }
+.vs-vak-status.nog { color: var(--stil); }
+.vs-vak.klaar { opacity: 0.85; }
+.vs-prijs-wacht { font: 500 12px var(--letter); fill: var(--stil); }
+@media (min-width: 900px) and (orientation: landscape) {
+  #scherm-voorspelling[data-dag="vandaag"] main.vs-grid { grid-template-areas: "leeg leeg" "uur bat" "uur gist" "uur ."; grid-template-rows: auto auto auto 1fr; }
+  #scherm-voorspelling[data-dag="morgen"] main.vs-grid { grid-template-areas: "leeg leeg" "uur bat" "uur verder" "basis ." "basis ."; grid-template-rows: auto auto auto auto 1fr; }
+  #scherm-voorspelling.met-detail main.vs-grid { grid-template-areas: "leeg" "uur" "bat" "gist" "basis" "verder" !important; grid-template-rows: none; }
+}
+.vs-balk-nu { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--inkt); }
+.band .vs-vak-status.klaar, .band .vs-vak-status.nog { color: inherit; opacity: 0.85; }
+.band .vs-vak-status.bezig { color: inherit; }
