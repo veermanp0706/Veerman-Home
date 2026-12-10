@@ -1246,6 +1246,7 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .weer-boog { min-width: 0; }
 .zon-boog { display: block; width: 100%; height: auto; overflow: visible; }
 .zon-boog .boog-zon { filter: drop-shadow(0 0 6px #FFD54A); }
+.zon-boog .boog-maan { filter: drop-shadow(0 0 4px rgba(244, 241, 230, 0.8)); }
 .zon-boog .boog-tijd { font: 700 11px var(--letter); fill: #fff; }
 .zon-boog .boog-regel { font: 500 10px var(--letter); fill: #fff; fill-opacity: 0.88; }
 .weer-lijst { display: flex; flex-direction: column; min-width: 0; }

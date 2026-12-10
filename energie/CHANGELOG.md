@@ -1,5 +1,20 @@
 # Wijzigingen
 
+## 1.12.5
+
+- Weerblok, zonneboog: als de zon onder is, wordt de boog een maanboog (ontwerp 14, B).
+  - De boog loopt van zonsondergang (links) tot zonsopkomst (rechts). Een halve oranje zon op de horizon markeert beide.
+  - De maan loopt over de boog mee met de nacht, in de echte schijngestalte van vandaag. Erachter twinkelen sterren.
+  - ’s Avonds staat eronder ‘zon op morgen om …’, na middernacht ‘zon op over …’.
+  - Met ‘Minder beweging’ aan twinkelen de sterren niet.
+
+## 1.12.4
+
+- Licht: staat een groep uit, dan staat het schuifje voor de helderheid nu helemaal links in plaats van rechts.
+- Systeem, Batterij: de melding ‘instelling uit de Enphase-app wordt nog doorgezet (prop.not.done)’ kwam elke avond terug. Dat is gewoon: de gateway zet dan een instelling door naar de batterij, bijvoorbeeld als het laadschema op een vast tijdstip omspringt.
+  - Bij de batterij staat nu rustig ‘verwerkt een instelling uit de Enphase-app’, zonder ‘Let op’ en zonder melding.
+  - Blijft het langer dan 2 uur hangen, dan komt er wel een melding: ‘een instelling uit de Enphase-app komt al … uur niet aan bij de batterij’.
+
 ## 1.12.3
 
 - Instellingen → Stroom, Enphase-instellingen: duidelijkere teksten.

@@ -18,6 +18,7 @@ from timeutil import TZ, day_bounds
 log = logging.getLogger("status")
 
 OK, LET_OP, FOUT, ONBEKEND = "ok", "let_op", "fout", "onbekend"
+PROP_GRENS = 2 * 3600   # zo lang mag het doorzetten van een instelling duren voordat het een melding wordt
 
 ENDPOINTS = {
     "info": "/info",
@@ -89,6 +90,7 @@ class SystemStatus:
         self._cache = None
         self._cache_t = 0.0
         self._lock = threading.Lock()
+        self._prop_sinds = {}   # serienummer → sinds wanneer de batterij 'prop.not.done' meldt
 
     # --- ophalen ------------------------------------------------------------
 
@@ -288,14 +290,25 @@ class SystemStatus:
             elif d.get("operating") is False:
                 status, reden = FOUT, "is niet actief"
             elif ok is False and all(c.endswith(".ok") or c.startswith("prop.") for c in codes):
-                # prop.not.done: een instelling uit de Enphase-app is nog niet helemaal bij de batterij aangekomen
-                status, reden = LET_OP, "instelling uit de Enphase-app wordt nog doorgezet (prop.not.done)"
+                # prop.not.done: de gateway is een instelling naar de batterij aan het doorzetten. Dat gebeurt
+                # gewoon, bijvoorbeeld als het laadschema of het tarief van de Enphase-app op een vast tijdstip
+                # omspringt. Pas als het lang blijft hangen is het iets om naar te kijken.
+                sn = d.get("serial_num") or str(i)
+                sinds = self._prop_sinds.setdefault(sn, now)
+                duur = now - sinds
+                if duur >= PROP_GRENS:
+                    status, reden = LET_OP, (f"een instelling uit de Enphase-app komt al {int(duur // 3600)} uur niet aan bij de batterij. "
+                                             "Kijk in de Enphase-app of de batterij online is")
+                else:
+                    reden = "verwerkt een instelling uit de Enphase-app"
             elif ok is False:
                 status, reden = FOUT, ", ".join(codes)
             elif d.get("dc_switch_off") is True:
                 status, reden = FOUT, "de DC-schakelaar staat uit"
             elif isinstance(temp, (int, float)) and temp >= 45:
                 status, reden = LET_OP, f"temperatuur is hoog ({temp} °C)"
+            if not (ok is False and any(c == "prop.not.done" for c in codes)):
+                self._prop_sinds.pop(d.get("serial_num") or str(i), None)
             if status != OK:
                 melding(status, "Batterij", f"Batterij{'' if len(devs) == 1 else ' ' + str(i)}: {reden}.")
             cap = d.get("encharge_capacity")

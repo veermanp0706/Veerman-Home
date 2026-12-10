@@ -206,19 +206,69 @@ function zonVandaag(d, w) {
   return z ? { op: z.op, onder: z.onder } : null;
 }
 
+/** Schijngestalte van de maan: 0 = nieuwe maan, 0,5 = volle maan. */
+function maanFase(ms) {
+  const synodisch = 29.530588853 * 86400000;
+  const nieuw = Date.UTC(2000, 0, 6, 18, 14);
+  return (((ms - nieuw) % synodisch) + synodisch) % synodisch / synodisch;
+}
+
+/** De maan als schijf met een schaduw ervoor (via een masker), zodat hij op elke lucht klopt. */
+function maanSvg(x, y, r, fase, id) {
+  // wassend: licht rechts, schaduw schuift naar links weg; afnemend: andersom
+  const wassend = fase < 0.5;
+  const d = 2 * r * (wassend ? fase / 0.5 : (1 - fase) / 0.5);
+  const sx = wassend ? x - d : x + d;
+  return `<mask id="${id}"><rect x="${(x - r - 2).toFixed(1)}" y="${(y - r - 2).toFixed(1)}" width="${2 * r + 4}" height="${2 * r + 4}" fill="#fff"/>` +
+    `<circle cx="${sx.toFixed(1)}" cy="${y.toFixed(1)}" r="${r * 1.02}" fill="#000"/></mask>` +
+    `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#F4F1E6" fill-opacity=".18"/>` +
+    `<g class="boog-maan"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="#F4F1E6" mask="url(#${id})"/></g>`;
+}
+
 function zonBoog(zon) {
   const nu = Date.now();
   const op = zon && Date.parse(zon.op), onder = zon && Date.parse(zon.onder);
   const W = 150, cx = 75, cy = 70, r = 62;
+  const aria = esc(t("weer.boog_aria", { op: zon ? tijdVan(zon.op) : "–", onder: zon ? tijdVan(zon.onder) : "–" }));
+  const horizon = `<line x1="4" y1="${cy}" x2="${W - 4}" y2="${cy}" stroke="rgba(255,255,255,.5)" stroke-width="1"/>`;
+  const tekst = (links, rechts, regel) => `<text x="6" y="88" class="boog-tijd">${links}</text><text x="${W - 6}" y="88" class="boog-tijd" text-anchor="end">${rechts}</text>
+    <text x="${cx}" y="99" class="boog-regel" text-anchor="middle">${esc(regel)}</text>`;
+
+  // Nacht: de boog loopt van zonsondergang (links) tot zonsopkomst (rechts) en de maan loopt mee
+  const nacht = op && onder && onder > op && (nu < op || nu > onder);
+  if (nacht) {
+    const avond = nu > onder;
+    const van = avond ? onder : onder - 86400000;          // ’s ochtends: de ondergang van gisteren (scheelt hooguit een paar minuten)
+    const tot = avond ? (zon.morgen_op ? Date.parse(zon.morgen_op) : op + 86400000) : op;
+    const frac = Math.max(0, Math.min(1, (nu - van) / (tot - van)));
+    const hoek = Math.PI * (1 - frac), mx = cx + r * Math.cos(hoek), my = cy - r * Math.sin(hoek);
+    const min = Math.round((tot - nu) / 60000);
+    const duur = min >= 60 ? t("weer.duur_um", { u: Math.floor(min / 60), m: min % 60 }) : t("weer.duur_m", { m: min });
+    const regel = avond ? t("weer.boog_morgen", { tijd: tijdVan(new Date(tot).toISOString()) }) : t("weer.boog_nog", { duur });
+    const id = "bm" + (++weerTeller);
+    let sterren = "";
+    let zaad = 7;
+    const rnd = () => ((zaad = (zaad * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 14; i++) {
+      const sx = 6 + rnd() * (W - 12), sy = 4 + rnd() * 56, sr = 0.5 + rnd() * 0.7, du = 2 + rnd() * 3, be = rnd() * 3;
+      sterren += `<circle cx="${sx.toFixed(0)}" cy="${sy.toFixed(0)}" r="${sr.toFixed(1)}" fill="#fff" opacity=".55">` +
+        (ZACHT_BEWEGEN ? `<animate attributeName="opacity" values=".15;.85;.15" dur="${du.toFixed(1)}s" begin="${be.toFixed(1)}s" repeatCount="indefinite"/>` : "") + "</circle>";
+    }
+    return `<svg class="zon-boog" viewBox="0 0 ${W} 100" role="img" aria-label="${aria}">
+    <defs><linearGradient id="${id}g" x1="0" x2="1"><stop offset="0" stop-color="#F2A65A"/><stop offset=".18" stop-color="#8FA6E8"/><stop offset=".82" stop-color="#8FA6E8"/><stop offset="1" stop-color="#FFC56B"/></linearGradient></defs>
+    ${sterren}
+    <path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="url(#${id}g)" stroke-width="2" stroke-dasharray="3 4" opacity=".75"/>
+    <path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${mx.toFixed(1)} ${my.toFixed(1)}" fill="none" stroke="#B9C8FF" stroke-width="3" stroke-linecap="round" opacity=".9"/>
+    ${maanSvg(mx, my, 7.5, maanFase(nu), id)}
+    <path d="M${cx - r - 6} ${cy} A6 6 0 0 1 ${cx - r + 6} ${cy}" fill="#F2A65A"/><path d="M${cx + r - 6} ${cy} A6 6 0 0 1 ${cx + r + 6} ${cy}" fill="#FFC56B" opacity=".9"/>
+    ${horizon}${tekst(tijdVan(new Date(van).toISOString()), tijdVan(new Date(tot).toISOString()), regel)}</svg>`;
+  }
+
   let frac = null, regel = "";
   if (op && onder && onder > op) {
-    if (nu < op) { frac = 0; regel = t("weer.boog_op", { tijd: tijdVan(zon.op) }); }
-    else if (nu > onder) { regel = zon.morgen_op ? t("weer.boog_morgen", { tijd: tijdVan(zon.morgen_op) }) : t("weer.boog_donker"); }
-    else {
-      frac = (nu - op) / (onder - op);
-      const min = Math.round((onder - nu) / 60000);
-      regel = t("weer.boog_licht", { duur: min >= 60 ? t("weer.duur_um", { u: Math.floor(min / 60), m: min % 60 }) : t("weer.duur_m", { m: min }) });
-    }
+    frac = (nu - op) / (onder - op);
+    const min = Math.round((onder - nu) / 60000);
+    regel = t("weer.boog_licht", { duur: min >= 60 ? t("weer.duur_um", { u: Math.floor(min / 60), m: min % 60 }) : t("weer.duur_m", { m: min }) });
   }
   let zonnetje = "", gloed = "";
   if (frac != null) {
@@ -226,11 +276,9 @@ function zonBoog(zon) {
     gloed = `<path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${zx.toFixed(1)} ${zy.toFixed(1)}" fill="none" stroke="#FFD54A" stroke-width="3" stroke-linecap="round"/>`;
     zonnetje = `<circle cx="${zx.toFixed(1)}" cy="${zy.toFixed(1)}" r="7" fill="#FFE58A" class="boog-zon"/>`;
   }
-  return `<svg class="zon-boog" viewBox="0 0 ${W} 100" role="img" aria-label="${esc(t("weer.boog_aria", { op: zon ? tijdVan(zon.op) : "–", onder: zon ? tijdVan(zon.onder) : "–" }))}">
+  return `<svg class="zon-boog" viewBox="0 0 ${W} 100" role="img" aria-label="${aria}">
     <path d="M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" stroke-dasharray="3 4"/>${gloed}${zonnetje}
-    <line x1="4" y1="${cy}" x2="${W - 4}" y2="${cy}" stroke="rgba(255,255,255,.5)" stroke-width="1"/>
-    <text x="6" y="88" class="boog-tijd">${zon ? tijdVan(zon.op) : "–"}</text><text x="${W - 6}" y="88" class="boog-tijd" text-anchor="end">${zon ? tijdVan(zon.onder) : "–"}</text>
-    <text x="${cx}" y="99" class="boog-regel" text-anchor="middle">${esc(regel)}</text></svg>`;
+    ${horizon}${tekst(zon ? tijdVan(zon.op) : "–", zon ? tijdVan(zon.onder) : "–", regel)}</svg>`;
 }
 
 /** De komende 12 uur: tijd, icoon, temperatuur en een staafje regen. */
@@ -651,7 +699,7 @@ function groepKaart(g) {
       <button type="button" class="schakel" role="switch" aria-checked="${s.aan}" data-a="groep" data-id="${esc(g.id)}" aria-label="${esc(g.naam)}" ${g.bereikbaar ? "" : "disabled"}><i></i></button>
     </div>
     ${g.dimbaar ? `<div class="dim${s.aan ? "" : " uit"}"><span class="dim-ico laag" aria-hidden="true">${LAMP}</span>
-      <input type="range" min="1" max="100" step="1" value="${s.helderheid ?? 100}" style="--v:${s.helderheid ?? 100}%" data-a="helderheid" data-id="${esc(g.id)}" aria-label="${esc(t("li.helderheid", { naam: g.naam }))}" ${g.bereikbaar ? "" : "disabled"}>
+      <input type="range" min="1" max="100" step="1" value="${s.aan ? s.helderheid ?? 100 : 1}" style="--v:${s.aan ? s.helderheid ?? 100 : 0}%" data-a="helderheid" data-id="${esc(g.id)}" aria-label="${esc(t("li.helderheid", { naam: g.naam }))}" ${g.bereikbaar ? "" : "disabled"}>
       <span class="dim-ico" aria-hidden="true">${LAMP}</span></div>` : ""}
   </section>`;
 }
