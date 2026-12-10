@@ -113,6 +113,7 @@ document.querySelectorAll("[data-taal]").forEach((b) =>
     try { localStorage.setItem("taal", TAAL); } catch (e) { /* geen opslag */ }
     pasTaalToe();
     stroomSleutel = "";
+    if (typeof zetStroomKnoppen === "function") zetStroomKnoppen();
     verversNu();
     verversStatus();
   })
@@ -120,121 +121,12 @@ document.querySelectorAll("[data-taal]").forEach((b) =>
 
 /* ---------- Nu ---------- */
 
-const NODES = {
-  zon: { x: 170, y: 72, r: 46, kleur: "#E8A200" },
-  bat: { x: 56, y: 206, r: 46, kleur: "#18946B" },
-  net: { x: 284, y: 206, r: 46, kleur: "#E0457B" },
-  huis: { x: 170, y: 314, r: 50, kleur: "#20150E" },
-};
-const NAAM = { zon: "naam.zon", bat: "naam.batterij", net: "naam.net", huis: "naam.huis" };
-const VERBINDINGEN = [["zon", "huis"], ["zon", "bat"], ["zon", "net"], ["bat", "huis"], ["bat", "net"], ["net", "huis"]];
-const DREMPEL = 15; // watt; daaronder geen stroom tonen
-let stroomSleutel = "";
-
-/** Verdeelt de gemeten vermogens over de verbindingen: van welke bron naar welke bestemming. */
-function verdeelStromen(v) {
-  const pv = Math.max(v.zon, 0);
-  let load = Math.max(v.huis, 0);
-  const ontlaad = Math.max(v.batterij, 0);
-  const laad = Math.max(-v.batterij, 0);
-  const afname = Math.max(v.net, 0);
-  const terug = Math.max(-v.net, 0);
-  const s = {};
-  let restZon = pv, restLaad = laad, restTerug = terug, restAfname = afname, restOntlaad = ontlaad;
-  const neem = (van, naar, a, b) => { const x = Math.min(a, b); if (x > 0) s[van + ">" + naar] = x; return x; };
-  let x = neem("zon", "huis", restZon, load); restZon -= x; load -= x;
-  x = neem("zon", "bat", restZon, restLaad); restZon -= x; restLaad -= x;
-  x = neem("zon", "net", restZon, restTerug); restZon -= x; restTerug -= x;
-  x = neem("bat", "huis", restOntlaad, load); restOntlaad -= x; load -= x;
-  x = neem("bat", "net", restOntlaad, restTerug); restOntlaad -= x; restTerug -= x;
-  x = neem("net", "huis", restAfname, load); restAfname -= x; load -= x;
-  x = neem("net", "bat", restAfname, restLaad); restAfname -= x; restLaad -= x;
-  return s;
-}
-
-function rand(a, b, extra) {
-  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
-  const ux = dx / len, uy = dy / len;
-  return {
-    x1: a.x + ux * (a.r + extra), y1: a.y + uy * (a.r + extra),
-    x2: b.x - ux * (b.r + extra), y2: b.y - uy * (b.r + extra),
-  };
-}
+/* De energiestromen staan in stromen.js. */
 
 function svg(tag, attrs) {
   const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [k, val] of Object.entries(attrs)) el.setAttribute(k, val);
   return el;
-}
-
-function tekenStromen(v, interval) {
-  $("w-zon").textContent = watt(v.zon);
-  $("w-huis").textContent = watt(v.huis);
-  $("w-bat").textContent = watt(v.batterij);
-  $("w-net").textContent = watt(v.net);
-  $("bat-label").textContent = t("node.batterij") + (v.laadtoestand != null ? " " + Math.round(v.laadtoestand) + "%" : "");
-  $("net-label").textContent = t(v.net > DREMPEL ? "node.afname" : v.net < -DREMPEL ? "node.terug" : "node.net");
-  $("node-net").classList.toggle("actief", Math.abs(v.net) > DREMPEL);
-  // batterij-icoon: gevuld tot de laadtoestand, bliksem bij laden
-  const soc = v.laadtoestand != null ? Math.max(0, Math.min(100, v.laadtoestand)) / 100 : 0;
-  const hoog = 22 * soc;
-  $("bat-vulling").setAttribute("y", (29.5 - hoog).toFixed(1));
-  $("bat-vulling").setAttribute("height", hoog.toFixed(1));
-  $("bat-bliksem").setAttribute("visibility", v.batterij < -DREMPEL ? "visible" : "hidden");
-
-  const stromen = verdeelStromen(v);
-  const actief = Object.entries(stromen).filter(([, w]) => w >= DREMPEL);
-  const periode = Math.max(1, (interval || 5) / 2); // twee keer per verversing
-  const sleutel = actief.map(([k]) => k).sort().join(",") + "|" + periode;
-
-  const zinnen = actief.map(([k, w]) => {
-    const [van, naar] = k.split(">");
-    return t("flow.stroom", { w: watt(w), van: t(NAAM[van]), naar: t(NAAM[naar]) });
-  });
-  $("flow").setAttribute("aria-label", t("flow.aria", { lijst: zinnen.join(", ") || t("flow.geen") }));
-
-  // Lijnen: bij elke verversing bijwerken (dikte volgt het vermogen)
-  const lijnen = $("flow-lijnen");
-  lijnen.textContent = "";
-  for (const [a, b] of VERBINDINGEN) {
-    const heen = stromen[a + ">" + b] || 0, terug = stromen[b + ">" + a] || 0;
-    const w = Math.max(heen, terug);
-    const r = rand(NODES[a], NODES[b], 6);
-    const attrs = { class: "lijn", x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 };
-    if (w >= DREMPEL) {
-      const bron = heen >= terug ? a : b;
-      attrs.class = "lijn actief";
-      attrs.stroke = NODES[bron].kleur;
-      attrs["stroke-width"] = (2 + Math.min(w / 1000, 3) * 1.5).toFixed(1);
-    }
-    lijnen.appendChild(svg("line", attrs));
-  }
-
-  // Stippen alleen opnieuw opbouwen als de richting of het aantal stromen verandert,
-  // anders springt de animatie bij elke verversing terug naar het begin.
-  if (sleutel === stroomSleutel) return;
-  stroomSleutel = sleutel;
-  const stippen = $("flow-stippen");
-  stippen.textContent = "";
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  for (const [k] of actief) {
-    const [van, naar] = k.split(">");
-    const r = rand(NODES[van], NODES[naar], 4);
-    const pad = `M${r.x1.toFixed(1)},${r.y1.toFixed(1)} L${r.x2.toFixed(1)},${r.y2.toFixed(1)}`;
-    for (let i = 0; i < 3; i++) {
-      // opacity 0 als basis: zo staat de stip niet linksboven in beeld voordat zijn animatie begint
-      const stip = svg("circle", { r: 6.5 - i * 1.5, class: "stip", fill: NODES[van].kleur, "fill-opacity": 1 - i * 0.25, opacity: 0 });
-      stip.appendChild(svg("animateMotion", {
-        path: pad, dur: periode + "s", begin: (i * 0.12 * periode).toFixed(2) + "s",
-        repeatCount: "indefinite", keyPoints: "0;1", keyTimes: "0;1", calcMode: "linear", fill: "freeze",
-      }));
-      stip.appendChild(svg("animate", {
-        attributeName: "opacity", values: "0;1;1;0", keyTimes: "0;0.1;0.85;1",
-        dur: periode + "s", begin: (i * 0.12 * periode).toFixed(2) + "s", repeatCount: "indefinite",
-      }));
-      stippen.appendChild(stip);
-    }
-  }
 }
 
 function tekenNu(d) {

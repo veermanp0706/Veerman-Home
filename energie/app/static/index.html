@@ -58,43 +58,8 @@
     <main class="ov-grid">
       <p class="foot breed" id="fout-nu" hidden></p>
       <section class="card" id="ov-stromen" data-t-aria="nu.stromen" aria-label="Energiestromen">
-        <div class="row"><h2 data-t="nu.stromen">Energiestroom nu</h2></div>
-        <svg class="flow" viewBox="0 0 340 392" role="img" id="flow" aria-label="Energiestromen">
-          <g id="flow-lijnen"></g>
-          <g id="flow-stippen"></g>
-          <g class="node zon">
-            <circle class="bol" cx="170" cy="72" r="46"/>
-            <ellipse class="glans" cx="170" cy="47" rx="29" ry="12"/>
-            <circle class="ico-bg" cx="170" cy="59" r="21"/>
-            <g class="ico" transform="translate(153 42)" aria-hidden="true"><circle cx="27" cy="6" r="4" fill="#E8A200"/><g stroke="#E8A200" stroke-width="1.6" stroke-linecap="round"><path d="M27 -1v2M33 6h2M31.5 1.5l1.4-1.4M22.5 1.5l-1.4-1.4"/></g><polygon points="3,26 10,12 31,12 24,26" fill="#2F4B8A" stroke="#20304F" stroke-width="1.2" stroke-linejoin="round"/><g stroke="#9DB6E8" stroke-width="0.9"><path d="M6.5 19h21M10 12l-7 14M17 12l-7 14M24 12l-7 14"/></g><path d="M12 26v6M22 26v6M9 32h16" stroke="#20150E" stroke-width="1.6" stroke-linecap="round"/></g>
-            <text x="170" y="94" class="waarde" id="w-zon">–</text>
-            <text x="170" y="14" class="naam" data-t="node.zon">Zon</text>
-          </g>
-          <g class="node bat">
-            <circle class="bol" cx="56" cy="206" r="46"/>
-            <ellipse class="glans" cx="56" cy="181" rx="29" ry="12"/>
-            <circle class="ico-bg" cx="56" cy="193" r="21"/>
-            <g class="ico" transform="translate(39 176)" aria-hidden="true"><rect x="14" y="2" width="6" height="3" rx="1" fill="#20150E"/><rect x="8" y="5" width="18" height="27" rx="4" fill="#FFF6EE" stroke="#20150E" stroke-width="2"/><rect id="bat-vulling" x="10.5" y="15.5" width="13" height="14" rx="2" fill="#18946B"/><path id="bat-bliksem" d="M18.5 12l-4 7h4l-2 6 5-8h-4l2-5z" fill="#fff" stroke="#0F6B4E" stroke-width=".8" stroke-linejoin="round" visibility="hidden"/></g>
-            <text x="56" y="228" class="waarde" id="w-bat">–</text>
-            <text x="56" y="270" class="naam" id="bat-label">Batterij</text>
-          </g>
-          <g class="node net" id="node-net">
-            <circle class="bol" cx="284" cy="206" r="46"/>
-            <ellipse class="glans" cx="284" cy="181" rx="29" ry="12"/>
-            <circle class="ico-bg" cx="284" cy="193" r="21"/>
-            <g class="ico" transform="translate(267 176)" aria-hidden="true" fill="none" stroke="#20150E" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2 10 32M17 2l7 30M5 10h24M8 17h18M12.6 22h8.8M11.4 27h11.2M12.6 22l10 5M21.4 22l-10 5M13.8 17l7.4 5M20.2 17l-7.4 5M15.6 10l4.6 7M18.4 10l-4.6 7"/><path d="M5 10v3M29 10v3M8 17v3M26 17v3" stroke="#E0457B" stroke-width="2"/></g>
-            <text x="284" y="228" class="waarde" id="w-net">–</text>
-            <text x="284" y="270" class="naam" id="net-label">Net</text>
-          </g>
-          <g class="node huis">
-            <circle class="bol" cx="170" cy="314" r="50"/>
-            <ellipse class="glans" cx="170" cy="286" rx="31" ry="13"/>
-            <circle class="ico-bg" cx="170" cy="301" r="21"/>
-            <g class="ico" transform="translate(153 284)" aria-hidden="true"><path d="M3 17 17 5l14 12" fill="none" stroke="#20150E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 14v17h20V14" fill="#FFF6EE" stroke="#20150E" stroke-width="2" stroke-linejoin="round"/><rect class="huis-raam" x="10" y="18" width="6" height="6" rx="1"/><path d="M19.5 31v-9h4.5v9" fill="none" stroke="#20150E" stroke-width="1.8"/><path d="M24 9V5h3v6.5" fill="none" stroke="#20150E" stroke-width="1.8"/></g>
-            <text x="170" y="336" class="waarde" id="w-huis">–</text>
-            <text x="170" y="382" class="naam" data-t="node.huis">Huis</text>
-          </g>
-        </svg>
+        <div class="row"><h2 data-t="nu.stromen">Energiestroom nu</h2><div class="flow-keus" role="radiogroup" data-t-aria="flow.weergave" aria-label="Weergave"><button type="button" role="radio" data-flow="gloed" aria-checked="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="19" cy="13" r="3"/><circle cx="12" cy="20" r="2.6"/><path d="M10 7.5 6.5 10.5M14 7.5l3.5 3M7.5 15l2.6 3M16.5 15l-2.6 3"/></svg></button><button type="button" role="radio" data-flow="huis" aria-checked="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 15.5 12 11l5 4.5M8.5 14.2V20h7v-5.8"/><circle cx="12" cy="3.8" r="1.8"/><circle cx="3.5" cy="9" r="1.8"/><circle cx="20.5" cy="9" r="1.8"/><path d="M12 6v3M5 10.5Q8 13 9.5 13.5M19 10.5Q16 13 14.5 13.5"/></svg></button><button type="button" role="radio" data-flow="rivier" aria-checked="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5v14M21 4v5M21 12v4M21 18v2"/><path d="M4 7c8 0 8-1 16-1M4 11c8 0 8 3 16 3M4 15c8 0 8 4 16 4" opacity=".85"/></svg></button></div></div>
+        <svg class="flow" viewBox="0 0 330 352" role="img" id="flow" aria-label="Energiestromen"></svg>
       </section>
       <section class="card" id="ov-batterij" data-t-aria="ov.batterij" aria-label="Batterij vandaag">
         <div class="row"><h2 data-t="ov.batterij">Batterij vandaag</h2><span class="note" data-t="ov.schaal">0–100%</span></div>
@@ -514,6 +479,7 @@
 </div>
 <script src="i18n.js"></script>
 <script src="app.js"></script>
+<script src="stromen.js"></script>
 <script src="voorspelling.js"></script>
 <script src="warmte.js"></script>
 <script src="thuis.js"></script>

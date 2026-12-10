@@ -194,25 +194,6 @@ body.toetsenbord button:focus-visible { outline: 3px solid var(--oranje); outlin
 
 /* ===== Energiestromen ===== */
 .flow { width: 100%; max-width: 380px; height: auto; align-self: center; display: block; overflow: visible; }
-.flow .lijn { stroke: var(--lijn-sterk); stroke-width: 2; stroke-dasharray: 3 6; fill: none; }
-.flow .lijn.actief { stroke-dasharray: none; stroke-opacity: 0.6; }
-.flow .stip { stroke: var(--grond); stroke-width: 1.5; }
-.node .bol { fill: var(--node); stroke: var(--normaal); stroke-width: 3; }
-.node .glans { fill: #FFFFFF; fill-opacity: 0.5; }
-.node .ico-bg { fill: transparent; }
-.node .huis-raam { fill: #FFB547; }
-.node .waarde { font-family: var(--getal); font-size: 17px; font-weight: 500; fill: var(--inkt); text-anchor: middle; dominant-baseline: middle; font-variant-numeric: tabular-nums; }
-.node .naam { font-family: var(--letter); font-size: 12px; font-weight: 700; fill: var(--stil); text-anchor: middle; dominant-baseline: middle; }
-.node.zon .bol { stroke: var(--zon); }
-.node.zon .naam { fill: var(--zon-tekst); }
-.node.bat .bol { stroke: var(--bat); }
-.node.bat .naam { fill: var(--bat-tekst); }
-.node.net.actief .bol { stroke: var(--net); }
-.node.net.actief .naam { fill: var(--net-tekst); }
-.node.huis .bol { stroke: var(--inkt); }
-.node.huis .naam { fill: var(--inkt); }
-:root[data-theme="dark"] .node .glans { fill-opacity: 0; }
-:root[data-theme="dark"] .node .ico-bg { fill: rgba(255, 246, 238, 0.94); }
 
 /* ===== Prijsgrafiek ===== */
 .chart { display: flex; gap: 8px; }
@@ -1422,3 +1403,33 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .vs-balk-nu { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--inkt); }
 .band .vs-vak-status.klaar, .band .vs-vak-status.nog { color: inherit; opacity: 0.85; }
 .band .vs-vak-status.bezig { color: inherit; }
+
+/* 1.12.0 · Energiestromen: drie weergaven met een schakelaar */
+:root { --fl-dag: rgba(255, 176, 60, 0.40); --fl-nacht: rgba(86, 104, 190, 0.24); --fl-ster: #5A6AA8; }
+:root[data-theme="dark"] { --fl-dag: #5A3A12; --fl-nacht: #1A1F3A; --fl-ster: #FFFFFF; }
+.flow { transition: opacity 0.18s ease, transform 0.18s ease; }
+.flow.wissel { opacity: 0; transform: scale(0.98); }
+.flow .fl-basis { fill: none; stroke: var(--lijn-sterk); stroke-width: 1.5; stroke-dasharray: 2 5; }
+.flow .fl-baan { fill: none; stroke: var(--lijn-sterk); stroke-width: 2; opacity: 0.6; }
+.flow .fl-glans { fill: none; stroke: #FFFFFF; opacity: 0.55; }
+.flow .fl-bol { fill: var(--node); }
+.flow .fl-bol.huis { stroke: var(--inkt); }
+.flow .fl-icobg { fill: rgba(255, 246, 238, 0.94); }
+:root:not([data-theme="dark"]) .flow .fl-icobg { fill: #FFF6EE; stroke: var(--lijn-sterk); stroke-width: 1; }
+.flow .fl-ster { fill: var(--fl-ster); }
+.flow text { font-family: var(--letter); }
+.flow .fl-waarde { font-family: var(--getal); font-size: 17px; font-weight: 500; fill: var(--inkt); text-anchor: middle; font-variant-numeric: tabular-nums; }
+.flow .fl-waarde.klein { font-size: 14px; }
+.flow .fl-waarde.groot { font-size: 24px; }
+.flow .fl-naam { font-size: 12.5px; font-weight: 700; text-anchor: middle; }
+.flow .fl-naam.klein { font-size: 11.5px; }
+.flow [data-ln], .flow [data-lw] { text-anchor: end; }
+.flow [data-rn], .flow [data-rw] { text-anchor: start; }
+.flow .fl-bandtekst { font-family: var(--getal); font-size: 11.5px; font-weight: 600; fill: #20150E; font-variant-numeric: tabular-nums; }
+.flow .fl-kop { font-size: 10.5px; font-weight: 700; fill: var(--stil); letter-spacing: 0.08em; }
+.flow-keus { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--lijn); border: 1px solid var(--lijn); flex-shrink: 0; }
+.flow-keus button { width: 30px; height: 26px; border-radius: 999px; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: transparent; color: var(--stil); cursor: pointer; transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease; }
+.flow-keus button[aria-checked="true"] { background: rgba(255, 122, 26, 0.16); color: var(--oranje-diep); box-shadow: inset 0 0 0 1px rgba(255, 122, 26, 0.5); }
+:root[data-theme="dark"] .flow-keus button[aria-checked="true"] { color: #FFB37A; }
+.flow-keus button:focus-visible { outline: 2px solid var(--oranje); outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .flow, .flow-keus button { transition: none; } }

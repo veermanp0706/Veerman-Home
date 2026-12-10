@@ -1,5 +1,14 @@
 # Wijzigingen
 
+## 1.12.0
+
+- Stroom → Overzicht: de energiestromen hebben nu drie weergaven. Je wisselt met de kleine schakelaar rechtsboven in de kaart.
+  - Gloed: de vertrouwde indeling. De stromen zijn gloeiende buizen die van de kleur van de bron overlopen in de kleur van het doel. Dikte en snelheid volgen het vermogen. Rond de batterij staat een ring met de laadtoestand.
+  - Huis in het midden: het huis staat groot onderaan, met zon, batterij en net erboven. De stromen zijn gebogen banen met kometen. De lucht kleurt mee: warm bij zon, ’s avonds en ’s nachts met twinkelende sterren. Ook de stroom van de batterij naar het net (teruglevering) is te zien.
+  - Rivier: links waar de stroom vandaan komt, rechts waar hij heen gaat. De breedte van elke stroom is het vermogen.
+- De app onthoudt je keuze per apparaat, dus je iPhone en iPad kunnen elk een eigen weergave hebben. Wisselen gaat met een zachte overgang.
+- Alle drie werken in het lichte en het donkere thema. Met ‘Minder beweging’ aan staan de stromen stil, maar ze blijven zichtbaar.
+
 ## 1.11.2
 
 - Vandaag, ‘Zo gaat de batterij’: de app toonde ‘levert aan het huis’ terwijl de batterij al op reserve stond. Een batterij op reserve laat vaak nog een beetje stroom door (enkele tientallen watts), en dat telde al mee. Nu telt ‘levert’ pas als de batterij echt een deel van het huis dekt: minstens 0,15 kWh in een uur én minstens een kwart van het verbruik. Bij een batterij op reserve staat er ‘het huis neemt van het net’.

@@ -29,7 +29,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.11.2"
+VERSION = "1.12.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -65,6 +65,7 @@ STATIC = {
     "/thuis.js": ("thuis.js", "text/javascript; charset=utf-8"),
     "/voorspelling.js": ("voorspelling.js", "text/javascript; charset=utf-8"),
     "/warmte.js": ("warmte.js", "text/javascript; charset=utf-8"),
+    "/stromen.js": ("stromen.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
