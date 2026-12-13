@@ -10,6 +10,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+import airco
 import calc
 import diagnose
 import advisor
@@ -29,7 +30,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.12.6"
+VERSION = "1.13.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -66,6 +67,7 @@ STATIC = {
     "/voorspelling.js": ("voorspelling.js", "text/javascript; charset=utf-8"),
     "/warmte.js": ("warmte.js", "text/javascript; charset=utf-8"),
     "/stromen.js": ("stromen.js", "text/javascript; charset=utf-8"),
+    "/airco.js": ("airco.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -245,6 +247,7 @@ class App:
         self.home = home.DemoHome() if self.demo else (home.Home(ha_token, DATA_DIR) if ha_token else None)
         # Warmte van Stadsverwarming Purmerend (alleen als je inloggegevens invult)
         self.warmte = warmte.Warmte(self, DATA_DIR, VERSION, demo=self.demo)
+        self.airco = airco.Airco(self, DATA_DIR)
         # Weersverwachting: Open-Meteo (7 dagen per uur) en de neerslagradar van Buienradar
         self.weer = weer.Weer(self, demo=self.demo)
 
@@ -453,6 +456,8 @@ def make_handler(app):
                     return self._json(app.advisor.api())
                 if path == "/api/warmte":
                     return self._json(app.warmte.api((q.get("periode") or ["dag"])[0], (q.get("datum") or [None])[0]))
+                if path == "/api/airco":
+                    return self._json(app.airco.api())
                 if path == "/api/warmte/samenvatting":
                     return self._json(app.warmte.samenvatting())
                 if path == "/api/warmte/instellingen":
@@ -510,6 +515,8 @@ def make_handler(app):
                     return self._json(app.advisor.log_toevoegen(body))
                 if path == "/api/warmte/instellingen":
                     return self._json(app.warmte.bewaar(body))
+                if path == "/api/airco/instellingen":
+                    return self._json(app.airco.bewaar(body))
                 if path == "/api/warmte/test":
                     return self._json(app.warmte.test())
                 if path == "/api/thuis/instellingen" and app.home:

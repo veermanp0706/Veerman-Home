@@ -657,11 +657,13 @@ class Warmte(threading.Thread):
         rnd = random.Random(7)
         for terug in range(0, 430):
             d = nu.date() - dt.timedelta(days=terug)
-            dag_temp = 9 - 7 * math.cos((d.timetuple().tm_yday - 20) / 365 * 2 * math.pi) + rnd.uniform(-3, 3)
+            dag_temp = 10 - 8 * math.cos((d.timetuple().tm_yday - 20) / 365 * 2 * math.pi) + rnd.uniform(-3, 3)
+            if d.month in (6, 7, 8) and rnd.random() < 0.25:
+                dag_temp += rnd.uniform(4, 8)   # warme dagen
             uren, temps = [], []
             for h in range(24):
                 ts = int(dt.datetime.combine(d, dt.time(h), TZ).timestamp())
-                t = dag_temp + 2.5 * math.sin((h - 9) / 24 * 2 * math.pi)
+                t = dag_temp + 4 * math.sin((h - 9) / 24 * 2 * math.pi)
                 temps.append((ts, round(t, 1)))
                 if terug == 0 and h > nu.hour:
                     uren.append(0.0)

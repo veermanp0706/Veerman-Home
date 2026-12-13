@@ -1,5 +1,14 @@
 # Wijzigingen
 
+## 1.13.0
+
+- Nieuw: Airco-check op Verwarming → Warmte (ontwerp 15). Wat kosten twee airco’s (woonkamer en slaapkamer) aan koelen, en wat leveren ze op als je er in voor- en najaar mee stookt?
+  - **Koelen:** elk uur van de laatste hele zomer, met de buitentemperatuur uit het archief en je eigen stroom per uur. Per uur eerst je zonne-overschot (gewaardeerd tegen de terugleververgoeding vanaf 2027), dan de batterij, dan het net tegen de prijs van dat uur.
+  - **Verwarmen:** je warmte per uur van SVP, zonder warm kraanwater, naar rato van de kamers. Alleen uren met 2 °C of meer buiten tellen mee, met een rendement dat zakt als het kouder is. Gerekend tegen het warmtetarief van 2027.
+  - **Samen:** het saldo per jaar en de terugverdientijd met jouw offerte.
+  - Onder ‘Aanpassen’: aan/uit en het aandeel van de warmte per kamer, offerte, koelen vanaf, slaapkamer ’s avonds, verwarmen vanaf, SEER, SCOP, warmteprijs en vermogen.
+  - Het is een rekenhulp, geen offerte. Het koelen is een schatting op basis van de buitentemperatuur.
+
 ## 1.12.6
 
 - Morgen, tegel ‘Je schema’: duidelijkere tekst. De tegel vergelijkt het advies met het laatste schema in je logboek.

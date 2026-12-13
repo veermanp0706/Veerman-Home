@@ -447,6 +447,7 @@ function sluitPagina(stil) {
   el.hidden = true;
   el.textContent = "";
   delete el.dataset.warmte;
+  delete el.dataset.airco;
   $("scherm-" + pagina.scherm).classList.remove("met-detail");
   pagina = null;
   if (!stil) tekenThuisTab();
@@ -462,6 +463,7 @@ function tekenPagina() {
   if (!pagina || schuiftNu) return;
   const el = detailEl(pagina.scherm);
   if (pagina.soort === "warmte") { if (!el.dataset.warmte) warmtePagina(el); return; }
+  if (pagina.soort === "airco") { if (!el.dataset.airco) aircoPagina(el); return; }
   const d = thuisData && thuisData.ok ? thuisData : null;
   if (!d) return;
   if (pagina.soort === "kamer") el.innerHTML = kamerPagina(d.klimaat.find((r) => r.id === pagina.id));

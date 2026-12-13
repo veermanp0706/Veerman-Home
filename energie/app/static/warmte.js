@@ -240,7 +240,7 @@ function tekenWarmtePagina(el) {
         ${wPop(d)}
         <div class="legend wrap"><span><i class="sw c-bg-warmte"></i><span>${esc(t("w.titel"))}</span></span><span><i class="lijn-sw c-bg-buiten"></i><span>${esc(t("w.buitentemp"))}</span></span></div>
         <p class="note">${esc(t("w.tik"))}</p></section>`
-    + wRegressie(d.regressie) + wJaren(d.jaren);
+    + wRegressie(d.regressie) + aircoKaart() + wJaren(d.jaren);
 }
 
 function wVolgendeKan(d) {
