@@ -85,6 +85,15 @@ function tekenVoorspelling() {
 
 /* ---------- Band: het advies ---------- */
 
+/** Tegel 'Je schema': wat het advies scheelt tegenover het schema dat nu in je logboek staat.
+    Verschillen onder 5 cent (ook als het advies een fractie duurder uitkomt) heten 'even goed'. */
+function schemaTegel(p) {
+  const sc = schemaTekst(p.schema), v = p.besparing_vs_schema || 0;
+  if (p.gelijk_aan_schema) return vsTegel(t("vs2.je_schema"), t("vs2.schema_zelfde"), t("vs2.schema_zelfde_sub", { schema: sc }));
+  if (v < 0.05) return vsTegel(t("vs2.je_schema"), t("vs2.gelijk"), t("vs2.schema_even_goed", { schema: sc }));
+  return vsTegel(t("vs2.je_schema"), euro2(v), t("vs2.schema_goedkoper", { schema: sc }));
+}
+
 function vsTegel(label, waarde, klein, cls = "") {
   return `<div class="tile"><span>${esc(label)}</span><b class="${cls}">${esc(waarde)}</b>${klein ? `<small>${esc(klein)}</small>` : ""}</div>`;
 }
@@ -128,8 +137,7 @@ function tekenVsBand() {
       vsTegel(t("vs2.scheelt"), euro2(p.besparing_vs_niets), t("vs2.tov_niet")) +
       (p.extra_winst > 0
         ? vsTegel(t("vs3.extra_tegel"), euro2(p.extra_winst), t("vs3.na_slijtage"))
-        : vsTegel(t("vs2.je_schema"), p.gelijk_aan_schema ? t("vs2.gelijk") : euro2(p.besparing_vs_schema),
-          p.gelijk_aan_schema ? schemaTekst(p.schema) : t("vs2.scheelt_schema")));
+        : schemaTegel(p));
   } else {
     const m = d.morgen;
     const dagM = m ? new Date(m.datum + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "short" }).replace(".", "") : null;

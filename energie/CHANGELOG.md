@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.12.6
+
+- Morgen, tegel ‘Je schema’: duidelijkere tekst. De tegel vergelijkt het advies met het laatste schema in je logboek.
+  - Is het advies hetzelfde als je schema, dan staat er ‘Zo laten’.
+  - Scheelt het minder dan 5 cent (ook als het advies een fractie duurder uitkomt), dan staat er ‘≈ gelijk’ en ‘… is even goed: zo laten’. Eerst stond hier een verwarrend ‘− € 0,01 t.o.v. je schema’.
+  - Is het advies echt goedkoper, dan staat er het bedrag met ‘goedkoper dan je schema …’.
+- Het menu ‘Klimaat’ heet nu ‘Verwarming’.
+
 ## 1.12.5
 
 - Weerblok, zonneboog: als de zon onder is, wordt de boog een maanboog (ontwerp 14, B).
