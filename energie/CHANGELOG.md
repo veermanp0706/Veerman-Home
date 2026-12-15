@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.13.1
+
+- Instellingen → Algemeen, SVP-tarieven: de velden staan nu netjes op één lijn. Datum, prijs per GJ en vastrecht zijn even hoog en blijven binnen hun kolom; op de iPhone schoof het datumveld eerst over het volgende veld heen.
+
 ## 1.13.0
 
 - Nieuw: Airco-check op Verwarming → Warmte (ontwerp 15). Wat kosten twee airco’s (woonkamer en slaapkamer) aan koelen, en wat leveren ze op als je er in voor- en najaar mee stookt?

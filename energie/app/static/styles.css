@@ -1463,3 +1463,13 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .as-eenheid.ac-plus { fill: var(--goed-lijn); }
 .ac-voet { margin: 4px 4px 12px; }
 #ac-aanpassen .knop.vol { width: 100%; margin-top: 10px; }
+
+/* 1.13.1 · SVP-tarieven: alle velden even hoog en binnen hun kolom (iOS geeft datumvelden een eigen breedte en hoogte) */
+.svp-tarief { align-items: end; }
+.svp-tarief .veld, .svp-tarief input[type="date"] { height: 40px; min-height: 40px; line-height: normal; padding-top: 0; padding-bottom: 0; }
+.svp-tarief input[type="date"] { -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; text-align: center; }
+.svp-tarief input[type="date"]::-webkit-date-and-time-value { text-align: center; margin: 0; }
+.svp-tarief input[type="date"]::-webkit-calendar-picker-indicator { margin-left: 2px; }
+.svp-tarief .rond.klein { width: 36px; height: 36px; margin-bottom: 2px; }
+.svp-tarief { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 36px; }
+.svp-tarief small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
