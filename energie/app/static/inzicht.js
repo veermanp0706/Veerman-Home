@@ -42,21 +42,14 @@ function tekenInzicht() {
     sl.innerHTML = `<h2>${esc(t("iz.sluip_titel"))}</h2><span class="kaart-rechts">${esc(t("iz.elke_nacht"))}</span>
       <div><b class="iz-w">${s.w} W</b>${trend}</div>
       <p class="note iz-zin">${esc(t("iz.sluip_zin", { kwh: fmtGetal(s.kwh_jaar, 0), euro: izEuro0(s.euro_jaar) }))}</p>
-      ${izSpark(s.nachten.slice(-30))}`;
+      ${izSpark(s.nachten.slice(-30), s.basis)}`;
   } else sl.hidden = true;
   if (ovPagina) tekenOvPagina();
 }
 
-function izSpark(n) {
+function izSpark(n, basis) {
   if (n.length < 2) return "";
-  const W = 300, H = 70, X0 = 40;
-  const ws = n.map((x) => x.w);
-  const a = netteTicks(Math.max(0, Math.min(...ws) - 30), Math.max(...ws) + 20, 2);
-  const y = (v) => 6 + (H - 14) * (1 - (v - a.lo) / (a.hi - a.lo));
-  const ass = a.ticks.map((v) => `<line x1="${X0}" x2="${W}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="as-lijn"/><text x="${X0 - 4}" y="${(y(v) + 3.5).toFixed(1)}" class="as-tekst" text-anchor="end">${fmtGetal(v, 0)} W</text>`).join("");
-  const pts = n.map((x, i) => `${(X0 + (i / (n.length - 1)) * (W - X0)).toFixed(1)},${y(x.w).toFixed(1)}`).join(" ");
-  return `<svg viewBox="0 0 ${W} ${H}" class="iz-spark" role="img" aria-label="${esc(t("iz.sluip_grafiek"))}">${ass}<polyline points="${pts}" class="iz-lijn"/></svg>
-    <div class="iz-rij" style="padding-left:${X0}px"><span>${esc(izDag(n[0].datum))}</span><span>${esc(t("iz.vannacht"))}</span></div>`;
+  return `<p class="note iz-as-uitleg">${esc(t("iz.as_uitleg", { n: n.length }))}</p>` + izGrafiekNachten(n, basis, true);
 }
 
 /* ---------- Pagina's (paneel rechts op de iPad) ---------- */
@@ -128,8 +121,8 @@ function batterijPagina(terug) {
         <p class="note">${esc(t("iz.o_noot", { n: fmtGetal(b.cycli || 0, 0), max: fmtGetal(b.cycli_max, 0) }))}</p></section>`;
 }
 
-function izGrafiekNachten(n, basis) {
-  const W = 320, H = 170, X0 = AS_L, X1 = W - 6, Y0 = 24, Y1 = H - 20;
+function izGrafiekNachten(n, basis, klein) {
+  const W = 320, H = klein ? 120 : 170, X0 = AS_L, X1 = W - 6, Y0 = 24, Y1 = H - 20;
   const a = netteTicks(0, Math.max(...n.map((x) => x.w)) * 1.1, 4);
   const y = (v) => Y1 - ((v - a.lo) / (a.hi - a.lo)) * (Y1 - Y0);
   const g = [`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(t("iz.nachten"))}">`];
@@ -140,7 +133,15 @@ function izGrafiekNachten(n, basis) {
     g.push(`<rect x="${(X0 + i * bw + 0.8).toFixed(1)}" y="${y(x.w).toFixed(1)}" width="${Math.max(1, bw - 1.6).toFixed(1)}" height="${(Y1 - y(x.w)).toFixed(1)}" rx="1.5" class="iz-nacht${i >= n.length - 7 ? " recent" : ""}"/>`);
   });
   if (basis) g.push(`<line x1="${X0}" x2="${X1}" y1="${y(basis).toFixed(1)}" y2="${y(basis).toFixed(1)}" class="iz-basis"/>`);
-  for (const i of [0, Math.floor(n.length / 2), n.length - 1]) g.push(`<text x="${(X0 + i * bw + bw / 2).toFixed(1)}" y="${H - 4}" class="vs-schaal" text-anchor="middle">${esc(izDag(n[i].datum))}</text>`);
+  // x-as: elke nacht een staafje; een streepje en datum bij elke maandag, de laatste staaf is vannacht
+  const xm = (i) => X0 + i * bw + bw / 2;
+  let vorige = -99;
+  n.forEach((x, i) => {
+    if (new Date(x.datum + "T12:00").getDay() !== 1 || xm(i) > X1 - 58 || xm(i) - vorige < 44) return;
+    vorige = xm(i);
+    g.push(`<line x1="${xm(i).toFixed(1)}" x2="${xm(i).toFixed(1)}" y1="${Y1}" y2="${Y1 + 4}" class="as-lijn"/><text x="${xm(i).toFixed(1)}" y="${H - 4}" class="vs-schaal" text-anchor="middle">${esc(izDag(x.datum))}</text>`);
+  });
+  g.push(`<line x1="${X0}" x2="${X1}" y1="${Y1}" y2="${Y1}" class="as-lijn"/><text x="${X1}" y="${H - 4}" class="vs-schaal" text-anchor="end">${esc(t("iz.vannacht"))}</text>`);
   g.push("</svg>");
   return g.join("") + `<div class="legend wrap"><span><i class="sw" style="background:var(--net)"></i><span>${esc(t("iz.l_nacht"))}</span></span>${basis ? `<span><i class="lijn-sw" style="background:var(--inkt)"></i><span>${esc(t("iz.l_basis"))}</span></span>` : ""}</div>`;
 }

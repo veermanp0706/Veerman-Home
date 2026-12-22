@@ -1522,3 +1522,5 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .rh-hulp:focus-visible, .ov-reken:focus-visible, #ov-opbr:focus-visible, #ov-sluip:focus-visible { outline: 2px solid var(--oranje); outline-offset: 2px; }
 #ov-reken.ov-reken { display: flex; flex-direction: row; align-items: center; text-align: left; }
 #ov-reken .stack { align-items: flex-start; text-align: left; }
+
+.iz-as-uitleg { margin: 10px 0 4px; }

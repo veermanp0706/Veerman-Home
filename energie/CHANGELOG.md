@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.16.1
+
+- **Grafiek sluipverbruik duidelijker.** De kaart op Overzicht toont nu staafjes in plaats van een lijn. Elk staafje is één nacht. De x-as heeft een datum bij elke maandag en eindigt bij ‘vannacht’. Boven de grafiek staat in één zin wat je ziet, en eronder een legenda met de lijn voor ‘normaal’. Op de pagina Sluipverbruik staan de datums nu ook per week.
+
 ## 1.16.0
 
 Ontwerp 16: dingen die elke week iets nieuws laten zien.
