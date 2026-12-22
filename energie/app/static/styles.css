@@ -922,7 +922,8 @@ button.schakel[aria-checked="true"] i { left: 23px; }
   #th-tips { grid-area: tips; } #th-zon { grid-area: zon; } #th-ruimtes { grid-area: ruimtes; } #th-energie { grid-area: energie; } #th-licht { grid-area: licht; } #th-fout { grid-area: fout; }
   #th-ruimtes .kamers-mini { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #th-licht .mini-groepen { grid-template-columns: minmax(0, 1fr); }
-  main.ov-grid { grid-template-areas: "fout fout" "stromen periode" "batterij periode" "grafiek grafiek" "dekking dekking"; }
+  main.ov-grid { grid-template-areas: "fout fout" "stromen periode" "batterij periode" "opbr sluip" "grafiek grafiek" "reken reken" "dekking dekking"; }
+  main.ov-grid #ov-opbr { grid-area: opbr; } main.ov-grid #ov-sluip { grid-area: sluip; } main.ov-grid #ov-reken { grid-area: reken; }
   main.ov-grid #fout-nu { grid-area: fout; } main.ov-grid #ov-stromen { grid-area: stromen; } main.ov-grid #ov-batterij { grid-area: batterij; }
   main.ov-grid #ov-periode { grid-area: periode; } main.ov-grid #ov-grafiek { grid-area: grafiek; } main.ov-grid #h-dekking { grid-area: dekking; }
   main.ov-grid #ov-stromen { align-self: stretch; justify-content: center; }
@@ -1493,3 +1494,31 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 /* 1.15.0 · Enphase-logboek: oudere regels ingeklapt */
 .en-meer { display: block; width: 100%; margin-top: 4px; padding: 12px 0 2px; background: none; border: 0; border-top: 1px solid var(--lijn); color: var(--oranje-diep); font: inherit; font-weight: 700; font-size: 14px; text-align: left; cursor: pointer; }
 :root[data-theme="dark"] .en-meer { color: #FFB37A; }
+
+/* 1.16.0 · Batterijteller, sluipverbruik en Rekenhulpen */
+#ov-opbr, #ov-sluip { position: relative; cursor: pointer; }
+.iz-teller { display: block; font: 600 32px var(--getal); font-variant-numeric: tabular-nums; margin: 4px 0 2px; }
+.iz-balk { height: 10px; border-radius: 999px; background: var(--lijn); overflow: hidden; margin: 8px 0 6px; }
+.iz-balk i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--bat), #4FD3A0); }
+.iz-rij { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--stil); margin-bottom: 10px; }
+.iz-w { font: 600 32px var(--getal); font-variant-numeric: tabular-nums; }
+.iz-trend { display: inline-block; margin-left: 8px; vertical-align: 6px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(224, 69, 123, 0.14); color: var(--net-tekst); }
+.iz-trend.goed { background: rgba(24, 148, 107, 0.16); color: var(--bat-tekst); }
+.iz-zin { margin: 4px 0 8px; }
+.iz-spark { width: 100%; height: 70px; display: block; }
+.iz-lijn { fill: none; stroke: var(--net); stroke-width: 2; }
+.iz-staaf { fill: var(--bat); } .iz-staaf.lopend { opacity: 0.55; }
+.iz-nacht { fill: var(--net); opacity: 0.5; } .iz-nacht.recent { opacity: 1; }
+.iz-basis { stroke: var(--inkt); stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0.6; }
+.iz-held-bat { background: linear-gradient(150deg, rgba(24, 148, 107, 0.18), rgba(30, 151, 184, 0.08)); }
+.iz-held-sluip { background: linear-gradient(150deg, rgba(224, 69, 123, 0.16), rgba(117, 99, 214, 0.08)); }
+.ov-reken { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.ov-reken b { font-size: 15px; } .ov-reken small { color: var(--stil); font-size: 12.5px; } .ov-reken .pijl { color: var(--oranje); font-size: 20px; }
+.rh-hulp { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 14px; margin: 0 0 10px; border-radius: 20px; background: var(--glas); border: 1px solid var(--lijn); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.rh-hulp b { font-size: 15px; } .rh-hulp small { color: var(--stil); font-size: 12.5px; line-height: 1.4; margin-top: 2px; }
+.rh-ic { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 19px; flex-shrink: 0; }
+.rh-w { margin-left: auto; max-width: 38%; text-align: right; font-size: 12.5px; font-weight: 700; color: var(--oranje-diep); }
+:root[data-theme="dark"] .rh-w { color: #FFB37A; }
+.rh-hulp:focus-visible, .ov-reken:focus-visible, #ov-opbr:focus-visible, #ov-sluip:focus-visible { outline: 2px solid var(--oranje); outline-offset: 2px; }
+#ov-reken.ov-reken { display: flex; flex-direction: row; align-items: center; text-align: left; }
+#ov-reken .stack { align-items: flex-start; text-align: left; }

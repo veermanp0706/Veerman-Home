@@ -273,3 +273,55 @@ def ai_vergelijking(adv, vandaag=None):
         "correctie": round(correctie, 2), "kalibratie_dagen": len(afw),
         "eigen_schema": adv.schema_op(ai_dagen[-1]),
     }
+
+
+# --- 4. Rekenhulp: een extra batterij ----------------------------------------------------------
+
+def extra_batterij(adv, vandaag=None):
+    """Wat had een tweede, even grote batterij het afgelopen jaar opgeleverd?
+    Beide situaties worden gesimuleerd met je echte verbruik, zon, prijzen en je eigen laadschema
+    (de laadlimiet in procent van de grotere batterij), met de regels van nu én die van 2027."""
+    vandaag = vandaag or dt.datetime.now(TZ).date()
+    eerste = vandaag - dt.timedelta(days=365)
+    laatste = vandaag - dt.timedelta(days=1)
+    uren_nu, dagen = reeks(adv, eerste, laatste)
+    if len(dagen) < 14:
+        return {"status": "te_weinig", "dagen": len(dagen)}
+    uren_27, _ = reeks(adv, eerste, laatste, regels_jaar=2027)
+    keep = set(dagen)
+    uren_27 = [u for u in uren_27 if u["dag"] in keep]
+    cap = adv.app.capacity
+    reserve = adv.cfg["reserve"]
+    prijs = float(adv.cfg.get("batterij_prijs") or 5000)
+
+    def laad_en_limiet(factor):
+        laad, lim = set(), {}
+        for dag in dagen:
+            a, duur, pct = schema_naar(adv.schema_op(dag))
+            s, _ = day_bounds(dag)
+            for h in range(a, a + duur):
+                laad.add(s + h * 3600)
+                lim[s + h * 3600] = cap * factor * pct / 100
+        return laad, lim
+
+    def sim(uren, factor):
+        laad, lim = laad_en_limiet(factor)
+        soc0 = cap * factor * 0.3
+        return adv._simuleer(uren, soc0, laad, lim, reserve, cap=cap * factor, vermogen=3.84 * factor)
+
+    n = len(dagen)
+    per_jaar = lambda k: k / n * 365
+    een_nu, twee_nu = sim(uren_nu, 1), sim(uren_nu, 2)
+    een_27, twee_27 = sim(uren_27, 1), sim(uren_27, 2)
+    winst_nu = per_jaar(een_nu[0] - twee_nu[0])
+    winst_27 = per_jaar(een_27[0] - twee_27[0])
+    extra_cycli = per_jaar(twee_nu[3] - een_nu[3]) / cap if cap else None
+    return {
+        "status": "ok", "dagen": n, "van": dagen[0].isoformat(), "tot": dagen[-1].isoformat(),
+        "capaciteit": cap, "prijs": prijs,
+        "nu": {"een": round(per_jaar(een_nu[0]), 2), "twee": round(per_jaar(twee_nu[0]), 2), "winst": round(winst_nu, 2)},
+        "na_2027": {"een": round(per_jaar(een_27[0]), 2), "twee": round(per_jaar(twee_27[0]), 2), "winst": round(winst_27, 2)},
+        "terug_jaren": round(prijs / winst_27, 1) if winst_27 > 1 else None,
+        "extra_ontladen_kwh": round(per_jaar(twee_nu[3] - een_nu[3])),
+        "extra_cycli": round(extra_cycli) if extra_cycli is not None else None,
+    }

@@ -848,6 +848,27 @@ function balken(rijen, label) {
       <div class="vg-balk"><i class="vg-${r.soort || "ander"}" style="width:${hi > lo ? Math.max(6, ((r.maand - lo) / (hi - lo)) * 100) : 100}%"></i><b>${euro2(r.maand)}</b></div></div>`).join("");
 }
 
+function contractHtml(v, terug) {
+    const c = v.contract;
+    const kop = paginaKop(terug, t("c27.titel"), c && c.status === "ok" ? t("c27.sub", { van: datumKort(c.van), tot: datumKort(c.tot) }) : "");
+    const aannames = `<section class="card list"><h2>${esc(t("c27.aannames"))}</h2>
+        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_tarief"))}</b><small>${esc(t("c27.a_tarief_u"))}</small></span><input id="c27-tarief" type="number" step="0.001" min="0" max="2" inputmode="decimal" value="${c && c.aannames.tarief != null ? c.aannames.tarief : ""}" placeholder="0,000"></label>
+        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_terug"))}</b><small>${esc(t("c27.a_terug_u"))}</small></span><input id="c27-terug" type="number" step="0.001" min="-1" max="2" inputmode="decimal" value="${c && c.aannames.terug != null ? c.aannames.terug : ""}" placeholder="0,000"></label>
+        <p class="note pad-y">${esc(t("c27.a_uitleg"))}</p></section>`;
+    if (!c || c.status !== "ok") return kop + `<p class="card leeg">${esc(t("c27.te_weinig"))}</p>` + aannames;
+    const naam = { dynamisch: t("c27.r_dyn"), dynamisch_zonder: t("c27.r_dyn_zonder"), vast: t("c27.r_vast") };
+    const rijen = c.opties.map((o) => ({ ...o, soort: o.id === c.beste ? "beste" : "" })).sort((a, b) => a.maand - b.maand);
+    return kop +
+      `<section class="card"><div class="row"><h2>${esc(t("c27.per_maand"))}</h2><span class="note">${esc(t("c27.na_2027"))}</span></div>
+        ${balken(rijen, (r) => naam[r.id])}
+        <p class="note">${esc(t("c27.nu_saldering", { bedrag: euro2(c.met_saldering.maand) }))}</p></section>` +
+      `<section class="card"><h2>${esc(t("c27.jouw_jaar"))}</h2><dl class="kv">
+        <dt>${esc(t("c27.zon"))}</dt><dd>${fmtGetal(c.zon_kwh, 0)} kWh</dd><dt>${esc(t("c27.verbruik"))}</dt><dd>${fmtGetal(c.verbruik_kwh, 0)} kWh</dd>
+        <dt>${esc(t("c27.afname"))}</dt><dd>${fmtGetal(c.import_kwh, 0)} kWh</dd><dt>${esc(t("c27.teruglevering"))}</dt><dd>${fmtGetal(c.export_kwh, 0)} kWh</dd>
+        <dt>${esc(t("c27.dagen"))}</dt><dd>${c.dagen}</dd></dl></section>` + aannames +
+      `<section class="card"><h2>${esc(t("vs.hoe"))}</h2><ul class="stappen"><li>${esc(t("c27.hoe1"))}</li><li>${esc(t("c27.hoe2"))}</li><li>${esc(t("c27.hoe3"))}</li><li>${esc(t("c27.hoe4"))}</li></ul></section>`;
+}
+
 function tekenPaPagina() {
   const el = $("pa-detail");
   const v = vergelijking;
@@ -873,24 +894,7 @@ function tekenPaPagina() {
       `<section class="card"><h2>${esc(t("vs.hoe"))}</h2><ul class="stappen">
         <li>${esc(t("vs.hoe1"))}</li><li>${esc(t("vs.hoe2", { kwh: fmtGetal(vs.capaciteit, 0), reserve: vs.reserve }))}</li><li>${esc(t("vs.hoe3"))}</li><li>${esc(t("vs.hoe4"))}</li></ul></section>`;
   } else if (paPagina === "contract") {
-    const c = v.contract;
-    const kop = paginaKop(terug, t("c27.titel"), c && c.status === "ok" ? t("c27.sub", { van: datumKort(c.van), tot: datumKort(c.tot) }) : "");
-    const aannames = `<section class="card list"><h2>${esc(t("c27.aannames"))}</h2>
-        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_tarief"))}</b><small>${esc(t("c27.a_tarief_u"))}</small></span><input id="c27-tarief" type="number" step="0.001" min="0" max="2" inputmode="decimal" value="${c && c.aannames.tarief != null ? c.aannames.tarief : ""}" placeholder="0,000"></label>
-        <label class="keuze rij"><span class="stack"><b>${esc(t("c27.a_terug"))}</b><small>${esc(t("c27.a_terug_u"))}</small></span><input id="c27-terug" type="number" step="0.001" min="-1" max="2" inputmode="decimal" value="${c && c.aannames.terug != null ? c.aannames.terug : ""}" placeholder="0,000"></label>
-        <p class="note pad-y">${esc(t("c27.a_uitleg"))}</p></section>`;
-    if (!c || c.status !== "ok") { el.innerHTML = kop + `<p class="card leeg">${esc(t("c27.te_weinig"))}</p>` + aannames; return; }
-    const naam = { dynamisch: t("c27.r_dyn"), dynamisch_zonder: t("c27.r_dyn_zonder"), vast: t("c27.r_vast") };
-    const rijen = c.opties.map((o) => ({ ...o, soort: o.id === c.beste ? "beste" : "" })).sort((a, b) => a.maand - b.maand);
-    el.innerHTML = kop +
-      `<section class="card"><div class="row"><h2>${esc(t("c27.per_maand"))}</h2><span class="note">${esc(t("c27.na_2027"))}</span></div>
-        ${balken(rijen, (r) => naam[r.id])}
-        <p class="note">${esc(t("c27.nu_saldering", { bedrag: euro2(c.met_saldering.maand) }))}</p></section>` +
-      `<section class="card"><h2>${esc(t("c27.jouw_jaar"))}</h2><dl class="kv">
-        <dt>${esc(t("c27.zon"))}</dt><dd>${fmtGetal(c.zon_kwh, 0)} kWh</dd><dt>${esc(t("c27.verbruik"))}</dt><dd>${fmtGetal(c.verbruik_kwh, 0)} kWh</dd>
-        <dt>${esc(t("c27.afname"))}</dt><dd>${fmtGetal(c.import_kwh, 0)} kWh</dd><dt>${esc(t("c27.teruglevering"))}</dt><dd>${fmtGetal(c.export_kwh, 0)} kWh</dd>
-        <dt>${esc(t("c27.dagen"))}</dt><dd>${c.dagen}</dd></dl></section>` + aannames +
-      `<section class="card"><h2>${esc(t("vs.hoe"))}</h2><ul class="stappen"><li>${esc(t("c27.hoe1"))}</li><li>${esc(t("c27.hoe2"))}</li><li>${esc(t("c27.hoe3"))}</li><li>${esc(t("c27.hoe4"))}</li></ul></section>`;
+    el.innerHTML = contractHtml(v, terug);
   } else if (paPagina === "ai") {
     const ai = v.ai;
     const kop = paginaKop(terug, t("ai.titel"), ai && ai.ai_sinds ? t("en.sinds", { datum: datumKort(ai.ai_sinds) }) : "");

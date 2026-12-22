@@ -1,7 +1,7 @@
 /* Airco-check (Verwarming → Warmte): wat kosten twee airco's aan koelen, en wat leveren ze op als
    je er in voor- en najaar mee stookt? Een kaart op de Warmte-pagina en een eigen pagina. */
 
-let acData = null, acT = 0, acAanpassen = false;
+let acData = null, acT = 0, acAanpassen = false, acHost = null;
 const AC_KLEUR = { woon: "var(--koel-woon)", slaap: "var(--koel-slaap)" };
 const acEuro0 = (v) => (v == null ? "–" : "€ " + fmtGetal(Math.round(Math.abs(v)), 0));
 const acKwh = (v) => (v == null ? "–" : fmtGetal(v, 0) + " kWh");
@@ -150,13 +150,14 @@ function acInstellingen(c) {
 }
 
 function aircoPagina(el) {
+  acHost = el;
   el.dataset.airco = "1";
   wBreedte = Math.max(280, (el.clientWidth || 360) - 2 * 18);
   const d = acData;
-  const kop = paginaKop(t("w.titel"), t("ac.titel"), t("ac.sub"));
+  const kop = paginaKop(t("rh.titel"), t("ac.titel"), t("ac.sub"));
   if (!d) {
     el.innerHTML = kop + `<p class="card leeg">${esc(t("w.laden"))}</p>`;
-    laadAirco().then(() => { if (pagina && pagina.soort === "airco") aircoPagina(el); });
+    laadAirco().then(() => { if (acHost === el && el.dataset.airco) aircoPagina(el); });
     return;
   }
   if (d.fout && !d.koelen && !d.verwarmen) { el.innerHTML = kop + `<p class="card leeg">${esc(d.fout)}</p>`; return; }
@@ -223,19 +224,8 @@ async function acBewaar(el) {
 
 document.addEventListener("click", (e) => {
   const knop = e.target.closest("[data-ac]");
-  if (!knop) return;
+  if (!knop || !acHost) return;
   const a = knop.dataset.ac;
-  if (a === "open") { openPagina("klimaat", "airco"); return; }
-  const el = $("kl-detail");
-  if (a === "aanpassen") { acAanpassen = !acAanpassen; aircoPagina(el); return; }
-  if (a === "bewaar") acBewaar(el);
+  if (a === "aanpassen") { acAanpassen = !acAanpassen; aircoPagina(acHost); return; }
+  if (a === "bewaar") acBewaar(acHost);
 });
-document.addEventListener("keydown", (e) => {
-  const k = e.target.closest && e.target.closest('[data-ac="open"]');
-  if (k && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openPagina("klimaat", "airco"); }
-});
-// ‘Terug’ op de airco-pagina gaat terug naar Warmte, niet naar Verwarming
-$("kl-detail").addEventListener("click", (e) => {
-  if (!pagina || pagina.soort !== "airco") return;
-  if (e.target.closest('[data-a="sluit"]')) { e.stopPropagation(); e.preventDefault(); openPagina("klimaat", "warmte"); }
-}, true);

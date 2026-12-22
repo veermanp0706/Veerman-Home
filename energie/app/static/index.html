@@ -75,6 +75,8 @@
         <div class="axis pad"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
         <div class="legend wrap"><span><i class="sw c-bg-bat"></i><span data-t="ov.laadtoestand">Laadtoestand</span></span><span id="ob-leg-nacht"><i class="sw c-bg-laden"></i><span id="ob-nacht-tekst"></span></span><span class="status" id="b-nacht"></span></div>
       </section>
+      <section class="card tik" id="ov-opbr" role="button" tabindex="0" data-ov="batterij" hidden></section>
+      <section class="card tik" id="ov-sluip" role="button" tabindex="0" data-ov="sluip" hidden></section>
       <section class="card" id="ov-periode" data-t-aria="hist.overzicht" aria-label="Overzicht">
         <div class="segment vier klein" role="group" data-t-aria="hist.periodekiezen" aria-label="Periode kiezen">
           <button type="button" data-periode="dag" aria-pressed="true" data-t="hist.dag">Dag</button>
@@ -127,7 +129,9 @@
         <p class="note" id="h-laadnoot"></p>
       </section>
       <p class="note center breed" id="h-dekking"></p>
+      <button type="button" class="card ov-reken" id="ov-reken" data-ov="rekenhulpen"><span class="stack"><b data-t="rh.titel">Rekenhulpen</b><small data-t="rh.kort">Airco · Extra batterij · Contract</small></span><span class="pijl" aria-hidden="true">›</span></button>
     </main>
+    <section class="detail" id="ov-detail" aria-live="polite" hidden></section>
   </section>
 
   <!-- ENERGIE: VOORSPELLING -->
@@ -380,6 +384,8 @@
         <label class="keuze rij"><span class="stack"><b data-t="inst.m_nietvol">Batterij niet vol</b><small data-t="inst.m_nietvol_uitleg">'s Ochtends, als het nachtladen niet tot 100% kwam</small></span><input type="checkbox" class="schakel" data-melding="nietvol"></label>
         <label class="keuze rij"><span class="stack"><b data-t="inst.m_storing">Storing in het systeem</b><small data-t="inst.m_storing_uitleg">Omvormer, batterij of gateway; niet bij slapende omvormers</small></span><input type="checkbox" class="schakel" data-melding="storing"></label>
         <label class="keuze rij"><span class="stack"><b data-t="inst.m_token">Token verloopt bijna</b><small data-t="inst.m_token_uitleg">30 en 7 dagen van tevoren</small></span><input type="checkbox" class="schakel" data-melding="token"></label>
+        <label class="keuze rij"><span class="stack"><b data-t="inst.m_week">Weekbericht</b><small data-t="inst.m_week_uitleg">Zondag om 19:00 je week in één bericht</small></span><input type="checkbox" class="schakel" data-melding="week"></label>
+        <label class="keuze rij"><span class="stack"><b data-t="inst.m_sluip">Sluipverbruik hoger</b><small data-t="inst.m_sluip_uitleg">Als het een week lang 25 W of meer boven normaal ligt</small></span><input type="checkbox" class="schakel" data-melding="sluip"></label>
         <div class="keuze rij"><span class="note" id="m-test-tekst" data-t="inst.m_gedeeld">Deze instellingen gelden voor alle apparaten.</span><button type="button" class="knop" id="m-test" data-t="inst.m_test">Test</button></div>
       </section>
 
@@ -489,6 +495,7 @@
 <script src="voorspelling.js"></script>
 <script src="warmte.js"></script>
 <script src="airco.js"></script>
+<script src="inzicht.js"></script>
 <script src="thuis.js"></script>
 </body>
 </html>

@@ -26,6 +26,7 @@ from timeutil import TZ, day_bounds, hhmm
 log = logging.getLogger("advies")
 
 LAADVERMOGEN = 3.84      # kW, IQ Battery 5P
+LAADVERMOGEN_STD = LAADVERMOGEN
 RENDEMENT = 0.95         # per richting (laden en ontladen), samen ongeveer 90%
 PR = 0.85                # verhouding opbrengst / instraling x vermogen, voor bijstellen
 MARGE = 0.02             # euro per kWh: zoveel moet laden van het net minstens opleveren
@@ -369,10 +370,12 @@ class Advisor(threading.Thread):
 
     # --- simulatie ---------------------------------------------------------------------
 
-    def _simuleer(self, uren, soc0, laad_uren, limiet_kwh, reserve=None):
+    def _simuleer(self, uren, soc0, laad_uren, limiet_kwh, reserve=None, cap=None, vermogen=None):
         """Zelfverbruik met (optioneel) laden van het net in laad_uren tot limiet_kwh.
-        Geeft de kosten in euro, de eindlading en de energie uit het net voor de batterij."""
-        cap = self.app.capacity
+        Geeft de kosten in euro, de eindlading en de energie uit het net voor de batterij.
+        cap en vermogen: voor de rekenhulp ‘Extra batterij’ (standaard: de eigen batterij)."""
+        cap = cap or self.app.capacity
+        LAADVERMOGEN = vermogen or LAADVERMOGEN_STD
         res = cap * (self.cfg["reserve"] if reserve is None else reserve) / 100
         per_uur = isinstance(limiet_kwh, dict)
         soc, kosten, net_laden, ontladen_waarde, ontladen = soc0, 0.0, 0.0, 0.0, 0.0

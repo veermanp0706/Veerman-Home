@@ -1,5 +1,18 @@
 # Wijzigingen
 
+## 1.16.0
+
+Ontwerp 16: dingen die elke week iets nieuws laten zien.
+
+- **Wat de batterij opleverde.** Een nieuwe kaart op Stroom → Overzicht: de opbrengst sinds de eerste gegevens, met een balk naar de aanschafprijs en de terugverdientijd op het tempo van de laatste 12 maanden. Daaronder deze maand, de afgelopen 12 maanden en het aantal cycli. Tik voor de opbrengst per maand en hoe het bedrag is opgebouwd.
+- **Sluipverbruik.** Een nieuwe kaart op Overzicht: het laagste huisverbruik per nacht (00:00–05:00), wat dat per jaar kost en de trend over 30 nachten. Alleen nachten die de app zelf per kwartier mat tellen mee (uurgemiddelden uit Home Assistant alleen als er nog te weinig eigen nachten zijn). Ligt het duidelijk hoger of lager dan normaal, dan zie je sinds wanneer. Tik voor alle nachten, de kosten en een tip om te zoeken wat het is.
+- **Weekbericht.** Op zondag om 19:00 een pushmelding met je stroomkosten, het verschil met vorige week, de batterij, de zon, de warmte, de duurste dag en het sluipverbruik.
+- **Melding ‘Sluipverbruik hoger’.** Komt als je basisverbruik een week lang 25 W of meer boven normaal ligt. Beide meldingen staan bij Instellingen → Algemeen → Meldingen.
+- **Rekenhulpen.** Onderaan Overzicht, met:
+  - de **Airco-check** (verhuisd van de Warmte-pagina);
+  - **Extra batterij** (nieuw): wat een tweede, even grote batterij het afgelopen jaar had opgeleverd, met de regels van nu en die van 2027, plus de terugverdientijd;
+  - **Contract vergelijken**: dezelfde som als ‘Na 1 januari 2027’ op Morgen.
+
 ## 1.15.1
 
 - **Database groeit niet meer hard.** Metingen per minuut bewaart de app nu 90 dagen. Daarna vat hij ze elke nacht om 03:40 samen per kwartier: 96 regels per dag in plaats van 1.440.

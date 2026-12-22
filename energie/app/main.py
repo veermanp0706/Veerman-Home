@@ -11,6 +11,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import airco
+import inzicht
+import vergelijk
 import p1
 import calc
 import diagnose
@@ -31,7 +33,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.15.1"
+VERSION = "1.16.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -69,6 +71,7 @@ STATIC = {
     "/warmte.js": ("warmte.js", "text/javascript; charset=utf-8"),
     "/stromen.js": ("stromen.js", "text/javascript; charset=utf-8"),
     "/airco.js": ("airco.js", "text/javascript; charset=utf-8"),
+    "/inzicht.js": ("inzicht.js", "text/javascript; charset=utf-8"),
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/manifest.json": ("manifest.json", "application/manifest+json"),
     "/icon.svg": ("icon.svg", "image/svg+xml"),
@@ -252,6 +255,7 @@ class App:
         # Warmte van Stadsverwarming Purmerend (alleen als je inloggegevens invult)
         self.warmte = warmte.Warmte(self, DATA_DIR, VERSION, demo=self.demo)
         self.airco = airco.Airco(self, DATA_DIR)
+        self.inzicht = inzicht.Inzicht(self)
         # Weersverwachting: Open-Meteo (7 dagen per uur) en de neerslagradar van Buienradar
         self.weer = weer.Weer(self, demo=self.demo)
 
@@ -491,6 +495,14 @@ def make_handler(app):
                     return self._json(app.warmte.api((q.get("periode") or ["dag"])[0], (q.get("datum") or [None])[0]))
                 if path == "/api/stroomkosten":
                     return self._json(app.api_stroomkosten())
+                if path == "/api/inzicht/batterij":
+                    return self._json(app.inzicht.batterij())
+                if path == "/api/inzicht/sluip":
+                    return self._json(app.inzicht.sluip())
+                if path == "/api/rekenhulp/batterij":
+                    if not app.advisor:
+                        return self._json({"status": "geen_gateway"})
+                    return self._json(app.inzicht._bewaard("extra_bat", lambda: vergelijk.extra_batterij(app.advisor), 6 * 3600))
                 if path == "/api/airco":
                     return self._json(app.airco.api())
                 if path == "/api/warmte/samenvatting":
@@ -553,6 +565,7 @@ def make_handler(app):
                 if path == "/api/stroomkosten":
                     app.tariffs.vast_mee = bool((body or {}).get("mee"))
                     app.store.meta("vaste_kosten_mee", "1" if app.tariffs.vast_mee else "0")
+                    app.inzicht.wis()
                     return self._json(app.api_stroomkosten())
                 if path == "/api/airco/instellingen":
                     return self._json(app.airco.bewaar(body))

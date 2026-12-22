@@ -15,7 +15,7 @@ from timeutil import TZ, day_bounds
 
 log = logging.getLogger("meldingen")
 
-STANDAARD = {"doel": None, "taal": "nl", "advies": True, "negatief": True, "morgen": False, "nietvol": True, "storing": True, "token": True}
+STANDAARD = {"doel": None, "taal": "nl", "advies": True, "negatief": True, "morgen": False, "nietvol": True, "storing": True, "token": True, "week": True, "sluip": True}
 LAGE_PRIJS = 0.05  # all-in per kWh; daaronder (of een negatieve beursprijs) volgt een melding
 
 TEKST = {
@@ -33,6 +33,18 @@ TEKST = {
         "advies_titel": "Advies voor vannacht",
         "advies_laden": "Laad {van}–{tot} tot {limiet}% (nu: {schema}). Scheelt ongeveer € {euro}.",
         "advies_niet": "Vannacht niet van het net laden (nu: {schema}). Scheelt ongeveer € {euro}.",
+        "week_titel": "Je week: € {kosten} aan stroom",
+        "week_vorige_min": "€ {bedrag} minder dan vorige week.",
+        "week_vorige_meer": "€ {bedrag} meer dan vorige week.",
+        "week_bat": "Batterij leverde € {bedrag} op",
+        "week_zon": "zon {kwh} kWh.",
+        "week_warmte": "Warmte {gj} GJ (€ {euro}).",
+        "week_duurste": "Duurste dag: {dag}.",
+        "week_sluip": "Sluipverbruik {w} W {richting} dan normaal.",
+        "hoger": "hoger", "lager": "lager",
+        "dagen": ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"],
+        "sluip_titel": "Sluipverbruik hoger",
+        "sluip": "Je huis gebruikt ’s nachts sinds {datum} zo’n {w} W meer dan normaal: ongeveer € {euro} per jaar.",
         "test_titel": "Testmelding",
         "test": "Meldingen van Veerman Home werken.",
     },
@@ -50,6 +62,18 @@ TEKST = {
         "advies_titel": "Advice for tonight",
         "advies_laden": "Charge {van}–{tot} to {limiet}% (now: {schema}). Saves about € {euro}.",
         "advies_niet": "Don't charge from the grid tonight (now: {schema}). Saves about € {euro}.",
+        "week_titel": "Your week: € {kosten} on electricity",
+        "week_vorige_min": "€ {bedrag} less than last week.",
+        "week_vorige_meer": "€ {bedrag} more than last week.",
+        "week_bat": "Battery earned € {bedrag}",
+        "week_zon": "solar {kwh} kWh.",
+        "week_warmte": "Heat {gj} GJ (€ {euro}).",
+        "week_duurste": "Most expensive day: {dag}.",
+        "week_sluip": "Standby use {w} W {richting} than usual.",
+        "hoger": "higher", "lager": "lower",
+        "dagen": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+        "sluip_titel": "Standby use higher",
+        "sluip": "Since {datum} your home uses about {w} W more at night than usual: roughly € {euro} a year.",
         "test_titel": "Test notification",
         "test": "Notifications from Veerman Home work.",
     },
@@ -236,6 +260,41 @@ class Notifier(threading.Thread):
             vol_ts, max_soc = self.app.store.first_soc_at_least(s, s + 9 * 3600, 99)
             if vol_ts is None and max_soc is not None:
                 self._eenmalig("nietvol:" + nu.date().isoformat(), t["nietvol_titel"], t["nietvol"].format(pct=round(max_soc)))
+
+        # Weekbericht: zondag vanaf 19:00
+        inz = getattr(self.app, "inzicht", None)
+        if inz and self.cfg.get("week") and nu.weekday() == 6 and nu.hour >= 19:
+            maandag = nu.date() - dt.timedelta(days=6)
+            sleutel = "week:" + maandag.isoformat()
+            if sleutel not in self.verstuurd:
+                w = inz.week(maandag)
+            if sleutel not in self.verstuurd and w["heeft_data"]:
+                e2 = lambda v: f"{abs(v):.2f}".replace(".", ",") if self.cfg.get("taal") == "nl" else f"{abs(v):.2f}"
+                delen = []
+                if w["vorige"] is not None:
+                    v = w["kosten"] - w["vorige"]
+                    delen.append(t["week_vorige_min" if v < 0 else "week_vorige_meer"].format(bedrag=e2(v)))
+                bz = []
+                if w["batterij"] is not None:
+                    bz.append(t["week_bat"].format(bedrag=e2(w["batterij"])))
+                bz.append(t["week_zon"].format(kwh=str(round(w["zon_kwh"])).replace(".", ",")))
+                delen.append(", ".join(bz))
+                if w["warmte"]:
+                    delen.append(t["week_warmte"].format(gj=f"{w['warmte']['gj']:.1f}".replace(".", ","), euro=round(w["warmte"]["euro"])))
+                if w["duurste"]:
+                    delen.append(t["week_duurste"].format(dag=t["dagen"][dt.date.fromisoformat(w["duurste"]).weekday()]))
+                if w["sluip_trend"]:
+                    delen.append(t["week_sluip"].format(w=abs(w["sluip_trend"]), richting=t["hoger" if w["sluip_trend"] > 0 else "lager"]))
+                self._eenmalig(sleutel, t["week_titel"].format(kosten=e2(w["kosten"])), " ".join(delen))
+
+        # Sluipverbruik: een week lang duidelijk hoger dan normaal
+        if inz and self.cfg.get("sluip") and 8 <= nu.hour < 21:
+            sl = inz.sluip()
+            if sl.get("status") == "ok" and (sl.get("trend") or 0) >= 25 and sl.get("sinds"):
+                if (nu.date() - dt.date.fromisoformat(sl["sinds"])).days >= 7:
+                    d = dt.date.fromisoformat(sl["sinds"])
+                    self._eenmalig("sluip:" + sl["sinds"], t["sluip_titel"],
+                                   t["sluip"].format(datum=f"{d.day}-{d.month}", w=sl["trend"], euro=sl["euro_trend_jaar"]))
 
         # Storingen en token: uit de systeemstatus
         status = self.app.system.get()
