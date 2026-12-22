@@ -72,7 +72,7 @@ def hour_detail(h, price, tariffs, day):
     p = tariffs.import_price(price)
     t = tariffs.export_value(price, day)
     e["has_price"] = True
-    e["cost"] = e["import"] * p - e["export"] * t
+    e["cost"] = e["import"] * p - e["export"] * t + tariffs.vast_uur()
     e["batt_value_out"] = e["batt_house"] * p + e["batt_out_grid"] * t
     e["batt_cost_in"] = e["batt_in_pv"] * t + e["batt_in_grid"] * p
     return e

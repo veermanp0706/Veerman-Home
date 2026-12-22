@@ -1,8 +1,11 @@
 """Opslag in SQLite: gemiddelden per minuut en prijzen per uur."""
 
+import datetime as dt
 import sqlite3
 import threading
 import time
+
+from timeutil import TZ
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS minute (
@@ -62,6 +65,62 @@ def hour_from_kwh(pv, load, imp, exp, b_in, b_out):
         "pv_house": pv_house * WM, "batt_house": batt_house * WM, "batt_in_pv": batt_in_pv * WM,
         "minutes": 60,
     }
+
+
+GAT_DREMPEL = 0.2   # kWh per dag; kleinere verschillen met Home Assistant laten we liggen
+GAT_SLEUTELS = (("import", 2, 1), ("export", 3, -1), ("pv", 0, 1))  # sleutel, plek in de rij uit Home Assistant, teken voor het huisverbruik
+
+
+def vul_gaten(out, uit_ha):
+    """Energie die de app niet zag, alsnog meetellen.
+
+    Lag de app (of heel Home Assistant) een tijd stil, dan mist de app die uren. De tellers van
+    Enphase lopen gewoon door: Home Assistant zet de energie van zo'n stilstand in het eerste uur
+    daarna. Op uren waar de app zelf mat, gaan de eigen metingen voor, en dan raakte die energie
+    zoek. Daarom vergelijken we per dag het totaal met Home Assistant. Is er meer dan
+    GAT_DREMPEL verschil én waren er uren zonder (volledige) eigen meting, dan verdelen we het
+    verschil over die uren, naar rato van de gemiste minuten. Zonder gaten laten we alles staan:
+    dan is een verschil geen gemiste energie."""
+    if not uit_ha:
+        return
+    dagen = {}
+    for ts in uit_ha:
+        dagen.setdefault(dt.datetime.fromtimestamp(ts, TZ).date(), []).append(ts)
+    for dag, ha_uren in dagen.items():
+        if len(ha_uren) < 20:
+            continue  # Home Assistant heeft deze dag niet volledig
+        begin = int(dt.datetime.combine(dag, dt.time(), TZ).timestamp())
+        eind = int(dt.datetime.combine(dag + dt.timedelta(days=1), dt.time(), TZ).timestamp())
+        uren = range(begin, eind, 3600)
+        if begin > time.time() - 3 * 3600 or eind > time.time():
+            continue  # vandaag: Home Assistant loopt nog achter
+        gaten = {}
+        for ts in uren:
+            e = out.get(ts)
+            mist = 60 - min(60, (e or {}).get("minutes") or 0)
+            if mist >= 5:
+                gaten[ts] = mist
+        if not gaten:
+            continue
+        totaal_gemist = sum(gaten.values())
+        for sleutel, i, teken in GAT_SLEUTELS:
+            ha = sum((uit_ha[ts][i] or 0.0) for ts in ha_uren)
+            eigen = sum((out[ts][sleutel] or 0.0) / WM for ts in uren if ts in out)
+            verschil = ha - eigen
+            if verschil <= GAT_DREMPEL:
+                continue
+            for ts, mist in gaten.items():
+                e = out.get(ts)
+                if e is None:
+                    e = out[ts] = {k: 0.0 for k in ("load", "pv", "import", "export", "batt_out", "batt_in",
+                                                    "pv_house", "batt_house", "batt_in_pv")}
+                    e["minutes"] = 0
+                extra = verschil * mist / totaal_gemist * WM
+                e[sleutel] = (e[sleutel] or 0.0) + extra
+                # het huis verbruikte wat er extra binnenkwam (de batterij laten we zoals gemeten)
+                e["load"] = max(0.0, (e["load"] or 0.0) + teken * extra)
+                if sleutel == "pv":
+                    e["pv_house"] = (e["pv_house"] or 0.0) + extra
 
 
 SCHRIJF_ELKE = 600  # metingen per minuut eens per 10 minuten in één keer naar de SD-kaart
@@ -172,6 +231,7 @@ class Storage:
             if eigen and (eigen["minutes"] or 0) >= EIGEN_MIN:
                 continue
             out[ts] = hour_from_kwh(*waarden)
+        vul_gaten(out, uit_ha)
         return dict(sorted(out.items()))
 
     def quarterly(self, start, end):

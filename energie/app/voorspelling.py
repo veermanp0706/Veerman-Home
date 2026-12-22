@@ -263,8 +263,9 @@ def bouw(adv):
         if not uren:
             return None
         verw = [u for u in uren if u["bron"] == "verwacht"]
-        kosten = sum((u["net"] or 0) * u["allin"] for u in verw if u["allin"] is not None)
-        betaald = sum((u["net"] or 0) * u["allin"] for u in uren if u["bron"] == "gemeten" and u["allin"] is not None)
+        vast = app.tariffs.vast_uur()
+        kosten = sum((u["net"] or 0) * u["allin"] + vast for u in verw if u["allin"] is not None)
+        betaald = sum((u["net"] or 0) * u["allin"] + vast for u in uren if u["bron"] == "gemeten" and u["allin"] is not None)
         laaduren = [u for u in uren if u["laden"]]
         return {
             "datum": d.isoformat(),

@@ -108,7 +108,7 @@ def day_totals(store, tariffs, day, extra_rows=()):
         if epex is None:
             missing += 1
             continue
-        cost += e["import"] * tariffs.import_price(epex) - e["export"] * tariffs.export_value(epex, day)
+        cost += e["import"] * tariffs.import_price(epex) - e["export"] * tariffs.export_value(epex, day) + tariffs.vast_uur()
     return {
         "verbruik_kwh": round(tot["load"], 3),
         "opgewekt_kwh": round(tot["pv"], 3),

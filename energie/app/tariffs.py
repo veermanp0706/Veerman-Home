@@ -18,6 +18,11 @@ class Tariffs:
             + float(opts.get("netbeheer_dag", 1.309704))
             - float(opts.get("vermindering_eb_dag", 1.723173))
         )
+        self.vast_mee = False  # vaste kosten en vermindering energiebelasting meetellen in de bedragen (instelling in de app)
+
+    def vast_uur(self):
+        """Vaste kosten per uur als die meetellen, anders 0. Negatief betekent: de korting is groter dan de kosten."""
+        return self.fixed_day / 24 if self.vast_mee else 0.0
 
     def import_price(self, epex):
         """All-in prijs per afgenomen kWh."""

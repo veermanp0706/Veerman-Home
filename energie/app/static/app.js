@@ -608,6 +608,7 @@ function tekenAdvies() { if (typeof tekenVoorspelling === "function") tekenVoors
 function vulAdviesInstellingen() {
   const c = advies && advies.instellingen;
   vulEnphase();
+  vulVasteKosten();
   vulVastTarief();
   if (!c) return;
   $("ai-kwp").value = c.kwp;
@@ -618,6 +619,24 @@ function vulAdviesInstellingen() {
   $("sl-drempel").value = c.extra_drempel ?? 0.25;
   toonSlijtage();
 }
+
+// Vaste kosten meetellen in de bedragen (zoals Mijn Vattenfall)
+async function vulVasteKosten() {
+  try {
+    const v = await haal("api/stroomkosten");
+    $("vk-mee").checked = !!v.mee;
+    $("vk-uitleg").textContent = t("vk.uitleg", {
+      dag: euro(v.per_dag, 2), levering: euro(v.levering, 2), netbeheer: euro(v.netbeheer, 2), korting: euro(v.vermindering, 2),
+    });
+  } catch (e) { /* laat staan */ }
+}
+$("vk-mee").addEventListener("change", async (e) => {
+  try {
+    await fetch("api/stroomkosten", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mee: e.target.checked }) });
+  } catch (err) { /* volgende keer opnieuw */ }
+  vulVasteKosten();
+  if (typeof verversNu === "function") verversNu();
+});
 
 function toonSlijtage() {
   const cap = (advies && advies.plan && advies.plan.capaciteit) || 5;

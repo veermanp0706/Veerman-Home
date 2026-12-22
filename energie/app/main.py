@@ -30,7 +30,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.13.1"
+VERSION = "1.14.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -206,6 +206,7 @@ class App:
         self.capacity = float(self.opts.get("accu_kwh", 5.0)) or 5.0
         self.store_path = os.path.join(DATA_DIR, "energie.db")
         self.store = Storage(self.store_path)
+        self.tariffs.vast_mee = self.store.meta("vaste_kosten_mee") == "1"
         self.version = VERSION
         host = (self.opts.get("gateway_host") or "").strip()
         token = (self.opts.get("gateway_token") or "").strip()
@@ -266,6 +267,16 @@ class App:
         self.warmte.start()
 
     # --- API ---------------------------------------------------------------
+
+    def api_stroomkosten(self):
+        o, t = self.opts, self.tariffs
+        return {
+            "mee": t.vast_mee,
+            "per_dag": round(t.fixed_day, 4),
+            "levering": round(float(o.get("vaste_leveringskosten_dag", 0.196915)), 4),
+            "netbeheer": round(float(o.get("netbeheer_dag", 1.309704)), 4),
+            "vermindering": round(float(o.get("vermindering_eb_dag", 1.723173)), 4),
+        }
 
     def api_now(self):
         now = time.time()
@@ -456,6 +467,8 @@ def make_handler(app):
                     return self._json(app.advisor.api())
                 if path == "/api/warmte":
                     return self._json(app.warmte.api((q.get("periode") or ["dag"])[0], (q.get("datum") or [None])[0]))
+                if path == "/api/stroomkosten":
+                    return self._json(app.api_stroomkosten())
                 if path == "/api/airco":
                     return self._json(app.airco.api())
                 if path == "/api/warmte/samenvatting":
@@ -515,6 +528,10 @@ def make_handler(app):
                     return self._json(app.advisor.log_toevoegen(body))
                 if path == "/api/warmte/instellingen":
                     return self._json(app.warmte.bewaar(body))
+                if path == "/api/stroomkosten":
+                    app.tariffs.vast_mee = bool((body or {}).get("mee"))
+                    app.store.meta("vaste_kosten_mee", "1" if app.tariffs.vast_mee else "0")
+                    return self._json(app.api_stroomkosten())
                 if path == "/api/airco/instellingen":
                     return self._json(app.airco.bewaar(body))
                 if path == "/api/warmte/test":

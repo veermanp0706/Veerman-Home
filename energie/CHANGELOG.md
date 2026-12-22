@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.14.0
+
+- **Gemiste energie aangevuld.** Lag de app of heel Home Assistant een tijd stil (bijvoorbeeld bij een lange herstart), dan miste de app die kWh. De Enphase-tellers lopen gewoon door, en Home Assistant zet de energie van zo’n stilstand in het eerste uur daarna.
+  - De app vergelijkt nu per dag zijn afname, teruglevering en opwek met Home Assistant.
+  - Is er meer dan 0,2 kWh verschil én waren er uren zonder (volledige) meting, dan telt hij het verschil alsnog mee, verdeeld over die uren.
+  - Dagen zonder gaten blijven ongemoeid.
+- **Nieuwe instelling (Instellingen → Stroom → Stroomkosten): ‘Vaste kosten meetellen’.** Telt de vaste leveringskosten, netbeheer en de vermindering energiebelasting per dag mee in alle bedragen (Overzicht, Historie, Vandaag en Morgen), zodat ze gelijk lopen met Mijn Vattenfall. Standaard uit.
+
 ## 1.13.1
 
 - Instellingen → Algemeen, SVP-tarieven: de velden staan nu netjes op één lijn. Datum, prijs per GJ en vastrecht zijn even hoog en blijven binnen hun kolom; op de iPhone schoof het datumveld eerst over het volgende veld heen.
