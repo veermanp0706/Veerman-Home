@@ -210,3 +210,71 @@ class Inzicht:
             "warmte": warmte,
             "sluip_trend": sl.get("trend") if sl.get("status") == "ok" and sl.get("trend") and abs(sl["trend"]) >= 25 else None,
         }
+
+    # --- 4. Deze week en warmte (tab Inzicht) ----------------------------------------------
+
+    def deze_week(self):
+        vandaag = dt.datetime.now(TZ).date()
+        maandag = vandaag - dt.timedelta(days=vandaag.weekday())
+        return self._bewaard("deze_week", lambda: self._deze_week(maandag, vandaag), 600)
+
+    def _deze_week(self, maandag, vandaag):
+        w = self.week(maandag)
+        # eerlijk vergelijken: vorige week tot en met dezelfde weekdag (en hetzelfde uur)
+        app = self.app
+        nu = dt.datetime.now(TZ)
+        eind_vorig = nu - dt.timedelta(days=7)
+        det = history.collect(app.store, app.tariffs, maandag - dt.timedelta(days=7), vandaag - dt.timedelta(days=6))
+        vorige = sum(e.get("cost", 0.0) for ts, e in det.items() if ts < eind_vorig.timestamp())
+        w["vorige"] = round(vorige, 2) if det else None
+        w["dagen"] = (vandaag - maandag).days + 1
+        return w
+
+    def warmte(self):
+        return self._bewaard("warmte", self._warmte, 3600)
+
+    def _warmte(self):
+        w = getattr(self.app, "warmte", None)
+        if not w or getattr(w, "db", None) is None or not (w.ingesteld() or w.demo):
+            return {"status": "geen"}
+        import warmte as wm
+        vandaag = dt.datetime.now(TZ).date()
+        out = {"status": "ok"}
+        # Stookjaar tot nu (SVP: 1 maart tot 1 maart), tegen vorig jaar bij hetzelfde weer
+        begin = wm.stookjaar_begin(vandaag)
+        nu = w._per_dag(begin, vandaag)                      # t/m gisteren: hele dagen
+        vorig_begin = begin.replace(year=begin.year - 1)
+        vorig_eind = vandaag.replace(year=vandaag.year - 1) if not (vandaag.month == 2 and vandaag.day == 29) else vandaag - dt.timedelta(days=366)
+        vorig = w._per_dag(vorig_begin, vorig_eind)
+        gj_nu = sum(v[0] for v in nu.values())
+        out["stookjaar"] = {"van": begin.isoformat(), "gj": round(gj_nu, 3), "dagen": len(nu)}
+        gd = lambda t: max(0.0, 18.0 - t)
+        pts = [(gd(t), g) for g, t in vorig.values() if t is not None]
+        nu_t = [(gd(t), g) for g, t in nu.values() if t is not None]
+        verwacht_dagen = (vorig_eind - vorig_begin).days
+        if len(pts) >= max(60, 0.8 * verwacht_dagen) and len(nu_t) >= 0.8 * len(nu) and len(nu) >= 30:
+            # vorig jaar: warmte per dag = vast deel (warm water) + per graaddag; dat rekenen we door met het weer van nu
+            n = len(pts)
+            mx, my = sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
+            sxx = sum((p[0] - mx) ** 2 for p in pts)
+            if sxx > 1:
+                b = sum((p[0] - mx) * (p[1] - my) for p in pts) / sxx
+                a = my - b * mx
+                verwacht = sum(a + b * x for x, _ in nu_t)
+                echt = sum(g for _, g in nu_t)
+                if verwacht > 0.5:
+                    out["stookjaar"]["verschil_pct"] = round((echt - verwacht) / verwacht * 100)
+                    out["stookjaar"]["vorig_gj"] = round(sum(v[0] for v in vorig.values()), 3)
+        # Wat de tarieven van volgend jaar kosten bij het verbruik van de afgelopen 12 maanden
+        tarieven = w.cfg.get("tarieven") or []
+        later = [x for x in tarieven if x["vanaf"] > vandaag.isoformat()]
+        if later:
+            nieuw, oud = later[0], w.tarief_op(vandaag)
+            jaar = w._per_dag(vandaag - dt.timedelta(days=365), vandaag)
+            gj_jaar = sum(v[0] for v in jaar.values())
+            if len(jaar) >= 300 and oud.get("prijs_gj"):
+                extra = gj_jaar * (nieuw["prijs_gj"] - oud["prijs_gj"]) + 365 * (nieuw["vast_dag"] - oud["vast_dag"])
+                out["nieuw_tarief"] = {"vanaf": nieuw["vanaf"], "extra_jaar": round(extra), "gj_jaar": round(gj_jaar, 3),
+                                       "pct_gj": round((nieuw["prijs_gj"] / oud["prijs_gj"] - 1) * 100, 1),
+                                       "kosten_jaar": round(gj_jaar * nieuw["prijs_gj"] + 365 * nieuw["vast_dag"])}
+        return out

@@ -1,7 +1,6 @@
-/* Stroom → Overzicht: wat de batterij opleverde, sluipverbruik en de Rekenhulpen (ontwerp 16). */
+/* Tab Inzicht: deze week, batterijopbrengst, sluipverbruik, warmte en de Rekenhulpen (ontwerp 16 en 17). */
 
-let izBat = null, izSluip = null, izExtra = null, izT = 0, ovPagina = null;
-const OV_OUDER = { airco: "rekenhulpen", extra: "rekenhulpen", contract: "rekenhulpen" };
+let izBat = null, izSluip = null, izExtra = null, izWeek = null, izWarmte = null, izT = 0, ovPagina = null;
 const izEuro0 = (v) => "€ " + fmtGetal(Math.round(Math.abs(v || 0)), 0);
 // met teken: − € 10 bij een negatief bedrag (izEuro0 laat het teken weg, voor bedragen die altijd positief bedoeld zijn)
 const izEuroT = (v, plus = false) => (Math.round(v || 0) < 0 ? "− " : plus && Math.round(v || 0) > 0 ? "+ " : "") + izEuro0(v);
@@ -11,7 +10,8 @@ const izDag = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(locale(), 
 async function laadInzicht(vers = false) {
   if (!vers && izBat && Date.now() - izT < 10 * 60 * 1000) return;
   try {
-    [izBat, izSluip] = await Promise.all([haal("api/inzicht/batterij"), haal("api/inzicht/sluip")]);
+    [izBat, izSluip, izWeek, izWarmte] = await Promise.all([haal("api/inzicht/batterij"), haal("api/inzicht/sluip"),
+      haal("api/inzicht/week").catch(() => null), haal("api/inzicht/warmte").catch(() => null)]);
     izT = Date.now();
   } catch (e) { /* volgende keer */ }
   tekenInzicht();
@@ -19,34 +19,109 @@ async function laadInzicht(vers = false) {
 
 /* ---------- Kaarten op Overzicht ---------- */
 
+function inzichtGetoond() {
+  if (ovPagina) sluitOvPagina();
+  laadInzicht();
+  tekenReken();
+  if (!acData && typeof laadAirco === "function") laadAirco().then(tekenReken);
+  if (!izExtra) haal("api/rekenhulp/batterij").then((d) => { izExtra = d; tekenReken(); }).catch(() => {});
+  if (!vergelijking) laadVergelijking().then(tekenReken);
+}
+
+const izTegel = (label, groot, klein, pil = "", pilKlasse = "", grootKlasse = "") =>
+  `<span class="iz-label">${esc(label)}</span><b class="iz-groot ${grootKlasse}">${esc(groot)}</b>`
+  + (klein ? `<span class="iz-klein">${esc(klein)}</span>` : "") + (pil ? `<span class="iz-pil ${pilKlasse}">${esc(pil)}</span>` : "");
+
 function tekenInzicht() {
   const ob = $("ov-opbr"), sl = $("ov-sluip");
   const b = izBat;
   if (b && b.status === "ok") {
     ob.hidden = false;
     ob.setAttribute("aria-label", t("iz.bat_aria", { euro: izEuroT(b.opbrengst) }));
-    ob.innerHTML = `<h2>${esc(t("iz.bat_titel"))}</h2><span class="kaart-rechts">${esc(t("iz.sinds", { datum: izMaand(b.sinds, true) }))}</span>
-      <b class="iz-teller ${b.opbrengst < 0 ? "c-net" : "c-bat"}">${izEuroT(b.opbrengst)}</b>
-      <div class="iz-balk" aria-hidden="true"><i style="width:${Math.max(1, Math.max(0, b.procent || 0))}%"></i></div>
-      <div class="iz-rij"><span>${esc(t("iz.van_prijs", { pct: fmtGetal(Math.max(0, b.procent || 0), 1), prijs: izEuro0(b.prijs) }))}</span><span>${esc(b.terug_jaren ? t("iz.terug_in", { jaar: fmtGetal(b.terug_jaren, 0) }) : "")}</span></div>
-      <div class="grid3">
-        <div class="stat"><span>${esc(t("iz.deze_maand"))}</span><b>${izEuroT(b.deze_maand)}</b><small>${esc(t("iz.tot_nu"))}</small></div>
-        <div class="stat"><span>${esc(t("iz.per_jaar_k"))}</span><b>${izEuroT(b.per_jaar)}</b><small>${esc(t("ac.per_jaar"))}</small></div>
-        <div class="stat"><span>${esc(t("iz.cycli"))}</span><b>${fmtGetal(b.cycli || 0, 0)}</b><small>${esc(t("iz.van_cycli", { n: fmtGetal(b.cycli_max, 0) }))}</small></div>
-      </div>`;
+    const pil = b.terug_jaren ? t("iz.terug_in", { jaar: fmtGetal(b.terug_jaren, 0) }) : t("iz.van_prijs", { pct: fmtGetal(Math.max(0, b.procent || 0), 1), prijs: izEuro0(b.prijs) });
+    ob.innerHTML = izTegel(t("iz.t_bat"), izEuroT(b.opbrengst), t("iz.sinds", { datum: izMaand(b.sinds, true) }), pil, b.opbrengst < 0 ? "slecht" : "", b.opbrengst < 0 ? "c-net" : "c-bat");
   } else ob.hidden = true;
   const s = izSluip;
   if (s && s.status === "ok") {
     sl.hidden = false;
-    const trend = s.trend && Math.abs(s.trend) >= 15 && s.sinds
-      ? `<span class="iz-trend ${s.trend > 0 ? "" : "goed"}">${s.trend > 0 ? "+ " : "− "}${Math.abs(s.trend)} W ${esc(t("iz.sinds_kort", { datum: izDag(s.sinds) }))}</span>` : "";
     sl.setAttribute("aria-label", t("iz.sluip_aria", { w: s.w, euro: izEuro0(s.euro_jaar) }));
-    sl.innerHTML = `<h2>${esc(t("iz.sluip_titel"))}</h2><span class="kaart-rechts">${esc(t("iz.elke_nacht"))}</span>
-      <div><b class="iz-w">${s.w} W</b>${trend}</div>
-      <p class="note iz-zin">${esc(t("iz.sluip_zin", { kwh: fmtGetal(s.kwh_jaar, 0), euro: izEuro0(s.euro_jaar) }))}</p>
-      ${izSpark(s.nachten.slice(-30), s.basis)}`;
+    const trend = s.trend && Math.abs(s.trend) >= 15 && s.sinds
+      ? (s.trend > 0 ? "+ " : "− ") + Math.abs(s.trend) + " W " + t("iz.sinds_kort", { datum: izDag(s.sinds) }) : "";
+    sl.innerHTML = izTegel(t("iz.sluip_titel"), s.w + " W", t("iz.t_sluip", { euro: izEuro0(s.euro_jaar) }), trend, s.trend > 0 ? "slecht" : "");
   } else sl.hidden = true;
+  $("iz-s-stroom").hidden = ob.hidden && sl.hidden;
+  tekenWeek();
+  tekenWarmteTegels();
   if (ovPagina) tekenOvPagina();
+}
+
+function tekenWeek() {
+  const el = $("iz-week"), w = izWeek;
+  if (!w || !w.heeft_data) { el.hidden = true; return; }
+  el.hidden = false;
+  el.classList.add("iz-week");
+  const rij = (titel, sub, waarde) => `<div class="ac-rij"><span><b>${esc(titel)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><b>${esc(waarde)}</b></div>`;
+  let vgl = "";
+  if (w.vorige != null) {
+    const v = w.kosten - w.vorige;
+    vgl = Math.abs(v) < 0.5 ? t("iz.w_gelijk") : t(v < 0 ? "iz.w_minder" : "iz.w_meer", { euro: euro(Math.abs(v), 2) });
+  }
+  const dag = w.duurste ? new Date(w.duurste + "T12:00:00").toLocaleDateString(locale(), { weekday: "long" }) : "";
+  el.innerHTML = `<div class="row"><h2>${esc(t("iz.deze_week"))}</h2><span class="kaart-rechts">${esc(t("iz.w_periode", { van: izDag(w.van), tot: izDag(w.tot) }))}</span></div>
+    ${rij(t("tab.stroom"), vgl, euro(w.kosten, 2))}
+    ${w.batterij != null ? rij(t("iz.w_bat"), "", izEuroT(w.batterij)) : ""}
+    ${w.zon_kwh ? rij(t("node.zon"), "", fmtGetal(w.zon_kwh, 1) + " kWh") : ""}
+    ${w.warmte ? rij(t("iz.warmte"), fmtGetal(w.warmte.gj, 3) + " GJ", euro(w.warmte.euro, 2)) : ""}
+    ${dag && w.dagen > 1 ? rij(t("iz.w_duurste"), "", dag) : ""}
+    <p class="note">${esc(t("iz.w_noot"))}</p>`;
+}
+
+function tekenWarmteTegels() {
+  const d = izWarmte, st = $("iz-stook"), tr = $("iz-tarief");
+  st.hidden = tr.hidden = true;
+  if (d && d.status === "ok") {
+    const s = d.stookjaar;
+    if (s && s.dagen >= 7) {
+      st.hidden = false;
+      let klein = t("iz.stook_sinds", { datum: izDag(s.van) }), pil = "", kl = "";
+      if (s.verschil_pct != null) {
+        const p = s.verschil_pct;
+        klein = Math.abs(p) < 3 ? t("iz.stook_gelijk") : t(p < 0 ? "iz.stook_minder" : "iz.stook_meer", { pct: Math.abs(p) });
+        pil = Math.abs(p) < 3 ? t("iz.stook_p_gelijk") : t(p < 0 ? "iz.stook_p_zuinig" : "iz.stook_p_meer");
+        kl = p >= 3 ? "warm" : "";
+      }
+      st.innerHTML = izTegel(t("iz.stook"), fmtGetal(s.gj, 3) + " GJ", klein, pil, kl);
+    }
+    const n = d.nieuw_tarief;
+    if (n) {
+      tr.hidden = false;
+      const jaar = n.vanaf.slice(0, 4);
+      tr.innerHTML = izTegel(t("iz.tarief", { jaar }), izEuroT(n.extra_jaar, true), t("iz.tarief_sub"), t("iz.tarief_pil", { pct: fmtGetal(n.pct_gj, 0) }), "warm", n.extra_jaar > 0 ? "c-net" : "c-bat");
+    }
+  }
+  const leeg = st.hidden && tr.hidden;
+  $("iz-s-warmte").hidden = $("iz-t-warmte").hidden = leeg;
+}
+
+function tekenReken() {
+  const ac = typeof acData !== "undefined" ? acData : null, ex = izExtra, v = vergelijking;
+  const acW = ac && ac.netto != null ? (ac.netto >= 0 ? "+ " : "− ") + izEuro0(ac.netto) + t("iz.per_jr") : "";
+  const exW = ex && ex.status === "ok" ? izEuroT(ex.na_2027.winst, true) + t("iz.per_jr") : "";
+  let cW = "";
+  const c = v && v.contract;
+  if (c && c.status === "ok") {
+    const best = c.opties.find((o) => o.id === c.beste);
+    cW = best ? t({ dynamisch: "rh.c_dyn", dynamisch_zonder: "rh.c_dyn_zonder", vast: "rh.c_vast" }[best.id]) : "";
+  }
+  const rij = (soort, titel, sub, w) => `<button type="button" data-ov="${soort}"><span><b>${esc(titel)}</b><small>${esc(sub)}</small></span><span class="rh-w">${esc(w)} ›</span></button>`;
+  $("ov-reken").innerHTML = rij("airco", t("ac.titel"), t("rh.airco"), acW) + rij("extra", t("rh.extra"), t("rh.extra_sub"), exW) + rij("contract", t("rh.contract"), t("rh.contract_sub"), cW);
+}
+
+function openStookjaar() {
+  toon("klimaat");
+  if (typeof wPeriode === "undefined") return;
+  wPeriode = "jaar"; wDatum = null; wGekozen = null; wData = null;
+  openPagina("klimaat", "warmte");
 }
 
 function izSpark(n, basis) {
@@ -60,7 +135,7 @@ function openOvPagina(soort) {
   ovPagina = soort;
   const el = $("ov-detail");
   el.hidden = false;
-  $("scherm-overzicht").classList.add("met-detail");
+  $("scherm-inzicht").classList.add("met-detail");
   tekenOvPagina();
   if (!window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches) window.scrollTo(0, 0);
   const k = el.querySelector(".terug, .sluit-paneel"); if (k) k.focus({ preventScroll: true });
@@ -70,12 +145,12 @@ function sluitOvPagina() {
   const el = $("ov-detail");
   el.hidden = true; el.textContent = ""; delete el.dataset.airco;
   if (acHost === el) acHost = null;
-  $("scherm-overzicht").classList.remove("met-detail");
+  $("scherm-inzicht").classList.remove("met-detail");
 }
 
 function tekenOvPagina() {
   const el = $("ov-detail");
-  const terug = t("et.overzicht");
+  const terug = t("tab.inzicht");
   if (ovPagina !== "airco") { delete el.dataset.airco; if (acHost === el) acHost = null; }
   if (ovPagina === "batterij") el.innerHTML = batterijPagina(terug);
   else if (ovPagina === "sluip") el.innerHTML = sluipPagina(terug);
@@ -83,8 +158,8 @@ function tekenOvPagina() {
   else if (ovPagina === "airco") { if (!el.dataset.airco) aircoPagina(el); }
   else if (ovPagina === "extra") el.innerHTML = extraPagina();
   else if (ovPagina === "contract") {
-    if (!vergelijking) { el.innerHTML = paginaKop(t("rh.titel"), t("c27.titel"), "") + `<p class="card leeg">${esc(t("w.laden"))}</p>`; laadVergelijking().then(() => { if (ovPagina === "contract") tekenOvPagina(); }); return; }
-    el.innerHTML = contractHtml(vergelijking, t("rh.titel"));
+    if (!vergelijking) { el.innerHTML = paginaKop(t("tab.inzicht"), t("c27.titel"), "") + `<p class="card leeg">${esc(t("w.laden"))}</p>`; laadVergelijking().then(() => { if (ovPagina === "contract") tekenOvPagina(); }); return; }
+    el.innerHTML = contractHtml(vergelijking, t("tab.inzicht"));
   }
 }
 
@@ -195,7 +270,7 @@ function rekenhulpenPagina(terug) {
 
 function extraPagina() {
   const d = izExtra;
-  const kop = paginaKop(t("rh.titel"), t("rh.extra"), d && d.status === "ok" ? t("c27.sub", { van: datumKort(d.van), tot: datumKort(d.tot) }) : "");
+  const kop = paginaKop(t("tab.inzicht"), t("rh.extra"), d && d.status === "ok" ? t("c27.sub", { van: datumKort(d.van), tot: datumKort(d.tot) }) : "");
   if (!d) { haal("api/rekenhulp/batterij").then((x) => { izExtra = x; if (ovPagina === "extra") tekenOvPagina(); }).catch(() => {}); return kop + `<p class="card leeg">${esc(t("w.laden"))}</p>`; }
   if (d.status !== "ok") return kop + `<p class="card leeg">${esc(t("rh.extra_weinig"))}</p>`;
   const rij = (titel, sub, waarde, cls = "") => `<div class="ac-rij"><span><b>${esc(titel)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><b class="${cls}">${esc(waarde)}</b></div>`;
@@ -218,17 +293,14 @@ function ovKlik(e) {
   if (k) { openOvPagina(k.dataset.ov); return true; }
   return false;
 }
-$("scherm-overzicht").addEventListener("click", (e) => {
-  if (e.target.closest("#ov-detail [data-a='sluit']")) {
-    const ouder = OV_OUDER[ovPagina];
-    if (ouder) openOvPagina(ouder); else sluitOvPagina();
-    return;
-  }
+$("scherm-inzicht").addEventListener("click", (e) => {
+  if (e.target.closest("#ov-detail [data-a='sluit']")) { sluitOvPagina(); window.scrollTo(0, 0); return; }
+  if (e.target.closest("#iz-stook")) { openStookjaar(); return; }
   ovKlik(e);
 });
-$("scherm-overzicht").addEventListener("keydown", (e) => {
-  const k = e.target.closest("[data-ov][role='button']");
-  if (k && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openOvPagina(k.dataset.ov); }
+$("scherm-inzicht").addEventListener("keydown", (e) => {
+  const k = e.target.closest("[data-ov][role='button'], #iz-stook");
+  if (k && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); if (k.id === "iz-stook") openStookjaar(); else openOvPagina(k.dataset.ov); }
 });
 $("ov-detail").addEventListener("change", async (e) => {
   if (e.target.id !== "c27-tarief" && e.target.id !== "c27-terug") return;
@@ -237,4 +309,4 @@ $("ov-detail").addEventListener("change", async (e) => {
 });
 
 laadInzicht();
-setInterval(() => laadInzicht(true), 30 * 60 * 1000);
+setInterval(() => { if (tab === "inzicht") laadInzicht(true); }, 30 * 60 * 1000);

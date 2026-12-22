@@ -1010,13 +1010,14 @@ $("m-test").addEventListener("click", async () => {
 const GROEPEN = {
   energie: ["overzicht", "vandaag", "morgen"],
   huis: ["klimaat", "zonwering", "licht"],
+  inzicht: ["inzicht"],
   instellingen: ["instellingen", "inst-stroom", "systeem"],
 };
 const ENERGIE = GROEPEN.energie;
-const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "morgen", prijzen: "morgen", inzicht: "morgen", voorspelling: "morgen", thuis: "klimaat" };
+const OUD = { nu: "overzicht", historie: "overzicht", status: "systeem", batterij: "systeem", advies: "morgen", prijzen: "morgen", voorspelling: "morgen", thuis: "klimaat" };
 const isVs = (naam) => naam === "vandaag" || naam === "morgen";
 const TABS = Object.values(GROEPEN).flat();
-const laatste = { energie: "overzicht", huis: "klimaat", instellingen: "instellingen" };
+const laatste = { energie: "overzicht", huis: "klimaat", inzicht: "inzicht", instellingen: "instellingen" };
 for (const g of Object.keys(GROEPEN)) {
   try { const v = localStorage.getItem("laatste-" + g) || (g === "energie" ? localStorage.getItem("energie") : null);
     if (GROEPEN[g].includes(OUD[v] || v)) laatste[g] = OUD[v] || v; } catch (e) { /* geen opslag */ }
@@ -1048,6 +1049,7 @@ function toon(naam) {
   }
   if (naam === "overzicht") { sluitDetail(); verversHistorie(); verversSysteem(); laadAdvies().then(() => laatsteSysteem && tekenSysteem(laatsteSysteem)); }
   if (naam === "systeem") { verversSysteem(); verversStatus(); }
+  if (naam === "inzicht" && typeof inzichtGetoond === "function") inzichtGetoond();
   if (naam === "instellingen") { pasTaalToe(); if (!laatsteStatus) verversStatus(); laadMeldingen(); }
   if (naam === "inst-stroom") laadAdvies().then(vulAdviesInstellingen);
   if (typeof thuisGetoond === "function") thuisGetoond(naam);

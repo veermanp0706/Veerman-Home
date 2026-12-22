@@ -61,22 +61,7 @@
         <div class="row"><h2 data-t="nu.stromen">Energiestroom nu</h2><div class="flow-keus" role="radiogroup" data-t-aria="flow.weergave" aria-label="Weergave"><button type="button" role="radio" data-flow="gloed" aria-checked="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="13" r="3"/><circle cx="19" cy="13" r="3"/><circle cx="12" cy="20" r="2.6"/><path d="M10 7.5 6.5 10.5M14 7.5l3.5 3M7.5 15l2.6 3M16.5 15l-2.6 3"/></svg></button><button type="button" role="radio" data-flow="huis" aria-checked="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 15.5 12 11l5 4.5M8.5 14.2V20h7v-5.8"/><circle cx="12" cy="3.8" r="1.8"/><circle cx="3.5" cy="9" r="1.8"/><circle cx="20.5" cy="9" r="1.8"/><path d="M12 6v3M5 10.5Q8 13 9.5 13.5M19 10.5Q16 13 14.5 13.5"/></svg></button><button type="button" role="radio" data-flow="rivier" aria-checked="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 5v14M21 4v5M21 12v4M21 18v2"/><path d="M4 7c8 0 8-1 16-1M4 11c8 0 8 3 16 3M4 15c8 0 8 4 16 4" opacity=".85"/></svg></button></div></div>
         <svg class="flow" viewBox="0 0 330 352" role="img" id="flow" aria-label="Energiestromen"></svg>
       </section>
-      <section class="card" id="ov-batterij" data-t-aria="ov.batterij" aria-label="Batterij vandaag">
-        <div class="row"><h2 data-t="ov.batterij">Batterij vandaag</h2><span class="note" data-t="ov.schaal">0–100%</span></div>
-        <div class="row start"><b class="bat-groot" id="ob-soc">–</b><span class="status" id="ob-status"></span></div>
-        <div class="chart">
-          <div class="yaxis kort" aria-hidden="true"><span>100%</span><span>0%</span></div>
-          <svg class="soc-curve" id="b-curve" viewBox="0 0 316 80" preserveAspectRatio="none" role="img">
-            <defs><linearGradient id="soc-vul" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="soc-stop1"/><stop offset="1" class="soc-stop2"/></linearGradient></defs>
-            <g id="b-laadvlak"></g><line x1="0" y1="2" x2="316" y2="2" class="grid"/><line x1="0" y1="78" x2="316" y2="78" class="grid sterk"/>
-            <path id="b-vlak" fill="url(#soc-vul)"/><path id="b-lijn" class="soc-lijn"/>
-          </svg>
-        </div>
-        <div class="axis pad"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
-        <div class="legend wrap"><span><i class="sw c-bg-bat"></i><span data-t="ov.laadtoestand">Laadtoestand</span></span><span id="ob-leg-nacht"><i class="sw c-bg-laden"></i><span id="ob-nacht-tekst"></span></span><span class="status" id="b-nacht"></span></div>
-      </section>
-      <section class="card tik" id="ov-opbr" role="button" tabindex="0" data-ov="batterij" hidden></section>
-      <section class="card tik" id="ov-sluip" role="button" tabindex="0" data-ov="sluip" hidden></section>
+      
       <section class="card" id="ov-periode" data-t-aria="hist.overzicht" aria-label="Overzicht">
         <div class="segment vier klein" role="group" data-t-aria="hist.periodekiezen" aria-label="Periode kiezen">
           <button type="button" data-periode="dag" aria-pressed="true" data-t="hist.dag">Dag</button>
@@ -114,8 +99,7 @@
           <div><span data-t="hist.eigen_zon">Eigen gebruik zon</span><b class="c-zon" id="h-eigen">–</b><small data-t="hist.eigen_uitleg">van je zonnestroom zelf gebruikt</small></div>
         </div>
         </div>
-      </section>
-      <section class="card" id="ov-grafiek" data-t-aria="hist.energie" aria-label="Energie">
+              <div class="ov-grafiek-deel" id="ov-grafiek" role="group" data-t-aria="hist.energie" aria-label="Energie">
         <div class="row"><h2 id="h-grafiek-titel">Energie per kwartier</h2><span class="note">kWh</span></div>
         <div class="detail-paneel" id="h-detail" hidden></div>
         <div class="legend wrap"><b data-t="hist.kwam_binnen">▲ Kwam binnen</b><span><i class="sw c-bg-zon"></i><span data-t="node.zon">Zon</span></span><span><i class="sw c-bg-bat"></i><span data-t="node.batterij">Batterij</span></span><span><i class="sw c-bg-net"></i><span data-t="node.net">Net</span></span></div>
@@ -127,11 +111,25 @@
         <div class="legend wrap"><b data-t="hist.ging_naar">▼ Ging naar</b><span><i class="sw c-bg-huis"></i><span data-t="node.huis">Huis</span></span><span><i class="sw c-bg-batin"></i><span data-t="node.batterij">Batterij</span></span><span><i class="sw c-bg-terug"></i><span data-t="node.terug">Terug</span></span></div>
         <p class="note" id="h-tik" data-t="hist.tik">Tik op een staaf voor de details van dat moment.</p>
         <p class="note" id="h-laadnoot"></p>
+      </div>
       </section>
+      
       <p class="note center breed" id="h-dekking"></p>
-      <button type="button" class="card ov-reken" id="ov-reken" data-ov="rekenhulpen"><span class="stack"><b data-t="rh.titel">Rekenhulpen</b><small data-t="rh.kort">Airco · Extra batterij · Contract</small></span><span class="pijl" aria-hidden="true">›</span></button>
+      <section class="card" id="ov-batterij" data-t-aria="ov.batterij" aria-label="Batterij vandaag">
+        <div class="row"><h2 data-t="ov.batterij">Batterij vandaag</h2><span class="note" data-t="ov.schaal">0–100%</span></div>
+        <div class="row start"><b class="bat-groot" id="ob-soc">–</b><span class="status" id="ob-status"></span></div>
+        <div class="chart">
+          <div class="yaxis kort" aria-hidden="true"><span>100%</span><span>0%</span></div>
+          <svg class="soc-curve" id="b-curve" viewBox="0 0 316 80" preserveAspectRatio="none" role="img">
+            <defs><linearGradient id="soc-vul" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="soc-stop1"/><stop offset="1" class="soc-stop2"/></linearGradient></defs>
+            <g id="b-laadvlak"></g><line x1="0" y1="2" x2="316" y2="2" class="grid"/><line x1="0" y1="78" x2="316" y2="78" class="grid sterk"/>
+            <path id="b-vlak" fill="url(#soc-vul)"/><path id="b-lijn" class="soc-lijn"/>
+          </svg>
+        </div>
+        <div class="axis pad"><span>00</span><span>06</span><span>12</span><span>18</span><span>24</span></div>
+        <div class="legend wrap"><span><i class="sw c-bg-bat"></i><span data-t="ov.laadtoestand">Laadtoestand</span></span><span id="ob-leg-nacht"><i class="sw c-bg-laden"></i><span id="ob-nacht-tekst"></span></span><span class="status" id="b-nacht"></span></div>
+      </section>
     </main>
-    <section class="detail" id="ov-detail" aria-live="polite" hidden></section>
   </section>
 
   <!-- ENERGIE: VOORSPELLING -->
@@ -467,6 +465,28 @@
     </main>
   </section>
 
+  <section class="screen" id="scherm-inzicht" aria-labelledby="titel-inzicht" hidden>
+    <div class="kop">
+      <div class="kop-tekst"><h1 id="titel-inzicht" data-t="tab.inzicht">Inzicht</h1><p class="kop-sub" data-t="iz.kop_sub">Wat je niet elke dag bekijkt, maar wel wilt weten</p></div>
+    </div>
+    <main class="iz-grid">
+      <section class="card" id="iz-week" hidden></section>
+      <h2 class="iz-sectie" id="iz-s-stroom" data-t="tab.stroom">Stroom</h2>
+      <div class="iz-tegels" id="iz-t-stroom">
+        <section class="card tik iz-tegel" id="ov-opbr" role="button" tabindex="0" data-ov="batterij" hidden></section>
+        <section class="card tik iz-tegel" id="ov-sluip" role="button" tabindex="0" data-ov="sluip" hidden></section>
+      </div>
+      <h2 class="iz-sectie" id="iz-s-warmte" data-t="iz.warmte" hidden>Warmte</h2>
+      <div class="iz-tegels" id="iz-t-warmte" hidden>
+        <section class="card tik iz-tegel" id="iz-stook" role="button" tabindex="0" hidden></section>
+        <section class="card iz-tegel" id="iz-tarief" hidden></section>
+      </div>
+      <h2 class="iz-sectie" data-t="rh.titel">Rekenhulpen</h2>
+      <section class="card iz-reken" id="ov-reken"></section>
+    </main>
+    <section class="detail" id="ov-detail" aria-live="polite" hidden></section>
+  </section>
+
   <nav class="tabs" data-t-aria="tab.menu" aria-label="Hoofdmenu">
     <div class="merk" aria-hidden="true"><img src="icon.svg" alt="" width="36" height="36"><b>Veerman Home</b></div>
     <button type="button" data-tab="energie"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span><span data-t="tab.stroom">Stroom</span></button>
@@ -481,6 +501,7 @@
       <button type="button" data-sub="zonwering" data-t="tab.zonwering">Zonwering</button>
       <button type="button" data-sub="licht" data-t="tab.licht">Licht</button>
     </div>
+    <button type="button" data-tab="inzicht"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M6 17V11M11 17V5M16 17v-4M20 17V8"/></svg></span><span data-t="tab.inzicht">Inzicht</span></button>
     <button type="button" class="tab-inst" data-tab="instellingen"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><i class="stip-melding" id="tab-melding" hidden></i></span><span data-t="inst.titel">Instellingen</span></button>
     <div class="submenu" aria-label="Instellingen">
       <button type="button" data-sub="instellingen" data-t="inst.algemeen">Algemeen</button>

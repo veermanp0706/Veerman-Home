@@ -33,7 +33,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.16.2"
+VERSION = "1.17.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -499,6 +499,10 @@ def make_handler(app):
                     return self._json(app.inzicht.batterij())
                 if path == "/api/inzicht/sluip":
                     return self._json(app.inzicht.sluip())
+                if path == "/api/inzicht/week":
+                    return self._json(app.inzicht.deze_week())
+                if path == "/api/inzicht/warmte":
+                    return self._json(app.inzicht.warmte())
                 if path == "/api/rekenhulp/batterij":
                     if not app.advisor:
                         return self._json({"status": "geen_gateway"})
@@ -561,6 +565,7 @@ def make_handler(app):
                         return self._json(app.advisor.log_verwijder(str(body["verwijder"])))
                     return self._json(app.advisor.log_toevoegen(body))
                 if path == "/api/warmte/instellingen":
+                    app.inzicht.wis()
                     return self._json(app.warmte.bewaar(body))
                 if path == "/api/stroomkosten":
                     app.tariffs.vast_mee = bool((body or {}).get("mee"))

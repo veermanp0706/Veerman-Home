@@ -1,5 +1,16 @@
 # Wijzigingen
 
+## 1.17.0
+
+Ontwerp 17: Stroom opgeruimd, nieuwe tab Inzicht.
+
+- **Stroom → Overzicht in een logische volgorde:** stroomkosten vandaag, Energiestromen, Dag/Week/Maand/Jaar en Batterij vandaag. De grafiek staat nu in dezelfde kaart als het periode-overzicht, direct eronder.
+- **Nieuwe tab Inzicht** in het menu (Stroom · Huis · Inzicht · Instellingen), met:
+  - **Deze week:** stroomkosten (tegen vorige week tot hetzelfde moment), batterij, zon, warmte en de duurste dag;
+  - **Stroom:** de tegels Batterij leverde op en Sluipverbruik, met dezelfde detailpagina's als voorheen;
+  - **Warmte:** het stookjaar tot nu, vergeleken met vorig jaar bij hetzelfde weer (tik voor het jaaroverzicht), en wat het nieuwe SVP-tarief je per jaar extra kost. Die tegel verschijnt zodra er bij Instellingen een tarief met een latere ingangsdatum staat;
+  - **Rekenhulpen:** Airco-check, Extra batterij en Contract vergelijken, direct te openen.
+
 ## 1.16.2
 
 - **Wat de batterij opleverde: een negatief bedrag werd zonder minteken getoond.** Bovenaan stond € 10 terwijl het − € 10 was. Negatieve bedragen hebben nu een minteken en een uitleg.

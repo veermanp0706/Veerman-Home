@@ -154,7 +154,7 @@ function aircoPagina(el) {
   el.dataset.airco = "1";
   wBreedte = Math.max(280, (el.clientWidth || 360) - 2 * 18);
   const d = acData;
-  const kop = paginaKop(t("rh.titel"), t("ac.titel"), t("ac.sub"));
+  const kop = paginaKop(t("tab.inzicht"), t("ac.titel"), t("ac.sub"));
   if (!d) {
     el.innerHTML = kop + `<p class="card leeg">${esc(t("w.laden"))}</p>`;
     laadAirco().then(() => { if (acHost === el && el.dataset.airco) aircoPagina(el); });
