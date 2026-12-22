@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.16.2
+
+- **Wat de batterij opleverde: een negatief bedrag werd zonder minteken getoond.** Bovenaan stond € 10 terwijl het − € 10 was. Negatieve bedragen hebben nu een minteken en een uitleg.
+- **Meetfouten tellen niet meer mee.** Op een paar dagen begin november mat de app veel meer laden dan de batterij kan bevatten (tot 14 kWh op één dag). De opbrengst wordt nu per dag berekend, en meer dan 20% verlies op één dag telt als meetfout. Dit geldt ook voor de batterijcijfers op Vandaag en in de periodeoverzichten.
+- **Bedrag bij elke staaf** in de grafiek per maand, en een nullijn.
+- Het tempo per jaar rekent vanaf de eerste dag met gegevens, niet vanaf het begin van die maand.
+
 ## 1.16.1
 
 - **Grafiek sluipverbruik duidelijker.** De kaart op Overzicht toont nu staafjes in plaats van een lijn. Elk staafje is één nacht. De x-as heeft een datum bij elke maandag en eindigt bij ‘vannacht’. Boven de grafiek staat in één zin wat je ziet, en eronder een legenda met de lijn voor ‘normaal’. Op de pagina Sluipverbruik staan de datums nu ook per week.

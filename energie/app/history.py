@@ -106,6 +106,12 @@ def sum_details(details):
     return tot
 
 
+# Een thuisbatterij verliest bij laden en ontladen samen zo'n 10 tot 15%. Meet de app op een dag veel meer
+# laden dan ontladen + wat er extra in de batterij zit, dan is dat een meetfout (bijv. een blijven hangende
+# waarde tijdens een storing) en geen echt verlies. Meer dan 20% verlies rekenen we daarom niet mee.
+MIN_RENDEMENT = 0.8
+
+
 def battery_numbers(tot, cap, stored_delta=0.0):
     """Batterijcijfers. stored_delta = kWh die aan het eind meer in de batterij zit dan aan het begin.
 
@@ -117,7 +123,7 @@ def battery_numbers(tot, cap, stored_delta=0.0):
     laadprijs = tot["batt_cost_in"] / inn if inn > 0.05 else None
     opbrengst = None
     if laadprijs is not None:
-        verbruikt = max(inn - stored_delta, 0.0)
+        verbruikt = min(max(inn - stored_delta, 0.0), out / MIN_RENDEMENT)
         opbrengst = tot["batt_value_out"] - laadprijs * verbruikt
     elif out <= 0.05:
         opbrengst = 0.0

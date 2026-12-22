@@ -47,39 +47,50 @@ class Inzicht:
         vandaag = dt.datetime.now(TZ).date()
         maand = dt.datetime.fromtimestamp(first, TZ).date().replace(day=1)
         maanden, totaal = [], {"waarde": 0.0, "laden_net": 0.0, "laden_zon": 0.0, "opbrengst": 0.0, "uit": 0.0, "huis": 0.0}
-        sinds = None
+        sinds, eerste_dag = None, None
         while maand <= vandaag:
             volgende = (maand.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
-            det = history.collect(app.store, app.tariffs, maand, min(volgende, vandaag + dt.timedelta(days=1)))
-            tot = history.sum_details(det.values())
-            if tot["batt_out"] > 0.5 or tot["batt_in"] > 0.5:
-                sinds = sinds or maand
-                delta = history.stored_delta(app.store, maand, min(volgende, vandaag + dt.timedelta(days=1)), cap)
+            eind = min(volgende, vandaag + dt.timedelta(days=1))
+            det = history.collect(app.store, app.tariffs, maand, eind)
+            per_dag = {}
+            for ts, e in det.items():
+                per_dag.setdefault(dt.datetime.fromtimestamp(ts, TZ).date(), []).append(e)
+            opbr, actief = 0.0, False
+            for dag in sorted(per_dag):
+                tot = history.sum_details(per_dag[dag])
+                if tot["batt_out"] <= 0.05 and tot["batt_in"] <= 0.05:
+                    continue
+                actief = True
+                eerste_dag = eerste_dag or dag
+                # per dag rekenen: een meetfout op één dag (onmogelijk veel laden) blijft dan bij die dag
+                delta = history.stored_delta(app.store, dag, dag + dt.timedelta(days=1), cap)
                 nums = history.battery_numbers(tot, cap, delta)
-                opbr = nums["opbrengst"] or 0.0
-                # opbouw: waarde van wat eruit kwam, min wat het laden kostte (net en gemiste teruglevering)
-                laadprijs = (tot["batt_cost_in"] / tot["batt_in"]) if tot["batt_in"] > 0.05 else 0.0
-                verbruikt = max(tot["batt_in"] - delta, 0.0)
+                o = nums["opbrengst"] or 0.0
+                laadprijs = nums["laadprijs"] or 0.0
+                kosten_laden = tot["batt_value_out"] - o if nums["opbrengst"] is not None else 0.0
                 aandeel_net = tot["batt_in_grid"] / tot["batt_in"] if tot["batt_in"] > 0.05 else 0.0
-                kosten_laden = laadprijs * verbruikt
+                opbr += o
                 totaal["waarde"] += tot["batt_value_out"]
                 totaal["laden_net"] += kosten_laden * aandeel_net
                 totaal["laden_zon"] += kosten_laden * (1 - aandeel_net)
-                totaal["opbrengst"] += opbr
+                totaal["opbrengst"] += o
                 totaal["uit"] += tot["batt_out"]
                 totaal["huis"] += tot["batt_house"]
+            if actief:
+                sinds = sinds or maand
                 maanden.append({"maand": maand.isoformat(), "opbrengst": round(opbr, 2), "lopend": volgende > vandaag})
             maand = volgende
         if not maanden:
             return {"status": "geen_data"}
         # tempo: de laatste 12 maanden, of naar rato als er minder is
         laatste = maanden[-12:]
-        dagen = (vandaag - dt.date.fromisoformat(laatste[0]["maand"])).days + 1
+        dagen = (vandaag - max(dt.date.fromisoformat(laatste[0]["maand"]), eerste_dag)).days + 1
         per_jaar = sum(m["opbrengst"] for m in laatste) / max(dagen, 30) * 365
         rest = max(prijs - totaal["opbrengst"], 0.0)
         return {
             "status": "ok",
             "sinds": sinds.isoformat(),
+            "eerste_dag": eerste_dag.isoformat(),
             "opbrengst": round(totaal["opbrengst"], 2),
             "deze_maand": maanden[-1]["opbrengst"],
             "per_jaar": round(per_jaar, 2),

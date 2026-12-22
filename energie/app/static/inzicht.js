@@ -3,6 +3,8 @@
 let izBat = null, izSluip = null, izExtra = null, izT = 0, ovPagina = null;
 const OV_OUDER = { airco: "rekenhulpen", extra: "rekenhulpen", contract: "rekenhulpen" };
 const izEuro0 = (v) => "€ " + fmtGetal(Math.round(Math.abs(v || 0)), 0);
+// met teken: − € 10 bij een negatief bedrag (izEuro0 laat het teken weg, voor bedragen die altijd positief bedoeld zijn)
+const izEuroT = (v, plus = false) => (Math.round(v || 0) < 0 ? "− " : plus && Math.round(v || 0) > 0 ? "+ " : "") + izEuro0(v);
 const izMaand = (iso, lang = false) => new Date(iso + "T12:00:00").toLocaleDateString(locale(), lang ? { month: "short", year: "numeric" } : { month: "short" }).replace(".", "");
 const izDag = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "short" }).replace(".", "");
 
@@ -22,14 +24,14 @@ function tekenInzicht() {
   const b = izBat;
   if (b && b.status === "ok") {
     ob.hidden = false;
-    ob.setAttribute("aria-label", t("iz.bat_aria", { euro: izEuro0(b.opbrengst) }));
+    ob.setAttribute("aria-label", t("iz.bat_aria", { euro: izEuroT(b.opbrengst) }));
     ob.innerHTML = `<h2>${esc(t("iz.bat_titel"))}</h2><span class="kaart-rechts">${esc(t("iz.sinds", { datum: izMaand(b.sinds, true) }))}</span>
-      <b class="iz-teller c-bat">${izEuro0(b.opbrengst)}</b>
-      <div class="iz-balk" aria-hidden="true"><i style="width:${Math.max(1, b.procent || 0)}%"></i></div>
-      <div class="iz-rij"><span>${esc(t("iz.van_prijs", { pct: fmtGetal(b.procent || 0, 1), prijs: izEuro0(b.prijs) }))}</span><span>${esc(b.terug_jaren ? t("iz.terug_in", { jaar: fmtGetal(b.terug_jaren, 0) }) : "")}</span></div>
+      <b class="iz-teller ${b.opbrengst < 0 ? "c-net" : "c-bat"}">${izEuroT(b.opbrengst)}</b>
+      <div class="iz-balk" aria-hidden="true"><i style="width:${Math.max(1, Math.max(0, b.procent || 0))}%"></i></div>
+      <div class="iz-rij"><span>${esc(t("iz.van_prijs", { pct: fmtGetal(Math.max(0, b.procent || 0), 1), prijs: izEuro0(b.prijs) }))}</span><span>${esc(b.terug_jaren ? t("iz.terug_in", { jaar: fmtGetal(b.terug_jaren, 0) }) : "")}</span></div>
       <div class="grid3">
-        <div class="stat"><span>${esc(t("iz.deze_maand"))}</span><b>${izEuro0(b.deze_maand)}</b><small>${esc(t("iz.tot_nu"))}</small></div>
-        <div class="stat"><span>${esc(t("iz.per_jaar_k"))}</span><b>${izEuro0(b.per_jaar)}</b><small>${esc(t("ac.per_jaar"))}</small></div>
+        <div class="stat"><span>${esc(t("iz.deze_maand"))}</span><b>${izEuroT(b.deze_maand)}</b><small>${esc(t("iz.tot_nu"))}</small></div>
+        <div class="stat"><span>${esc(t("iz.per_jaar_k"))}</span><b>${izEuroT(b.per_jaar)}</b><small>${esc(t("ac.per_jaar"))}</small></div>
         <div class="stat"><span>${esc(t("iz.cycli"))}</span><b>${fmtGetal(b.cycli || 0, 0)}</b><small>${esc(t("iz.van_cycli", { n: fmtGetal(b.cycli_max, 0) }))}</small></div>
       </div>`;
   } else ob.hidden = true;
@@ -88,15 +90,18 @@ function tekenOvPagina() {
 
 function izGrafiekMaanden(ms) {
   const W = 320, H = 170, X0 = AS_L, X1 = W - 6, Y0 = 24, Y1 = H - 20;
-  const a = netteTicks(Math.min(0, ...ms.map((m) => m.opbrengst)), Math.max(1, ...ms.map((m) => m.opbrengst)) * 1.1, 3);
+  const lo = Math.min(0, ...ms.map((m) => m.opbrengst)), hi = Math.max(1, ...ms.map((m) => m.opbrengst));
+  const a = netteTicks(lo < 0 ? lo - (hi - lo) * 0.15 : 0, hi + (hi - lo) * 0.15, 3);
   const y = (v) => Y1 - ((v - a.lo) / (a.hi - a.lo)) * (Y1 - Y0);
   const g = [`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(t("iz.per_maand"))}">`];
-  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => "€ " + fmtGetal(v, 0) });
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => (v < 0 ? "− " : "") + "€ " + fmtGetal(Math.abs(v), 0) });
   g.push(`<text x="0" y="8" class="as-eenheid">€</text>`);
   const bw = (X1 - X0) / ms.length, stap = Math.ceil(ms.length / 8);
   ms.forEach((m, i) => {
     const x = X0 + i * bw + bw * 0.18, y0 = y(Math.max(0, m.opbrengst)), y1 = y(Math.min(0, m.opbrengst));
     g.push(`<rect x="${x.toFixed(1)}" y="${y0.toFixed(1)}" width="${(bw * 0.64).toFixed(1)}" height="${Math.max(1, y1 - y0).toFixed(1)}" rx="2.5" class="iz-staaf${m.lopend ? " lopend" : ""}"/>`);
+    if (i === 0 && a.lo < 0) g.push(`<line x1="${X0}" x2="${X1}" y1="${y(0).toFixed(1)}" y2="${y(0).toFixed(1)}" class="iz-nul"/>`);
+    if (ms.length <= 12) g.push(`<text x="${(x + bw * 0.32).toFixed(1)}" y="${(m.opbrengst < 0 ? y1 + 11 : y0 - 4).toFixed(1)}" class="vs-schaal iz-staaf-bedrag" text-anchor="middle">${esc(izEuroT(m.opbrengst))}</text>`);
     if (i % stap === 0 || i === ms.length - 1) g.push(`<text x="${(x + bw * 0.32).toFixed(1)}" y="${H - 4}" class="vs-schaal" text-anchor="middle">${esc(izMaand(m.maand))}</text>`);
   });
   g.push("</svg>");
@@ -109,15 +114,15 @@ function batterijPagina(terug) {
   const o = b.opbouw;
   const rij = (titel, sub, waarde, cls = "") => `<div class="ac-rij"><span><b>${esc(titel)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><b class="${cls}">${esc(waarde)}</b></div>`;
   return paginaKop(terug, t("iz.bat_titel"), "")
-    + `<section class="card ac-held iz-held-bat"><span class="ac-label">${esc(t("iz.sinds", { datum: izMaand(b.sinds, true) }))}</span><b class="ac-groot c-bat">${izEuro0(b.opbrengst)}</b>
-        <p>${esc(t("iz.bat_uitleg", { prijs: izEuro0(b.prijs) }) + " " + (b.terug_jaren ? t("iz.bat_tempo", { jaar: fmtGetal(b.terug_jaren, 0) }) : ""))}</p></section>
+    + `<section class="card ac-held iz-held-bat"><span class="ac-label">${esc(t("iz.sinds", { datum: izMaand(b.sinds, true) }))}</span><b class="ac-groot ${b.opbrengst < 0 ? "c-net" : "c-bat"}">${izEuroT(b.opbrengst)}</b>
+        <p>${esc(t("iz.bat_uitleg", { prijs: izEuro0(b.prijs) }) + " " + (b.terug_jaren ? t("iz.bat_tempo", { jaar: fmtGetal(b.terug_jaren, 0) }) : b.opbrengst < 0 ? t("iz.bat_min") : ""))}</p></section>
       <section class="card"><h2>${esc(t("iz.per_maand"))}</h2>${izGrafiekMaanden(b.maanden)}
         <p class="note">${esc(t("iz.per_maand_uitleg"))}</p></section>
       <section class="card"><h2>${esc(t("iz.opbouw"))}</h2>
         ${rij(t("iz.o_waarde"), t("iz.o_waarde_sub", { kwh: fmtGetal(o.huis_kwh, 0) }), izEuro0(o.waarde))}
         ${rij(t("iz.o_net"), t("iz.o_net_sub"), "− " + izEuro0(o.laden_net))}
         ${rij(t("iz.o_zon"), t("iz.o_zon_sub"), "− " + izEuro0(o.laden_zon))}
-        ${rij(t("iz.o_samen"), "", izEuro0(b.opbrengst), "c-bat")}
+        ${rij(t("iz.o_samen"), "", izEuroT(b.opbrengst), b.opbrengst < 0 ? "c-net" : "c-bat")}
         <p class="note">${esc(t("iz.o_noot", { n: fmtGetal(b.cycli || 0, 0), max: fmtGetal(b.cycli_max, 0) }))}</p></section>`;
 }
 
@@ -171,7 +176,7 @@ function rekenhulpenPagina(terug) {
   if (!izExtra) haal("api/rekenhulp/batterij").then((d) => { izExtra = d; if (ovPagina === "rekenhulpen") tekenOvPagina(); }).catch(() => {});
   if (!vergelijking) laadVergelijking().then(() => { if (ovPagina === "rekenhulpen") tekenOvPagina(); });
   const acW = ac && ac.netto != null ? (ac.netto >= 0 ? "+ " : "− ") + izEuro0(ac.netto) + t("iz.per_jr") : "";
-  const exW = ex && ex.status === "ok" ? "+ " + izEuro0(ex.na_2027.winst) + t("iz.per_jr") : "";
+  const exW = ex && ex.status === "ok" ? izEuroT(ex.na_2027.winst, true) + t("iz.per_jr") : "";
   let cW = "";
   const c = v && v.contract;
   if (c && c.status === "ok") {
@@ -195,7 +200,7 @@ function extraPagina() {
   if (d.status !== "ok") return kop + `<p class="card leeg">${esc(t("rh.extra_weinig"))}</p>`;
   const rij = (titel, sub, waarde, cls = "") => `<div class="ac-rij"><span><b>${esc(titel)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span><b class="${cls}">${esc(waarde)}</b></div>`;
   return kop
-    + `<section class="card ac-held iz-held-bat"><span class="ac-label">${esc(t("rh.extra_label", { kwh: fmtGetal(d.capaciteit, 0) }))}</span><b class="ac-groot">+ ${izEuro0(d.na_2027.winst)}${esc(t("iz.per_jr"))}</b>
+    + `<section class="card ac-held iz-held-bat"><span class="ac-label">${esc(t("rh.extra_label", { kwh: fmtGetal(d.capaciteit, 0) }))}</span><b class="ac-groot">${izEuroT(d.na_2027.winst, true)}${esc(t("iz.per_jr"))}</b>
         <p>${esc(t("rh.extra_zin", { nu: izEuro0(d.nu.winst), na: izEuro0(d.na_2027.winst), prijs: izEuro0(d.prijs) }) + " " + (d.terug_jaren ? t("rh.extra_terug", { jaar: fmtGetal(d.terug_jaren, 0) }) : t("ac.held_geen_terug")))}</p></section>
       <section class="card"><h2>${esc(t("rh.extra_kosten"))}</h2>
         ${rij(t("rh.een"), t("rh.regels_nu"), izEuro0(d.nu.een))}

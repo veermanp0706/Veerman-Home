@@ -1524,3 +1524,5 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 #ov-reken .stack { align-items: flex-start; text-align: left; }
 
 .iz-as-uitleg { margin: 10px 0 4px; }
+.iz-nul { stroke: var(--inkt); stroke-width: 1; opacity: 0.5; }
+.iz-staaf-bedrag { font-weight: 600; }
