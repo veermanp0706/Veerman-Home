@@ -27,6 +27,13 @@ CREATE TABLE IF NOT EXISTS hour_import (
     batt_out REAL,
     soc      REAL                  -- gemiddelde laadtoestand in procent
 );
+CREATE TABLE IF NOT EXISTS kwartier (
+    -- metingen ouder dan BEWAAR_MINUTEN dagen, samengevat per kwartier (sommen in wattminuut)
+    ts INTEGER PRIMARY KEY, n INTEGER,
+    pv REAL, load REAL, imp REAL, exp REAL, b_out REAL, b_in REAL,
+    pv_house REAL, batt_house REAL, batt_in_pv REAL,
+    soc REAL, soc_eerst REAL, soc_laatst REAL, soc_max REAL
+);
 CREATE TABLE IF NOT EXISTS p1_uur (
     ts     INTEGER PRIMARY KEY,  -- begin van het uur (UTC)
     import REAL,                 -- kWh afgenomen volgens de P1-meter (slimme meter)
@@ -156,6 +163,7 @@ def p1_per_uur(per_hour, p1):
         e["load"] = max(0.0, e["pv"] + imp - (exp or 0.0) + e["batt_out"] - e["batt_in"])
 
 
+BEWAAR_MINUTEN = 90  # dagen; daarna samengevat per kwartier
 SCHRIJF_ELKE = 600  # metingen per minuut eens per 10 minuten in één keer naar de SD-kaart
 
 
@@ -179,6 +187,20 @@ class Storage:
                  WHERE ts NOT IN (SELECT ts FROM temp.minute_nieuw)
                 UNION ALL
                 SELECT ts, pv, load, grid, batt, soc, n FROM temp.minute_nieuw;
+            -- Alle eigen metingen in één vorm: per minuut (recent) en per kwartier (ouder).
+            -- Bedragen in wattminuut, n = aantal minuten.
+            CREATE TEMP VIEW IF NOT EXISTS meting AS
+                SELECT ts, 1 AS n, pv, load, MAX(grid, 0) AS imp, MAX(-grid, 0) AS exp,
+                       MAX(batt, 0) AS b_out, MAX(-batt, 0) AS b_in,
+                       MIN(pv, load) AS pv_house,
+                       MIN(MAX(batt, 0), MAX(load - MIN(pv, load), 0)) AS batt_house,
+                       MIN(MAX(-batt, 0), MAX(pv - load, 0)) AS batt_in_pv,
+                       soc, soc AS soc_eerst, soc AS soc_laatst, soc AS soc_max
+                  FROM minute
+                UNION ALL
+                SELECT ts, n, pv, load, imp, exp, b_out, b_in, pv_house, batt_house, batt_in_pv,
+                       soc, soc_eerst, soc_laatst, soc_max
+                  FROM main.kwartier;
         """)
         self._db.commit()
         self._geschreven = time.time()
@@ -231,14 +253,9 @@ class Storage:
         """Energie per uur in wattminuut, uitgesplitst naar herkomst en bestemming."""
         sql = """
             SELECT ts - (ts % 3600) AS h,
-                   SUM(load), SUM(pv),
-                   SUM(MAX(grid, 0)), SUM(MAX(-grid, 0)),
-                   SUM(MAX(batt, 0)), SUM(MAX(-batt, 0)),
-                   SUM(MIN(pv, load)),
-                   SUM(MIN(MAX(batt, 0), MAX(load - MIN(pv, load), 0))),
-                   SUM(MIN(MAX(-batt, 0), MAX(pv - load, 0))),
-                   COUNT(*)
-            FROM minute WHERE ts >= ? AND ts < ?
+                   SUM(load), SUM(pv), SUM(imp), SUM(exp), SUM(b_out), SUM(b_in),
+                   SUM(pv_house), SUM(batt_house), SUM(batt_in_pv), SUM(n)
+            FROM meting WHERE ts >= ? AND ts < ?
             GROUP BY h ORDER BY h
         """
         keys = ("load", "pv", "import", "export", "batt_out", "batt_in", "pv_house", "batt_house", "batt_in_pv", "minutes")
@@ -273,9 +290,8 @@ class Storage:
         Uren waarvoor alleen Home Assistant-gegevens zijn, worden gelijk over vier kwartieren verdeeld."""
         sql = """
             SELECT ts - (ts % 900) AS q,
-                   SUM(pv), SUM(load), SUM(MAX(grid, 0)), SUM(MAX(-grid, 0)),
-                   SUM(MAX(batt, 0)), SUM(MAX(-batt, 0)), COUNT(*)
-            FROM minute WHERE ts >= ? AND ts < ?
+                   SUM(pv), SUM(load), SUM(imp), SUM(exp), SUM(b_out), SUM(b_in), SUM(n)
+            FROM meting WHERE ts >= ? AND ts < ?
             GROUP BY q ORDER BY q
         """
         with self._lock:
@@ -341,6 +357,52 @@ class Storage:
             self._db.execute("DELETE FROM hour_import")
             self._db.commit()
 
+    def samenvatten(self, dagen=None):
+        """Metingen per minuut ouder dan BEWAAR_MINUTEN dagen samenvatten per kwartier.
+        Eén keer per nacht, per dag in één schrijfactie. Na de eerste keer wordt het bestand één
+        keer verkleind (VACUUM); daarna hergebruikt SQLite de vrijgekomen ruimte."""
+        dagen = BEWAAR_MINUTEN if dagen is None else dagen
+        grens = int(time.time()) - dagen * 86400
+        grens -= grens % 900
+        totaal = 0
+        while True:
+            with self._lock:
+                r = self._db.execute("SELECT MIN(ts) FROM main.minute WHERE ts < ?", (grens,)).fetchone()
+            if not r or r[0] is None:
+                break
+            begin = r[0] - r[0] % 900
+            eind = min(begin + 86400, grens)
+            with self._lock:
+                rijen = self._db.execute(
+                    "SELECT ts, pv, load, grid, batt, soc FROM main.minute WHERE ts >= ? AND ts < ? ORDER BY ts",
+                    (begin, eind)).fetchall()
+                per = {}
+                for ts, pv, load, grid, batt, soc in rijen:
+                    pv, load, grid, batt = pv or 0.0, load or 0.0, grid or 0.0, batt or 0.0
+                    q = ts - ts % 900
+                    k = per.setdefault(q, [0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, [], None, None, None])
+                    ph = min(pv, load)
+                    k[0] += 1
+                    k[1] += pv; k[2] += load; k[3] += max(grid, 0); k[4] += max(-grid, 0)
+                    k[5] += max(batt, 0); k[6] += max(-batt, 0)
+                    k[7] += ph; k[8] += min(max(batt, 0), max(load - ph, 0)); k[9] += min(max(-batt, 0), max(pv - load, 0))
+                    if soc is not None:
+                        k[10].append(soc)
+                        if k[11] is None:
+                            k[11] = soc
+                        k[12] = soc
+                        k[13] = soc if k[13] is None else max(k[13], soc)
+                uit = [(q, k[0], *k[1:10], (sum(k[10]) / len(k[10])) if k[10] else None, k[11], k[12], k[13]) for q, k in per.items()]
+                self._db.executemany("INSERT OR REPLACE INTO kwartier VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", uit)
+                self._db.execute("DELETE FROM main.minute WHERE ts >= ? AND ts < ?", (begin, eind))
+                self._db.commit()
+            totaal += len(rijen)
+        if totaal and self.meta("verkleind") != "1":
+            with self._lock:
+                self._db.execute("VACUUM")
+            self.meta("verkleind", "1")
+        return totaal
+
     def write_p1(self, rows):
         with self._lock:
             self._db.executemany("INSERT OR REPLACE INTO p1_uur (ts, import, export) VALUES (?,?,?)", rows)
@@ -364,7 +426,7 @@ class Storage:
     def soc_series(self, start, end, step=600):
         with self._lock:
             cur = self._db.execute(
-                "SELECT ts - (ts % ?) AS t, AVG(soc) FROM minute WHERE ts >= ? AND ts < ? AND soc IS NOT NULL GROUP BY t ORDER BY t",
+                "SELECT ts - (ts % ?) AS t, AVG(soc) FROM meting WHERE ts >= ? AND ts < ? AND soc IS NOT NULL GROUP BY t ORDER BY t",
                 (step, start, end),
             )
             eigen = [(r[0], r[1]) for r in cur.fetchall()]
@@ -378,9 +440,9 @@ class Storage:
     def first_soc_at_least(self, start, end, level):
         with self._lock:
             r = self._db.execute(
-                "SELECT MIN(ts) FROM minute WHERE ts >= ? AND ts < ? AND soc >= ?", (start, end, level)
+                "SELECT MIN(ts) FROM meting WHERE ts >= ? AND ts < ? AND soc_max >= ?", (start, end, level)
             ).fetchone()
-            m = self._db.execute("SELECT MAX(soc) FROM minute WHERE ts >= ? AND ts < ?", (start, end)).fetchone()
+            m = self._db.execute("SELECT MAX(soc_max) FROM meting WHERE ts >= ? AND ts < ?", (start, end)).fetchone()
         return (r[0] if r else None), (m[0] if m else None)
 
     def import_rows(self, start, end):
@@ -392,34 +454,34 @@ class Storage:
     def minutes_per_hour(self, start, end):
         with self._lock:
             return dict(self._db.execute(
-                "SELECT ts - (ts % 3600), COUNT(*) FROM minute WHERE ts >= ? AND ts < ? GROUP BY ts - (ts % 3600)",
+                "SELECT ts - (ts % 3600), SUM(n) FROM meting WHERE ts >= ? AND ts < ? GROUP BY ts - (ts % 3600)",
                 (start, end)).fetchall())
 
     def own_load_hours(self, min_minutes=50):
         """Huisverbruik per heel uur (kWh) uit de eigen metingen, alleen uren die (bijna) helemaal gemeten zijn."""
         with self._lock:
             return self._db.execute(
-                "SELECT ts - (ts % 3600) AS h, AVG(load), COUNT(*) FROM minute GROUP BY h HAVING COUNT(*) >= ?",
+                "SELECT ts - (ts % 3600) AS h, SUM(load) / SUM(n), SUM(n) FROM meting GROUP BY h HAVING SUM(n) >= ?",
                 (min_minutes,)).fetchall()
 
     def own_soc_near(self, ts, before, window=7200):
         """De eigen gemeten laadtoestand vlak vóór (of vlak na) een moment."""
         with self._lock:
             if before:
-                r = self._db.execute("SELECT soc FROM minute WHERE ts < ? AND ts >= ? AND soc IS NOT NULL ORDER BY ts DESC LIMIT 1",
+                r = self._db.execute("SELECT soc_laatst FROM meting WHERE ts < ? AND ts >= ? AND soc_laatst IS NOT NULL ORDER BY ts DESC LIMIT 1",
                                      (ts, ts - window)).fetchone()
             else:
-                r = self._db.execute("SELECT soc FROM minute WHERE ts >= ? AND ts < ? AND soc IS NOT NULL ORDER BY ts LIMIT 1",
+                r = self._db.execute("SELECT soc_eerst FROM meting WHERE ts >= ? AND ts < ? AND soc_eerst IS NOT NULL ORDER BY ts LIMIT 1",
                                      (ts, ts + window)).fetchone()
         return r[0] if r else None
 
     def soc_edges(self, start, end):
         with self._lock:
             a = self._db.execute(
-                "SELECT soc FROM minute WHERE ts >= ? AND ts < ? AND soc IS NOT NULL ORDER BY ts LIMIT 1", (start, end)
+                "SELECT soc_eerst FROM meting WHERE ts >= ? AND ts < ? AND soc_eerst IS NOT NULL ORDER BY ts LIMIT 1", (start, end)
             ).fetchone()
             b = self._db.execute(
-                "SELECT soc FROM minute WHERE ts >= ? AND ts < ? AND soc IS NOT NULL ORDER BY ts DESC LIMIT 1", (start, end)
+                "SELECT soc_laatst FROM meting WHERE ts >= ? AND ts < ? AND soc_laatst IS NOT NULL ORDER BY ts DESC LIMIT 1", (start, end)
             ).fetchone()
             if a is None:
                 a = self._db.execute(
@@ -432,7 +494,7 @@ class Storage:
 
     def first_ts(self):
         with self._lock:
-            r = self._db.execute("SELECT MIN(ts) FROM minute").fetchone()
+            r = self._db.execute("SELECT MIN(ts) FROM meting").fetchone()
             h = self._db.execute("SELECT MIN(ts) FROM hour_import").fetchone()
         firsts = [x[0] for x in (r, h) if x and x[0] is not None]
         return min(firsts) if firsts else None

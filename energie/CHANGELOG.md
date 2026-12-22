@@ -1,5 +1,11 @@
 # Wijzigingen
 
+## 1.15.1
+
+- **Database groeit niet meer hard.** Metingen per minuut bewaart de app nu 90 dagen. Daarna vat hij ze elke nacht om 03:40 samen per kwartier: 96 regels per dag in plaats van 1.440.
+  - Kosten, historie, grafieken per kwartier, batterijcijfers en het verbruiksprofiel blijven precies zo werken.
+  - De eerste keer dat er iets samengevat wordt, maakt de app het bestand ook echt kleiner (eenmalig).
+
 ## 1.15.0
 
 - **HomeWizard P1-meter.** De app haalt elk uur de afname en teruglevering van je P1-meter op uit Home Assistant. Dat zijn de kWh van je slimme meter, dezelfde waarop Vattenfall factureert.

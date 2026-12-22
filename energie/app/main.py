@@ -31,7 +31,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.15.0"
+VERSION = "1.15.1"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -263,6 +263,7 @@ class App:
             self.importer.start()
         if self.p1:
             self.p1.start()
+        threading.Thread(target=self._samenvatten, daemon=True, name="samenvatten").start()
         if self.panels:
             self.panels.start()
         if self.notifier.token:
@@ -272,6 +273,22 @@ class App:
         self.warmte.start()
 
     # --- API ---------------------------------------------------------------
+
+    def _samenvatten(self):
+        """Elke nacht om 03:40 de metingen per minuut ouder dan 90 dagen samenvatten per kwartier."""
+        time.sleep(300)
+        while True:
+            try:
+                n = self.store.samenvatten()
+                if n:
+                    log.info("opslag: %d metingen per minuut samengevat per kwartier", n)
+            except Exception as e:
+                log.warning("samenvatten mislukt: %s", e)
+            nu = dt.datetime.now(TZ)
+            volgende = (nu + dt.timedelta(days=1)).replace(hour=3, minute=40, second=0, microsecond=0)
+            if nu.hour < 3 or (nu.hour == 3 and nu.minute < 40):
+                volgende = nu.replace(hour=3, minute=40, second=0, microsecond=0)
+            time.sleep(max(60, (volgende - nu).total_seconds()))
 
     def api_stroomkosten(self):
         o, t = self.opts, self.tariffs
