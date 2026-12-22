@@ -386,11 +386,15 @@ class Home:
     def _groepen(self, st, lampen, scenes):
         """Hue-ruimtes en -zones als groepen; een zone binnen één ruimte komt eronder te staan."""
         naam_aan = {}
+        per_naam = {}   # volledige naam van een lamp → de lamp (voor de lijst per groep)
+        lamp_op_id = {l["id"]: l for l in lampen}
         for eid, s in st.items():
             if eid.startswith("light."):
                 a = s.get("attributes") or {}
                 if not a.get("is_hue_group"):
                     naam_aan[a.get("friendly_name") or eid] = s.get("state") == "on"
+                    if eid in lamp_op_id:
+                        per_naam[a.get("friendly_name") or eid] = lamp_op_id[eid]
         groepen = []
         for eid, s in st.items():
             a = s.get("attributes") or {}
@@ -408,6 +412,9 @@ class Home:
                 "dimbaar": bool(modi) and modi != ["onoff"],
                 "bereikbaar": s.get("state") not in ("unavailable", "unknown"),
                 "scenes": [{"id": sc["id"], "naam": sc["naam"], "actief": sc["actief"]} for sc in scenes if sc["groep"] == naam],
+                "lampen_lijst": sorted(
+                    [{k: per_naam[l][k] for k in ("id", "naam", "aan", "helderheid", "dimbaar", "bereikbaar")} for l in leden if l in per_naam],
+                    key=lambda x: x["naam"].lower()),
                 "ouder": None,
             })
         kamers = [g for g in groepen if g["soort"] == "room"]
@@ -448,14 +455,18 @@ class Home:
         elif standen:
             # welke scène past bij de stand van de gordijnen nu? (iemand kan ze met de hand of de PowerView-app hebben verzet)
             pos = {eid: self._getal((s.get("attributes") or {}).get("current_position")) for eid, s in st.items() if RAIL.match(eid)}
-            beste = None
+            # Alle scènes die binnen de marge passen; liggen twee scènes dicht bij elkaar (Overdag 1 en 2),
+            # dan wint de laatst gekozen scène als die past, anders de scène met de kleinste afwijking.
+            passend = []
             for sc in scenes:
                 doel = standen.get(sc["id"])
                 if not doel:
                     continue
                 if all(pos.get(eid) is not None and abs(pos[eid] - p) <= MARGE for eid, p in doel.items()):
-                    if beste is None or len(doel) > len(standen[beste["id"]]):
-                        beste = sc
+                    afwijking = sum(abs(pos[eid] - p) for eid, p in doel.items()) / len(doel)
+                    passend.append((-len(doel), afwijking, sc))
+            gekozen = next((x[2] for x in passend if actief and x[2]["naam"].lower() == str(actief).lower()), None)
+            beste = gekozen or (min(passend, key=lambda x: (x[0], x[1]))[2] if passend else None)
             actief = beste["naam"] if beste else None
             herkend = beste is not None
 
@@ -681,6 +692,14 @@ class Home:
             if not ZONWERING_SCRIPT.match(eid) or eid not in st:
                 raise ValueError("onbekende scène: " + eid)
             self.call("script", "turn_on", {"entity_id": eid})
+            if SCENE_HELPER in st:
+                # onthouden welke scène gekozen is: bij twee scènes die dicht bij elkaar liggen wint die
+                naam = (st[eid].get("attributes") or {}).get("friendly_name") or eid
+                naam = re.sub(r"^Zonwering\s*[–-]\s*", "", naam)
+                try:
+                    self.call("input_text", "set_value", {"entity_id": SCENE_HELPER, "value": naam})
+                except Exception as e:
+                    log.info("scène niet onthouden: %s", e)
             self._bewaak_scene(eid)
         elif soort == "herstel_gordijn":
             sleutel = str(body.get("id") or "")

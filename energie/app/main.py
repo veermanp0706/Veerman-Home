@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import airco
+import p1
 import calc
 import diagnose
 import advisor
@@ -30,7 +31,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.14.0"
+VERSION = "1.15.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -239,6 +240,8 @@ class App:
         else:
             self.importer = ha_import.Importer(self.store, self.prices, ha_token, self.capacity)
         log.info("historie uit Home Assistant: %s", "aan" if self.importer else "uit (" + self.importer_uit + ")")
+        # HomeWizard P1-meter via Home Assistant: afname en teruglevering zoals de slimme meter ze telt
+        self.p1 = p1.P1(self.store, ha_token) if (ha_token and not self.demo) else None
         self.panels = panels.PanelService(self) if gw else None
         self.notifier = notify.Notifier(self, None if self.demo else ha_token, DATA_DIR)
         self.advisor = advisor.Advisor(self, None if self.demo else ha_token, DATA_DIR) if gw else None
@@ -258,6 +261,8 @@ class App:
         self.prices.start()
         if self.importer:
             self.importer.start()
+        if self.p1:
+            self.p1.start()
         if self.panels:
             self.panels.start()
         if self.notifier.token:

@@ -8,6 +8,8 @@ let thuisTimer = null;
 const wachtTemp = {};   // id -> doeltemperatuur die nog verstuurd wordt
 const wachtRail = {};   // entity_id -> stand (PowerView-percentage) die nog verstuurd wordt
 const wachtGroep = {};  // id -> {aan, helderheid} die nog verstuurd wordt
+const wachtLamp = {};   // id -> aan, voor een losse lamp die nog verstuurd wordt
+const openLampen = new Set();  // groepen waarvan de lijst met lampen open staat
 const verstuurTimers = {};
 let schuiftNu = false;  // niet opnieuw tekenen terwijl iemand een schuif vasthoudt
 let sheetGroep = null;  // groep waarvan de scènes open staan
@@ -696,14 +698,33 @@ function groepKaart(g) {
   return `<section class="card groep${s.aan ? " aan" : ""}${sub}${g.bereikbaar ? "" : " weg"}" aria-label="${esc(g.naam)}" style="--h:${s.aan ? (s.helderheid ?? 100) / 100 : 0}">
     <div class="groep-kop">
       <span class="lamp-icoon">${LAMP}</span>
-      <div class="stack groei"><b class="groep-naam">${g.ouder ? '<span class="zone">↳</span>' : ""}${esc(g.naam)}</b><small>${esc(status)}</small></div>
+      ${(g.lampen_lijst || []).length ? `<button type="button" class="stack groei groep-open" data-a="lampen" data-id="${esc(g.id)}" aria-expanded="${openLampen.has(g.id)}" aria-label="${esc(t("li.lampen_van", { naam: g.naam }))}">
+        <b class="groep-naam">${g.ouder ? '<span class="zone">↳</span>' : ""}${esc(g.naam)}<span class="pijl" aria-hidden="true">›</span></b><small>${esc(status)}</small></button>`
+      : `<div class="stack groei"><b class="groep-naam">${g.ouder ? '<span class="zone">↳</span>' : ""}${esc(g.naam)}</b><small>${esc(status)}</small></div>`}
       ${g.scenes.length ? `<button type="button" class="rond scene-open${g.scenes.some((x) => x.actief) ? " actief" : ""}" data-a="sheet" data-id="${esc(g.id)}" aria-label="${esc(t("li.scenes_van", { naam: g.naam }))}">${STER}</button>` : ""}
       <button type="button" class="schakel" role="switch" aria-checked="${s.aan}" data-a="groep" data-id="${esc(g.id)}" aria-label="${esc(g.naam)}" ${g.bereikbaar ? "" : "disabled"}><i></i></button>
     </div>
     ${g.dimbaar ? `<div class="dim${s.aan ? "" : " uit"}"><span class="dim-ico laag" aria-hidden="true">${LAMP}</span>
       <input type="range" min="1" max="100" step="1" value="${s.aan ? s.helderheid ?? 100 : 1}" style="--v:${s.aan ? s.helderheid ?? 100 : 0}%" data-a="helderheid" data-id="${esc(g.id)}" aria-label="${esc(t("li.helderheid", { naam: g.naam }))}" ${g.bereikbaar ? "" : "disabled"}>
       <span class="dim-ico" aria-hidden="true">${LAMP}</span></div>` : ""}
+    ${openLampen.has(g.id) ? lampLijst(g) : ""}
   </section>`;
+}
+
+function lampLijst(g) {
+  return `<ul class="lamp-lijst">` + (g.lampen_lijst || []).map((l) => {
+    const aan = wachtLamp[l.id] ?? l.aan;
+    const sub = !l.bereikbaar ? t("th.onbereikbaar") : aan ? (l.helderheid != null && wachtLamp[l.id] == null ? l.helderheid + "%" : t("li.lamp_aan")) : t("li.uit_kort");
+    return `<li class="${aan ? "aan" : ""}${l.bereikbaar ? "" : " weg"}"><span class="lamp-mini" aria-hidden="true">${LAMP}</span>
+      <span class="stack groei"><b>${esc(l.naam)}</b><small>${esc(sub)}</small></span>
+      <button type="button" class="schakel klein" role="switch" aria-checked="${aan}" data-a="lamp" data-id="${esc(l.id)}" aria-label="${esc(l.naam)}" ${l.bereikbaar ? "" : "disabled"}><i></i></button></li>`;
+  }).join("") + `</ul>`;
+}
+
+function zetLamp(id, aan) {
+  wachtLamp[id] = aan;
+  tekenThuisTab();
+  actie({ soort: "licht", id, aan }).then(() => setTimeout(() => { delete wachtLamp[id]; }, 3500));
 }
 
 function tekenLicht() {
@@ -916,6 +937,11 @@ function klik(e) {
   else if (a === "rail") stapRail(k.dataset.id, Number(k.dataset.delta));
   else if (a === "groep") { const g = vindGroep(k.dataset.id); if (g) zetGroep(g.id, !groepStand(g).aan); }
   else if (a === "sheet") openSheet(k.dataset.id);
+  else if (a === "lampen") { const id = k.dataset.id; if (openLampen.has(id)) openLampen.delete(id); else openLampen.add(id); tekenThuisTab(); }
+  else if (a === "lamp") {
+    const l = thuisData.licht.lampen.find((x) => x.id === k.dataset.id);
+    if (l) zetLamp(l.id, !(wachtLamp[l.id] ?? l.aan));
+  }
   else if (a === "alles_uit") {
     thuisData.licht.lampen.forEach((l) => { l.aan = false; });
     thuisData.licht.groepen.forEach((g) => { g.aan = false; g.lampen_aan = 0; });

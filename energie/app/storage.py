@@ -27,6 +27,11 @@ CREATE TABLE IF NOT EXISTS hour_import (
     batt_out REAL,
     soc      REAL                  -- gemiddelde laadtoestand in procent
 );
+CREATE TABLE IF NOT EXISTS p1_uur (
+    ts     INTEGER PRIMARY KEY,  -- begin van het uur (UTC)
+    import REAL,                 -- kWh afgenomen volgens de P1-meter (slimme meter)
+    export REAL                  -- kWh teruggeleverd
+);
 CREATE TABLE IF NOT EXISTS panel_day (
     day    TEXT,     -- datum (lokale tijd)
     serial TEXT,     -- serienummer van de omvormer
@@ -121,6 +126,34 @@ def vul_gaten(out, uit_ha):
                 e["load"] = max(0.0, (e["load"] or 0.0) + teken * extra)
                 if sleutel == "pv":
                     e["pv_house"] = (e["pv_house"] or 0.0) + extra
+
+
+def pas_p1_toe(out, p1):
+    """Afname en teruglevering van de P1-meter (de slimme meter) gaan voor op die van Enphase.
+    Zon en batterij blijven van Enphase; het huisverbruik rekenen we daarmee opnieuw uit:
+    huis = zon + afname - teruglevering + uit batterij - in batterij."""
+    for ts, (imp, exp) in p1.items():
+        if imp is None:
+            continue
+        e = out.get(ts)
+        if e is None:
+            continue  # zonder zon en batterij van Enphase is het huisverbruik niet uit te rekenen
+        e["import"] = imp * WM
+        e["export"] = (exp or 0.0) * WM
+        load = (e["pv"] or 0) + e["import"] - e["export"] + (e["batt_out"] or 0) - (e["batt_in"] or 0)
+        e["load"] = max(0.0, load)
+        e["pv_house"] = min(e["pv_house"] or 0, e["load"])
+        e["batt_house"] = min(e["batt_house"] or 0, max(e["load"] - e["pv_house"], 0.0))
+
+
+def p1_per_uur(per_hour, p1):
+    """Zelfde, voor de vorm van calc.energy_by_hour (kWh)."""
+    for ts, (imp, exp) in p1.items():
+        e = per_hour.get(ts)
+        if e is None or imp is None:
+            continue
+        e["import"], e["export"] = imp, exp or 0.0
+        e["load"] = max(0.0, e["pv"] + imp - (exp or 0.0) + e["batt_out"] - e["batt_in"])
 
 
 SCHRIJF_ELKE = 600  # metingen per minuut eens per 10 minuten in één keer naar de SD-kaart
@@ -232,6 +265,7 @@ class Storage:
                 continue
             out[ts] = hour_from_kwh(*waarden)
         vul_gaten(out, uit_ha)
+        pas_p1_toe(out, self.p1_uren(start, end))
         return dict(sorted(out.items()))
 
     def quarterly(self, start, end):
@@ -306,6 +340,21 @@ class Storage:
         with self._lock:
             self._db.execute("DELETE FROM hour_import")
             self._db.commit()
+
+    def write_p1(self, rows):
+        with self._lock:
+            self._db.executemany("INSERT OR REPLACE INTO p1_uur (ts, import, export) VALUES (?,?,?)", rows)
+            self._db.commit()
+
+    def p1_bereik(self):
+        with self._lock:
+            r = self._db.execute("SELECT MIN(ts), MAX(ts), COUNT(*) FROM p1_uur").fetchone()
+        return (r[0], r[1], r[2] or 0) if r else (None, None, 0)
+
+    def p1_uren(self, start, end):
+        with self._lock:
+            rows = self._db.execute("SELECT ts, import, export FROM p1_uur WHERE ts >= ? AND ts < ?", (start, end)).fetchall()
+        return {ts: (imp, exp) for ts, imp, exp in rows}
 
     def import_range(self):
         with self._lock:

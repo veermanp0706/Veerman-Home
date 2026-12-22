@@ -552,8 +552,17 @@ function tekenStatus(d) {
     [t("rij.metingen_sinds"), a.metingen_sinds],
     [t("rij.database"), a.database_mb != null ? fmtGetal(a.database_mb, 1) + " MB" : null],
     ...haRijen(a.ha_historie),
+    ...p1Rijen(a.p1),
   ]);
 
+}
+
+function p1Rijen(p) {
+  if (!p) return [];
+  if (p.status === "fout") return [[t("rij.p1"), t("rij.ha_fout", { fout: p.fout || "" }), "let_op"]];
+  if (p.status === "niet_gevonden") return [[t("rij.p1"), t("rij.p1_niet")]];
+  if (p.uren) return [[t("rij.p1"), t("rij.p1_ok", { sinds: p.sinds, tot: p.tot }), "ok"]];
+  return [[t("rij.p1"), t(p.status === "bezig" ? "rij.ha_bezig" : "rij.ha_wacht")]];
 }
 
 function haRijen(h) {
@@ -687,6 +696,7 @@ function zetEnModus(m) {
   $("en-schema-rij").hidden = m === "ai";
 }
 
+let enLogAlles = false;  // alle regels van het logboek tonen
 function vulEnphase() {
   const uren = Array.from({ length: 24 }, (_, h) => `<option value="${h}">${uurT(h)}</option>`).join("");
   if (!$("en-start").options.length) {
@@ -715,10 +725,23 @@ function vulEnphase() {
     $("en-reserve").value = Math.round((nu.reserve ?? 5) / 5) * 5;
     $("en-vanaf").value = vandaagIso();
   }
-  $("en-log").innerHTML = e.log.map((x, i) => `
+  // Kort houden: wat nog komt, wat vandaag geldt en de twee regels daarvoor. De rest achter ‘Ouder’.
+  const iNu = e.log.findIndex((x) => x.vanaf === nu.vanaf);
+  const kort = iNu < 0 ? 3 : iNu + 3;
+  const toon = enLogAlles || e.log.length <= kort + 1 ? e.log : e.log.slice(0, kort);
+  const ouder = e.log.length - toon.length;
+  $("en-log").innerHTML = toon.map((x, i) => `
     <div class="keuze rij en-regel"><span class="stack"><b>${esc(instellingTekst(x))}</b><small>${esc(vanafTekst(x))}${x.bron === "advies" ? " · " + esc(t("en.bron_advies")) : x.bron === "vast" ? " · " + esc(t("en.bron_vast")) : ""}${x.vanaf === nu.vanaf ? " · " + esc(t("en.geldt_nu")) : x.vanaf > nu.vanaf ? " · " + esc(t("en.komt_nog")) : ""}</small></span>
-      ${e.log.length > 1 ? `<button type="button" class="rond klein" data-weg="${esc(x.vanaf)}" aria-label="${esc(t("en.verwijder"))}">${SLUIT}</button>` : ""}</div>`).join("");
+      ${e.log.length > 1 ? `<button type="button" class="rond klein" data-weg="${esc(x.vanaf)}" aria-label="${esc(t("en.verwijder"))}">${SLUIT}</button>` : ""}</div>`).join("")
+    + (ouder > 0 ? `<button type="button" class="en-meer" data-en-meer="1">${esc(t("en.ouder", { n: ouder, sinds: datumKort(e.log[e.log.length - 1].vanaf) }))}</button>`
+      : enLogAlles && e.log.length > kort + 1 ? `<button type="button" class="en-meer" data-en-meer="0">${esc(t("en.minder"))}</button>` : "");
 }
+$("en-log").addEventListener("click", (ev) => {
+  const k = ev.target.closest("[data-en-meer]");
+  if (!k) return;
+  enLogAlles = k.dataset.enMeer === "1";
+  vulEnphase();
+});
 
 async function enphaseVastleggen(regel) {
   const r = await fetch("api/advies/enphase", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(regel) });

@@ -379,6 +379,7 @@ class SystemStatus:
             "database_mb": db_mb,
             "metingen_sinds": _dt(first).strftime("%d-%m-%Y") if first else None,
             "ha_historie": app.importer.info() if getattr(app, "importer", None) else {"status": "uit", "reden": getattr(app, "importer_uit", None)},
+            "p1": app.p1.info() if getattr(app, "p1", None) else None,
         }
 
 

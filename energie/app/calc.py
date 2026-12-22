@@ -97,6 +97,11 @@ def day_totals(store, tariffs, day, extra_rows=()):
     start, end = day_bounds(day)
     rows = store.minutes(start, end) + [r for r in extra_rows if start <= r["ts"] < end]
     per_hour = energy_by_hour(rows)
+    try:
+        from storage import p1_per_uur
+        p1_per_uur(per_hour, store.p1_uren(start, end))  # hele uren: de slimme meter gaat voor
+    except Exception:
+        pass
     prices = store.prices(start, end)
     tot = {"load": 0.0, "pv": 0.0, "import": 0.0, "export": 0.0, "batt_out": 0.0, "batt_in": 0.0}
     cost = 0.0

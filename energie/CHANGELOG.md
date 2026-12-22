@@ -1,5 +1,15 @@
 # Wijzigingen
 
+## 1.15.0
+
+- **HomeWizard P1-meter.** De app haalt elk uur de afname en teruglevering van je P1-meter op uit Home Assistant. Dat zijn de kWh van je slimme meter, dezelfde waarop Vattenfall factureert.
+  - In de historie, de kosten en de verwachting gaan die voor op de stroomtangen van Enphase. Zon en batterij blijven van Enphase; het huisverbruik wordt daarmee opnieuw uitgerekend.
+  - Het lopende uur en het live beeld komen nog van Enphase: de P1-meter levert in Home Assistant pas na het hele uur een uurtotaal.
+  - De sensoren worden vanzelf gevonden via het apparatenregister van Home Assistant (HomeWizard). Vind je de status onder Instellingen → Systeem.
+- **Licht: losse lampen.** Tik op de naam van een ruimte of zone, dan klapt de kaart open met de lampen erin, elk met een eigen schakelaar.
+- **Zonwering: scène beter herkend.** Passen twee scènes binnen de marge (zoals Overdag 1 en 2), dan wint de laatst gekozen scène, en anders de scène met de kleinste afwijking. Een scène die je in de app kiest, wordt onthouden.
+- **Enphase-logboek korter.** In ‘Eerder vastgelegd’ staan nu alleen wat nog komt, wat vandaag geldt en de twee regels daarvoor. De rest zit achter ‘Ouder’.
+
 ## 1.14.0
 
 - **Gemiste energie aangevuld.** Lag de app of heel Home Assistant een tijd stil (bijvoorbeeld bij een lange herstart), dan miste de app die kWh. De Enphase-tellers lopen gewoon door, en Home Assistant zet de energie van zo’n stilstand in het eerste uur daarna.

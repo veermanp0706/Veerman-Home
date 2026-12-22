@@ -1473,3 +1473,23 @@ body.toetsenbord .weer-strook:focus-visible { outline: 3px solid var(--oranje); 
 .svp-tarief .rond.klein { width: 36px; height: 36px; margin-bottom: 2px; }
 .svp-tarief { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) 36px; }
 .svp-tarief small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 1.15.0 · Licht: losse lampen per ruimte */
+.groep-open { background: none; border: 0; padding: 0; text-align: left; color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.groep-open .pijl { display: inline-block; margin-left: 6px; color: var(--stil); font-weight: 500; transition: transform 0.2s; }
+.groep-open[aria-expanded="true"] .pijl { transform: rotate(90deg); }
+.groep-open:focus-visible { outline: 2px solid var(--oranje); outline-offset: 3px; border-radius: 8px; }
+.lamp-lijst { list-style: none; margin: 4px 0 0; padding: 0; border-top: 1px solid var(--lijn); }
+.lamp-lijst li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--lijn); }
+.lamp-lijst li:last-child { border-bottom: 0; padding-bottom: 0; }
+.lamp-lijst li b { font-size: 14.5px; font-weight: 600; }
+.lamp-lijst li small { font-size: 12px; color: var(--stil); }
+.lamp-lijst li.weg { opacity: 0.55; }
+.lamp-mini { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--lijn); color: var(--stil); flex-shrink: 0; }
+.lamp-mini svg { width: 16px; height: 16px; }
+.lamp-lijst li.aan .lamp-mini { background: #FFD27A; color: #5A3A00; box-shadow: 0 0 10px rgba(255, 196, 90, 0.7); }
+.schakel.klein { transform: scale(0.85); transform-origin: right center; }
+
+/* 1.15.0 · Enphase-logboek: oudere regels ingeklapt */
+.en-meer { display: block; width: 100%; margin-top: 4px; padding: 12px 0 2px; background: none; border: 0; border-top: 1px solid var(--lijn); color: var(--oranje-diep); font: inherit; font-weight: 700; font-size: 14px; text-align: left; cursor: pointer; }
+:root[data-theme="dark"] .en-meer { color: #FFB37A; }
