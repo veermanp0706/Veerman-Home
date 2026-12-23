@@ -159,8 +159,11 @@ function bouwGloed(c) {
     const actief = wn[k] > DREMPEL;
     if (actief) {
       const r2 = R + 8 + Math.min(wn[k] / 1000, 2.5) * 5;
-      d += `<circle cx="${x}" cy="${y}" r="${f1(r2)}" style="fill:${KV[k]}" opacity=".16" filter="url(#fl-zacht)">` +
-        (c.rustig ? "" : `<animate attributeName="r" values="${f1(r2 - 3)};${f1(r2 + 4)};${f1(r2 - 3)}" dur="2.4s" repeatCount="indefinite"/>`) + "</circle>";
+      d += `<circle cx="${x}" cy="${y}" r="${f1(r2)}" style="fill:${KV[k]}" opacity=".28" filter="url(#fl-zacht)">` +
+        (c.rustig ? "" : `<animate attributeName="r" values="${f1(r2 - 4)};${f1(r2 + 10)};${f1(r2 - 4)}" dur="2.6s" repeatCount="indefinite"/>` +
+          `<animate attributeName="opacity" values=".18;.55;.18" dur="2.6s" repeatCount="indefinite"/>`) + "</circle>";
+      if (!c.rustig) d += `<circle cx="${x}" cy="${y}" r="${R}" fill="none" style="stroke:${KV[k]}" stroke-width="2" opacity="0">` +
+        `<animate attributeName="r" values="${R};${R + 16}" dur="2.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".55;0" dur="2.6s" repeatCount="indefinite"/></circle>`;
     }
     d += `<circle class="fl-bol" cx="${x}" cy="${y}" r="${R}" style="stroke:${KV[k]}" stroke-width="${actief ? 3 : 1.6}" stroke-opacity="${actief ? 1 : 0.45}"/>`;
     if (k === "bat") d += `<path data-soc d="" fill="none" style="stroke:var(--bat)" stroke-width="3.5" stroke-linecap="round"/>`;

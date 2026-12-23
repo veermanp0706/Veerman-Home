@@ -137,7 +137,7 @@ function weerAchtergrond(soort) {
     <radialGradient id="${id}-mg"><stop offset="0" stop-color="#FFFBEA"/><stop offset=".22" stop-color="#F3EEDC"/><stop offset=".23" stop-color="#C9C3EE" stop-opacity=".35"/><stop offset="1" stop-color="#C9C3EE" stop-opacity="0"/></radialGradient>
     <linearGradient id="${id}-wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="${["regen", "onweer", "bewolkt"].includes(soort) ? "#B8C2D0" : "#D9E4F2"}"/></linearGradient>
     <filter id="${id}-z" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>`;
-  const wolk = (x, y, sc, o = 1, donker = false) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${o}" filter="url(#${id}-z)">${anim(`<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;${-10 - (x % 9)} 0;0 0" dur="${(26 + (x % 13)).toFixed(0)}s" repeatCount="indefinite"/>`)}
+  const wolk = (x, y, sc, o = 1, donker = false) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${o}" filter="url(#${id}-z)">${anim(`<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;${-34 - (x % 17)} 0;0 0" dur="${(22 + (x % 13)).toFixed(0)}s" repeatCount="indefinite"/>`)}
       <ellipse cx="2" cy="30" rx="78" ry="16" fill="#000" fill-opacity=".08"/>
       <path d="M-70 22 a22 22 0 0 1 22-22 a30 30 0 0 1 56-12 a24 24 0 0 1 44 14 a18 18 0 0 1 18 20 z" fill="${donker ? "#8D97A8" : `url(#${id}-wg)`}"/>
       <path d="M-52 6 a26 26 0 0 1 46-14" fill="none" stroke="#fff" stroke-opacity="${donker ? ".35" : ".9"}" stroke-width="3" stroke-linecap="round"/></g>`;

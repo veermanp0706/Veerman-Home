@@ -1,26 +1,43 @@
 
 /* ---------- Eye candy (ontwerp 18) ---------- */
 
-/** Zet een getal neer; is het anders dan wat er stond, dan rolt het nieuwe getal in beeld. */
-function rolGetal(el, tekst) {
+/** Zet een getal neer en laat het optellen: van het vorige getal (of 0) naar het nieuwe, in ruim een seconde.
+    waarde = het getal zelf, fmt = hoe het getal getoond wordt. Zonder waarde wordt de tekst direct gezet. */
+const TEL_DUUR = 1400;
+function rolGetal(el, tekst, waarde, fmt) {
   if (!el) return;
-  if (el.textContent === tekst) return;
-  const eerste = el.textContent === "–" || el.textContent === "";
-  el.textContent = tekst;
-  if (tekst === "–") return;
-  el.classList.remove("rol");
-  void el.offsetWidth; // animatie opnieuw starten
-  el.classList.add("rol");
-  if (eerste) el.classList.add("rol-eerst"); else el.classList.remove("rol-eerst");
+  if (waarde == null || !fmt || isNaN(waarde)) { el.textContent = tekst; delete el.dataset.v; return; }
+  const oud = el.dataset.v != null ? +el.dataset.v : 0;
+  if (oud === waarde && el.textContent === tekst) return;
+  el.dataset.v = waarde;
+  const rustig = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (rustig || document.hidden) { el.textContent = tekst; return; }
+  const start = performance.now(), duur = el.dataset.geteld ? TEL_DUUR * 0.6 : TEL_DUUR;
+  el.dataset.geteld = "1";
+  const id = (el._telId || 0) + 1; el._telId = id;
+  const stap = (nu) => {
+    if (el._telId !== id) return;
+    const f = Math.min(1, (nu - start) / duur), e = 1 - Math.pow(1 - f, 3);
+    el.textContent = f >= 1 ? tekst : fmt(oud + (waarde - oud) * e);
+    if (f < 1) requestAnimationFrame(stap);
+  };
+  requestAnimationFrame(stap);
+}
+/** Laat alle [data-tel]-getallen in een blok optellen (voor HTML die als tekst is opgebouwd). */
+function telOp(blok) {
+  if (!blok) return;
+  blok.querySelectorAll("[data-tel]").forEach((el) => {
+    const v = +el.dataset.tel, d = +(el.dataset.dec || 0), voor = el.dataset.voor || "", na = el.dataset.na || "";
+    const tekst = el.textContent;
+    el.textContent = voor + fmtGetal(0, d) + na;
+    rolGetal(el, tekst, v, (x) => voor + fmtGetal(Math.abs(x), d) + na);
+  });
 }
 
 /** Pagina's wisselen met een vloeiende overgang (Safari 18+, Chrome); zonder steun gewoon direct. */
 function metOvergang(fn) {
-  const rustig = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!document.startViewTransition || rustig || document.hidden) return fn();
-  let uit;
-  document.startViewTransition(() => { uit = fn(); return uit; });
-  return uit;
+  // De overgang zelf zit in CSS (pagina-in), zodat hij ook werkt in de Home Assistant-app op oudere iOS-versies.
+  return fn();
 }
 
 // Animaties pauzeren als de app niet in beeld is: scheelt batterij en warmte op de iPad
@@ -173,11 +190,11 @@ function tekenNu(d) {
   if (d.vermogen) tekenStromen(d.vermogen, d.interval);
 
   const td = d.vandaag;
-  rolGetal($("t-kosten"), euro(td.kosten, 2));
+  rolGetal($("t-kosten"), euro(td.kosten, 2), td.kosten, (x) => euro(x, 2));
 
   // Batterij op Overzicht
   const soc = d.vermogen ? d.vermogen.laadtoestand : null;
-  rolGetal($("ob-soc"), soc == null ? "–" : Math.round(soc) + "%");
+  rolGetal($("ob-soc"), soc == null ? "–" : Math.round(soc) + "%", soc == null ? null : Math.round(soc), (x) => Math.round(x) + "%");
   const vl = $("ob-vloei");
   if (vl) {
     vl.style.setProperty("--soc", (soc == null ? 0 : Math.max(0, Math.min(100, soc))) + "%");

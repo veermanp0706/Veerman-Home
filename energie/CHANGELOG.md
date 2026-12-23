@@ -1,5 +1,16 @@
 # Wijzigingen
 
+## 1.18.1
+
+Ontwerp 18 nu zoals bedoeld.
+
+- **Getallen tellen echt op** in ruim een seconde: van 0 bij openen, en van het oude naar het nieuwe getal bij een verandering. Op Overzicht (stroomkosten, batterij) en op de Inzicht-tegels.
+- **Bronnen ademen duidelijk:** een gloed die aanzwelt en een ring die naar buiten golft rond elke actieve bron.
+- **Prijsgrafiek in kleur:** elk uur kleurt van koel blauw (goedkoopste uur van de dag) via geel naar oranje en roze (duurste), met een glans. Het stipje op nu is groter.
+- **Wolken drijven zichtbaar** heen en weer in het weerblok.
+- **Zonwering als echte Duette:** crèmekleurige plissé-stof in een houten raam met een glazen lucht, groter op de tegels.
+- **Overgangen:** pagina's en tabbladen schuiven zacht in beeld, ook in de Home Assistant-app op oudere iOS-versies.
+
 ## 1.18.0
 
 Ontwerp 18: eye candy.

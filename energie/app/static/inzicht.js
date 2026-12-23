@@ -28,9 +28,12 @@ function inzichtGetoond() {
   if (!vergelijking) laadVergelijking().then(tekenReken);
 }
 
-const izTegel = (label, groot, klein, pil = "", pilKlasse = "", grootKlasse = "") =>
-  `<span class="iz-label">${esc(label)}</span><b class="iz-groot rol ${grootKlasse}">${esc(groot)}</b>`
+const izTegel = (label, groot, klein, pil = "", pilKlasse = "", grootKlasse = "", tel = "") =>
+  `<span class="iz-label">${esc(label)}</span><b class="iz-groot ${grootKlasse}"${tel}>${esc(groot)}</b>`
   + (klein ? `<span class="iz-klein">${esc(klein)}</span>` : "") + (pil ? `<span class="iz-pil ${pilKlasse}">${esc(pil)}</span>` : "");
+
+const izTel = (v, dec, voor, na) => ` data-tel="${v}" data-dec="${dec}" data-voor="${esc(voor)}" data-na="${esc(na)}"`;
+const izEuroVoor = (v, plus) => (Math.round(v || 0) < 0 ? "− " : plus && Math.round(v || 0) > 0 ? "+ " : "") + "€ ";
 
 function tekenInzicht() {
   const ob = $("ov-opbr"), sl = $("ov-sluip");
@@ -39,7 +42,7 @@ function tekenInzicht() {
     ob.hidden = false;
     ob.setAttribute("aria-label", t("iz.bat_aria", { euro: izEuroT(b.opbrengst) }));
     const pil = b.terug_jaren ? t("iz.terug_in", { jaar: fmtGetal(b.terug_jaren, 0) }) : t("iz.van_prijs", { pct: fmtGetal(Math.max(0, b.procent || 0), 1), prijs: izEuro0(b.prijs) });
-    ob.innerHTML = izTegel(t("iz.t_bat"), izEuroT(b.opbrengst), t("iz.sinds", { datum: izMaand(b.sinds, true) }), pil, b.opbrengst < 0 ? "slecht" : "", b.opbrengst < 0 ? "c-net" : "c-bat");
+    ob.innerHTML = izTegel(t("iz.t_bat"), izEuroT(b.opbrengst), t("iz.sinds", { datum: izMaand(b.sinds, true) }), pil, b.opbrengst < 0 ? "slecht" : "", b.opbrengst < 0 ? "c-net" : "c-bat", izTel(Math.round(Math.abs(b.opbrengst)), 0, izEuroVoor(b.opbrengst), ""));
   } else ob.hidden = true;
   const s = izSluip;
   if (s && s.status === "ok") {
@@ -47,9 +50,10 @@ function tekenInzicht() {
     sl.setAttribute("aria-label", t("iz.sluip_aria", { w: s.w, euro: izEuro0(s.euro_jaar) }));
     const trend = s.trend && Math.abs(s.trend) >= 15 && s.sinds
       ? (s.trend > 0 ? "+ " : "− ") + Math.abs(s.trend) + " W " + t("iz.sinds_kort", { datum: izDag(s.sinds) }) : "";
-    sl.innerHTML = izTegel(t("iz.sluip_titel"), s.w + " W", t("iz.t_sluip", { euro: izEuro0(s.euro_jaar) }), trend, s.trend > 0 ? "slecht" : "");
+    sl.innerHTML = izTegel(t("iz.sluip_titel"), s.w + " W", t("iz.t_sluip", { euro: izEuro0(s.euro_jaar) }), trend, s.trend > 0 ? "slecht" : "", "", izTel(s.w, 0, "", " W"));
   } else sl.hidden = true;
   $("iz-s-stroom").hidden = ob.hidden && sl.hidden;
+  if (tab === "inzicht") { telOp(ob); telOp(sl); }
   tekenWeek();
   tekenWarmteTegels();
   if (ovPagina) tekenOvPagina();
@@ -90,15 +94,16 @@ function tekenWarmteTegels() {
         pil = Math.abs(p) < 3 ? t("iz.stook_p_gelijk") : t(p < 0 ? "iz.stook_p_zuinig" : "iz.stook_p_meer");
         kl = p >= 3 ? "warm" : "";
       }
-      st.innerHTML = izTegel(t("iz.stook"), fmtGetal(s.gj, 3) + " GJ", klein, pil, kl);
+      st.innerHTML = izTegel(t("iz.stook"), fmtGetal(s.gj, 3) + " GJ", klein, pil, kl, "", izTel(s.gj, 3, "", " GJ"));
     }
     const n = d.nieuw_tarief;
     if (n) {
       tr.hidden = false;
       const jaar = n.vanaf.slice(0, 4);
-      tr.innerHTML = izTegel(t("iz.tarief", { jaar }), izEuroT(n.extra_jaar, true), t("iz.tarief_sub"), t("iz.tarief_pil", { pct: fmtGetal(n.pct_gj, 0) }), "warm", n.extra_jaar > 0 ? "c-net" : "c-bat");
+      tr.innerHTML = izTegel(t("iz.tarief", { jaar }), izEuroT(n.extra_jaar, true), t("iz.tarief_sub"), t("iz.tarief_pil", { pct: fmtGetal(n.pct_gj, 0) }), "warm", n.extra_jaar > 0 ? "c-net" : "c-bat", izTel(Math.abs(n.extra_jaar), 0, izEuroVoor(n.extra_jaar, true), ""));
     }
   }
+  if (tab === "inzicht") { telOp(st); telOp(tr); }
   const leeg = st.hidden && tr.hidden;
   $("iz-s-warmte").hidden = $("iz-t-warmte").hidden = leeg;
 }

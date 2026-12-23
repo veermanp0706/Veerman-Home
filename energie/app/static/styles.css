@@ -1625,3 +1625,19 @@ main.iz-grid > * { width: 100%; box-sizing: border-box; }
 .kamer-tegel.klein .kt-temp2 { font-size: 22px; }
 .kamer-tegel.klein .kt-voet { font-size: 10.5px; }
 @media (min-width: 700px) { .kl-verd.n3, .kl-verd.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kl-verd { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kl-verd.n1 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* 1.18.1: zonwering als echte Duette, sterkere overgangen */
+.raam { border: 5px solid #6B5648; border-radius: 12px; background: linear-gradient(180deg, #8EC5EC, #CFE8F8 70%, #E6F3FB); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 6px 16px rgba(60, 40, 20, .18); }
+:root[data-theme="dark"] .raam { border-color: #4A3B31; background: linear-gradient(180deg, #1E3550, #2C4A66 70%, #36566F); }
+.raam::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: rgba(107, 86, 72, .55); pointer-events: none; }
+.raam .stof { background: repeating-linear-gradient(180deg, #F4ECE0 0 8px, #E4D7C5 8px 9px, #F9F3EA 9px 10px); box-shadow: 0 2px 6px rgba(60, 40, 20, .25); z-index: 1; }
+:root[data-theme="dark"] .raam .stof { background: repeating-linear-gradient(180deg, #D9CDBB 0 8px, #BFB09B 8px 9px, #E3D8C8 9px 10px); }
+.raam .rail { background: #5A4A3E; height: 5px; z-index: 2; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+::view-transition-old(root) { animation: vt-uit .32s ease both; }
+::view-transition-new(root) { animation: vt-in .42s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes vt-uit { to { opacity: 0; transform: scale(.96); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(18px) scale(1.03); } }
+@keyframes pagina-in { from { opacity: 0; transform: translateY(22px) scale(.985); } to { opacity: 1; transform: none; } }
+.detail:not([hidden]), .screen:not([hidden]) > main { animation: pagina-in .42s cubic-bezier(.2, .8, .2, 1) both; }
+@media (prefers-reduced-motion: reduce) { .detail:not([hidden]), .screen:not([hidden]) > main { animation: none !important; } }
+.gordijn-tegel .raam { width: 96px; height: 128px; }

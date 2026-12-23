@@ -227,10 +227,21 @@ function tekenVsUur() {
   const yp = (v) => onder - (v - pa.lo) / (pa.hi - pa.lo) * (onder - top);
   if (prijzen.length) yAs(g, { ...pa, y0: top, y1: onder, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 2) });
   if (!prijzen.length) g.push(`<text x="${((X0 + X1) / 2).toFixed(0)}" y="${(top + onder) / 2 + 4}" class="vs-prijs-wacht" text-anchor="middle">${esc(t("vs3.prijzen_volgen"))}</text>`);
+  // kleur loopt door van koel (goedkoopste uur) naar warm (duurste uur)
+  const pmin = Math.min(...prijzen), pmax = Math.max(...prijzen);
+  const KLEUREN = [[21, 151, 176], [120, 170, 160], [232, 162, 0], [255, 122, 26], [224, 69, 123]];
+  const prijsKleur = (v) => {
+    const f = pmax - pmin < 0.01 ? 0.5 : (v - pmin) / (pmax - pmin), i = Math.min(KLEUREN.length - 2, Math.floor(f * (KLEUREN.length - 1)));
+    const r = f * (KLEUREN.length - 1) - i, a = KLEUREN[i], b = KLEUREN[i + 1];
+    return `rgb(${a.map((c, k) => Math.round(c + (b[k] - c) * r)).join(",")})`;
+  };
+  if (prijzen.length) g.unshift('<defs><linearGradient id="vs-glans" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>');
   for (const u of uren) {
     if (u.allin == null) continue;
     const y = yp(u.allin), y0 = yp(0);
-    g.push(`<rect x="${(xv(u) + 1.3).toFixed(1)}" y="${Math.min(y, y0).toFixed(1)}" width="${(bw - 2.6).toFixed(1)}" height="${Math.max(1.5, Math.abs(y0 - y)).toFixed(1)}" rx="2" class="vs-p ${u.niveau || "normaal"}${u.bron === "gemeten" ? " voorbij" : ""}"/>`);
+    const rx = (xv(u) + 1.3).toFixed(1), ry = Math.min(y, y0).toFixed(1), rw = (bw - 2.6).toFixed(1), rh = Math.max(1.5, Math.abs(y0 - y)).toFixed(1);
+    g.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="2" class="vs-p ${u.niveau || "normaal"}${u.bron === "gemeten" ? " voorbij" : ""}" style="fill:${prijsKleur(u.allin)}"/>`);
+    g.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="2" fill="url(#vs-glans)" pointer-events="none"${u.bron === "gemeten" ? ' opacity=".4"' : ""}/>`);
   }
   // rij 2: verbruik en zon (kWh per uur): doorgetrokken = gemeten, stippel = verwacht
   const y0 = 146, y1 = 248;
@@ -283,8 +294,8 @@ function tekenVsUur() {
     if (un) {
       const cx = (x + bw / 2).toFixed(1), cy = yp(un.allin).toFixed(1);
       const rustig = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!rustig) g.push(`<circle cx="${cx}" cy="${cy}" r="4" class="vs-puls"><animate attributeName="r" values="4;13" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="1.6s" repeatCount="indefinite"/></circle>`);
-      g.push(`<circle cx="${cx}" cy="${cy}" r="4" class="vs-puls-stip"/>`);
+      if (!rustig) g.push(`<circle cx="${cx}" cy="${cy}" r="5" class="vs-puls"><animate attributeName="r" values="5;16" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="1.6s" repeatCount="indefinite"/></circle>`);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="5.5" class="vs-puls-stip"/>`);
     }
   }
   for (const h of [0, 6, 12, 18, 24]) g.push(`<text x="${(X0 + h * bw).toFixed(1)}" y="${H - 3}" class="as-tekst" text-anchor="${h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}</text>`);
