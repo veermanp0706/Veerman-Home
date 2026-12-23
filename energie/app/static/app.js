@@ -1,3 +1,34 @@
+
+/* ---------- Eye candy (ontwerp 18) ---------- */
+
+/** Zet een getal neer; is het anders dan wat er stond, dan rolt het nieuwe getal in beeld. */
+function rolGetal(el, tekst) {
+  if (!el) return;
+  if (el.textContent === tekst) return;
+  const eerste = el.textContent === "–" || el.textContent === "";
+  el.textContent = tekst;
+  if (tekst === "–") return;
+  el.classList.remove("rol");
+  void el.offsetWidth; // animatie opnieuw starten
+  el.classList.add("rol");
+  if (eerste) el.classList.add("rol-eerst"); else el.classList.remove("rol-eerst");
+}
+
+/** Pagina's wisselen met een vloeiende overgang (Safari 18+, Chrome); zonder steun gewoon direct. */
+function metOvergang(fn) {
+  const rustig = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!document.startViewTransition || rustig || document.hidden) return fn();
+  let uit;
+  document.startViewTransition(() => { uit = fn(); return uit; });
+  return uit;
+}
+
+// Animaties pauzeren als de app niet in beeld is: scheelt batterij en warmte op de iPad
+document.addEventListener("visibilitychange", () => {
+  const weg = document.hidden;
+  document.documentElement.classList.toggle("gepauzeerd", weg);
+  document.querySelectorAll("svg").forEach((x) => { try { weg ? x.pauseAnimations() : x.unpauseAnimations(); } catch (e) { /* oud */ } });
+});
 "use strict";
 
 const $ = (id) => document.getElementById(id);
@@ -142,11 +173,17 @@ function tekenNu(d) {
   if (d.vermogen) tekenStromen(d.vermogen, d.interval);
 
   const td = d.vandaag;
-  $("t-kosten").textContent = euro(td.kosten, 2);
+  rolGetal($("t-kosten"), euro(td.kosten, 2));
 
   // Batterij op Overzicht
   const soc = d.vermogen ? d.vermogen.laadtoestand : null;
-  $("ob-soc").textContent = soc == null ? "–" : Math.round(soc) + "%";
+  rolGetal($("ob-soc"), soc == null ? "–" : Math.round(soc) + "%");
+  const vl = $("ob-vloei");
+  if (vl) {
+    vl.style.setProperty("--soc", (soc == null ? 0 : Math.max(0, Math.min(100, soc))) + "%");
+    vl.classList.toggle("laadt", !!(d.vermogen && d.vermogen.batterij < -15));
+    vl.classList.toggle("ontlaadt", !!(d.vermogen && d.vermogen.batterij > 15));
+  }
   if (d.vermogen) {
     const b = d.vermogen.batterij;
     $("ob-status").textContent = Math.abs(b) < 15 ? t("bat.rust") : t(b > 0 ? "bat.ontlaadt" : "bat.laadt", { w: watt(b) });

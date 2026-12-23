@@ -33,7 +33,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.17.0"
+VERSION = "1.18.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -499,6 +499,8 @@ def make_handler(app):
                     return self._json(app.inzicht.batterij())
                 if path == "/api/inzicht/sluip":
                     return self._json(app.inzicht.sluip())
+                if path == "/api/inzicht/record":
+                    return self._json(app.inzicht.record())
                 if path == "/api/inzicht/week":
                     return self._json(app.inzicht.deze_week())
                 if path == "/api/inzicht/warmte":

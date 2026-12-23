@@ -278,6 +278,14 @@ function tekenVsUur() {
   if (vsDag === "vandaag" && d.nu) {
     const x = X0 + parseInt(d.nu, 10) * bw;
     g.push(`<line x1="${x.toFixed(1)}" y1="16" x2="${x.toFixed(1)}" y2="${H - 18}" class="vs-nu"/><text x="${x.toFixed(1)}" y="10" class="vs-nu-t" text-anchor="middle">${esc(t("weer.nu").toLowerCase())}</text>`);
+    // kloppend stipje boven op de prijs van dit uur
+    const un = uren.find((u) => u.allin != null && Math.abs(xv(u) - x) < bw / 2);
+    if (un) {
+      const cx = (x + bw / 2).toFixed(1), cy = yp(un.allin).toFixed(1);
+      const rustig = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!rustig) g.push(`<circle cx="${cx}" cy="${cy}" r="4" class="vs-puls"><animate attributeName="r" values="4;13" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".9;0" dur="1.6s" repeatCount="indefinite"/></circle>`);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="4" class="vs-puls-stip"/>`);
+    }
   }
   for (const h of [0, 6, 12, 18, 24]) g.push(`<text x="${(X0 + h * bw).toFixed(1)}" y="${H - 3}" class="as-tekst" text-anchor="${h === 24 ? "end" : "middle"}">${String(h).padStart(2, "0")}</text>`);
   // tikvlakken

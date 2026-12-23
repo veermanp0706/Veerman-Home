@@ -278,3 +278,36 @@ class Inzicht:
                                        "pct_gj": round((nieuw["prijs_gj"] / oud["prijs_gj"] - 1) * 100, 1),
                                        "kosten_jaar": round(gj_jaar * nieuw["prijs_gj"] + 365 * nieuw["vast_dag"])}
         return out
+
+    # --- 5. Records (eye candy op Overzicht) --------------------------------------------------
+
+    def record(self):
+        vandaag = dt.datetime.now(TZ).date()
+        return self._bewaard("record:" + vandaag.isoformat(), lambda: self._record(vandaag), 6 * 3600)
+
+    def _record(self, vandaag):
+        app = self.app
+        gisteren = vandaag - dt.timedelta(days=1)
+        begin = vandaag - dt.timedelta(days=365)
+        det = history.collect(app.store, app.tariffs, begin, vandaag)
+        per_dag = {}
+        for ts, e in det.items():
+            per_dag.setdefault(dt.datetime.fromtimestamp(ts, TZ).date(), []).append(e)
+        dagen = {d: history.sum_details(v) for d, v in per_dag.items()}
+        dagen = {d: x for d, x in dagen.items() if x["minutes"] >= 20 * 60}  # alleen (bijna) hele dagen
+        g = dagen.get(gisteren)
+        if not g or len(dagen) < 30:
+            return {"status": "geen"}
+        eerder = {d: x for d, x in dagen.items() if d < gisteren}
+        # 1. helemaal zelfvoorzienend, voor het eerst in dit kalenderjaar
+        if g["import"] < 0.1 and g["load"] > 2:
+            al = any(x["import"] < 0.1 and x["load"] > 2 for d, x in eerder.items() if d.year == gisteren.year)
+            if not al:
+                return {"status": "ok", "soort": "zelf", "datum": gisteren.isoformat(), "kwh": round(g["load"], 1)}
+        # 2. meeste zon in een jaar
+        if g["pv"] > 1 and g["pv"] > max((x["pv"] for x in eerder.values()), default=0):
+            return {"status": "ok", "soort": "zon", "datum": gisteren.isoformat(), "kwh": round(g["pv"], 1)}
+        # 3. goedkoopste dag in een jaar (met genoeg gegevens om iets te zeggen)
+        if len(eerder) >= 60 and g["cost"] < min(x["cost"] for x in eerder.values()):
+            return {"status": "ok", "soort": "goedkoop", "datum": gisteren.isoformat(), "euro": round(g["cost"], 2)}
+        return {"status": "geen"}

@@ -14,7 +14,11 @@ const KT = { zon: "var(--zon-tekst)", bat: "var(--bat-tekst)", net: "var(--net-t
 let stroomSleutel = "";
 let laatsteStroom = null;
 let stroomModus = (() => {
-  try { const m = localStorage.getItem("stromen"); return WEERGAVEN.includes(m) ? m : "huis"; } catch (e) { return "huis"; }
+  try {
+    // 1.18: de vertrouwde vierhoek is weer de standaard (eenmalig, daarna telt de eigen keuze weer)
+    if (localStorage.getItem("stromen_v18") !== "1") { localStorage.setItem("stromen_v18", "1"); localStorage.setItem("stromen", "gloed"); }
+    const m = localStorage.getItem("stromen"); return WEERGAVEN.includes(m) ? m : "gloed";
+  } catch (e) { return "gloed"; }
 })();
 
 /** Verdeelt de gemeten vermogens over de verbindingen: van welke bron naar welke bestemming. */

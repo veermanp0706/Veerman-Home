@@ -1,5 +1,22 @@
 # Wijzigingen
 
+## 1.18.0
+
+Ontwerp 18: eye candy.
+
+- **Getallen rollen in beeld:** de stroomkosten, het batterijpercentage en de getallen op de Inzicht-tegels.
+- **Energiestromen:** de vertrouwde vierhoek is weer de standaardweergave, met deeltjes die sneller gaan bij meer vermogen en een gloed rond actieve bronnen. De andere twee weergaven kun je nog kiezen.
+- **Batterij als vloeistof** op Batterij vandaag: het niveau golft, en bij laden stijgen er belletjes op.
+- **Kloppend stipje op nu** in de prijsgrafiek van Vandaag.
+- **Record met confetti** bovenaan Overzicht, de dag na een record: voor het eerst dit jaar 100% zelfvoorzienend, de meeste zon van het afgelopen jaar, of de goedkoopste dag van het afgelopen jaar. Met ✕ wegklikken.
+- **De lucht kleurt mee** met ochtend en avond, en de wolken drijven langzaam.
+- **Lampen gloeien** sterker naarmate ze feller staan.
+- **Zonwering schuift zichtbaar** naar de nieuwe stand.
+- **Verwarming als plattegrond:** de kamers per verdieping (bovenste verdieping bovenaan), met korte namen ("Slaapkamer Lotte" wordt "Lotte"). Kamers die opwarmen, krijgen een zachte warmtegolf.
+- **Laden met glans** in plaats van een lege kaart.
+- **Vloeiende overgang** bij het openen en sluiten van pagina's.
+- Animaties pauzeren als de app in de achtergrond staat, en staan uit bij de iPhone-instelling Verminder beweging.
+
 ## 1.17.0
 
 Ontwerp 17: Stroom opgeruimd, nieuwe tab Inzicht.

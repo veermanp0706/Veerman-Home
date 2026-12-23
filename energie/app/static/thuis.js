@@ -137,7 +137,7 @@ function weerAchtergrond(soort) {
     <radialGradient id="${id}-mg"><stop offset="0" stop-color="#FFFBEA"/><stop offset=".22" stop-color="#F3EEDC"/><stop offset=".23" stop-color="#C9C3EE" stop-opacity=".35"/><stop offset="1" stop-color="#C9C3EE" stop-opacity="0"/></radialGradient>
     <linearGradient id="${id}-wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="${["regen", "onweer", "bewolkt"].includes(soort) ? "#B8C2D0" : "#D9E4F2"}"/></linearGradient>
     <filter id="${id}-z" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>`;
-  const wolk = (x, y, sc, o = 1, donker = false) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${o}" filter="url(#${id}-z)">
+  const wolk = (x, y, sc, o = 1, donker = false) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${o}" filter="url(#${id}-z)">${anim(`<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;${-10 - (x % 9)} 0;0 0" dur="${(26 + (x % 13)).toFixed(0)}s" repeatCount="indefinite"/>`)}
       <ellipse cx="2" cy="30" rx="78" ry="16" fill="#000" fill-opacity=".08"/>
       <path d="M-70 22 a22 22 0 0 1 22-22 a30 30 0 0 1 56-12 a24 24 0 0 1 44 14 a18 18 0 0 1 18 20 z" fill="${donker ? "#8D97A8" : `url(#${id}-wg)`}"/>
       <path d="M-52 6 a26 26 0 0 1 46-14" fill="none" stroke="#fff" stroke-opacity="${donker ? ".35" : ".9"}" stroke-width="3" stroke-linecap="round"/></g>`;
@@ -380,7 +380,8 @@ function haFout(id) {
 }
 
 function leegKaart(el) {
-  el.innerHTML = `<p class="card leeg">${esc(thuisData && thuisData.fout === "geen_toegang" ? t("th.geen_toegang") : thuisData && !thuisData.ok ? t("th.ha_fout", { fout: thuisData.fout || "" }) : t("th.laden"))}</p>`;
+  const laden = !thuisData;
+  el.innerHTML = laden ? '<div class="skel"></div><div class="skel"></div><div class="skel kort"></div>' : `<p class="card leeg">${esc(thuisData && thuisData.fout === "geen_toegang" ? t("th.geen_toegang") : thuisData && !thuisData.ok ? t("th.ha_fout", { fout: thuisData.fout || "" }) : t("th.laden"))}</p>`;
 }
 
 function railStand(g) {
@@ -404,6 +405,12 @@ function raam(rail, product) {
 }
 
 /** Kamers gegroepeerd per verdieping, in de volgorde van Home Assistant. */
+/** Korte naam voor de plattegrond: "Slaapkamer Lotte" wordt "Lotte". De volledige naam staat op de kamerpagina. */
+function kortNaam(naam) {
+  const k = String(naam || "").replace(/^slaapkamer\s+/i, "").replace(/^logeerkamer$/i, "Logeer");
+  return k || naam;
+}
+
 function perVerdieping(kl) {
   const uit = [];
   for (const r of kl) {
@@ -430,7 +437,8 @@ const DRUPPEL = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" str
 const THERMO = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/></svg>';
 const detailEl = (scherm) => $({ klimaat: "kl-detail", zonwering: "zw-detail", licht: "li-detail" }[scherm]);
 
-function openPagina(scherm, soort, id) {
+function openPagina(scherm, soort, id) { return metOvergang(() => _openPagina(scherm, soort, id)); }
+function _openPagina(scherm, soort, id) {
   if (pagina) sluitPagina(true);
   pagina = { scherm, soort, id };
   if (soort === "weer") weerOpen = null;
@@ -443,7 +451,8 @@ function openPagina(scherm, soort, id) {
   const knop = el.querySelector(".terug, .sluit-paneel");
   if (knop) knop.focus({ preventScroll: true });
 }
-function sluitPagina(stil) {
+function sluitPagina(stil) { return stil ? _sluitPagina(stil) : metOvergang(() => _sluitPagina(stil)); }
+function _sluitPagina(stil) {
   if (!pagina) return;
   const el = detailEl(pagina.scherm);
   el.hidden = true;
@@ -636,17 +645,24 @@ function tekenKlimaat() {
   if (!d) return leegKaart(main);
   const kl = d.klimaat;
   if (!kl.length) { main.innerHTML = `<p class="card leeg">${esc(t("kl.geen"))}</p>`; return; }
-  main.innerHTML = kl.map((r) => {
+  const tegel = (r, klein) => {
     const doel = wachtTemp[r.id] ?? r.doel;
     const gekozen = pagina && pagina.soort === "kamer" && pagina.id === r.id;
-    return `<button type="button" class="kamer-tegel${r.actie === "heating" ? " warm" : ""}${r.bereikbaar ? "" : " weg"}${gekozen ? " gekozen" : ""}" data-a="kamer" data-id="${esc(r.id)}" style="${tempStijl(r.temp)}"
+    return `<button type="button" class="kamer-tegel${klein ? " klein" : ""}${r.actie === "heating" ? " warm" : ""}${r.bereikbaar ? "" : " weg"}${gekozen ? " gekozen" : ""}" data-a="kamer" data-id="${esc(r.id)}" style="${tempStijl(r.temp)}"
         aria-label="${esc(t("kl.tegel_aria", { naam: r.naam, temp: graden(r.temp), doel: graden(doel), vocht: procent(r.vocht) }))}">
-      <span class="kt-verd">${esc(r.verdieping || "")}</span>
-      <b class="kt-naam2">${esc(r.naam)}</b>
+      <b class="kt-naam2">${esc(kortNaam(r.naam))}</b>
       <span class="kt-temp2">${graden(r.temp)}</span>
-      <span class="kt-voet"><span>${r.bereikbaar ? (r.modus === "off" ? esc(t("kl.uit")) : `${r.actie === "heating" ? "▲ " : ""}${esc(t("kl.doel_kort"))} ${graden(doel)}`) : esc(t("th.onbereikbaar"))}</span>
-        <span class="kt-vocht">${r.vocht != null ? DRUPPEL + procent(r.vocht) : ""}</span></span>
+      <span class="kt-voet"><span>${r.bereikbaar ? (r.modus === "off" ? esc(t("kl.uit")) : `${r.actie === "heating" ? "▲ " : ""}${klein ? "" : esc(t("kl.doel_kort")) + " "}${graden(doel)}`) : esc(t("th.onbereikbaar"))}</span>
+        ${klein ? "" : `<span class="kt-vocht">${r.vocht != null ? DRUPPEL + procent(r.vocht) : ""}</span>`}</span>
     </button>`;
+  };
+  // Het huis als plattegrond: per verdieping, de bovenste verdieping bovenaan
+  const verd = perVerdieping(kl);
+  const opVolgorde = verd.some((v) => v.naam !== t("kl.overig")) ? verd.slice().reverse() : verd;
+  main.innerHTML = opVolgorde.map((v) => {
+    const n = v.kamers.length, klein = n >= 3;
+    return (verd.length > 1 ? `<h3 class="kl-verd-kop">${esc(v.naam)}</h3>` : "") +
+      `<div class="kl-verd n${Math.min(n, 4)}">${v.kamers.map((r) => tegel(r, klein)).join("")}</div>`;
   }).join("") + `<p class="note pad-l breed">${esc(t("kl.uitleg2"))}</p>`;
 }
 

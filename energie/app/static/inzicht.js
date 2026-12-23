@@ -29,7 +29,7 @@ function inzichtGetoond() {
 }
 
 const izTegel = (label, groot, klein, pil = "", pilKlasse = "", grootKlasse = "") =>
-  `<span class="iz-label">${esc(label)}</span><b class="iz-groot ${grootKlasse}">${esc(groot)}</b>`
+  `<span class="iz-label">${esc(label)}</span><b class="iz-groot rol ${grootKlasse}">${esc(groot)}</b>`
   + (klein ? `<span class="iz-klein">${esc(klein)}</span>` : "") + (pil ? `<span class="iz-pil ${pilKlasse}">${esc(pil)}</span>` : "");
 
 function tekenInzicht() {
@@ -131,7 +131,8 @@ function izSpark(n, basis) {
 
 /* ---------- Pagina's (paneel rechts op de iPad) ---------- */
 
-function openOvPagina(soort) {
+function openOvPagina(soort) { return metOvergang(() => _openOvPagina(soort)); }
+function _openOvPagina(soort) {
   ovPagina = soort;
   const el = $("ov-detail");
   el.hidden = false;
@@ -140,7 +141,8 @@ function openOvPagina(soort) {
   if (!window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches) window.scrollTo(0, 0);
   const k = el.querySelector(".terug, .sluit-paneel"); if (k) k.focus({ preventScroll: true });
 }
-function sluitOvPagina() {
+function sluitOvPagina() { return metOvergang(() => _sluitOvPagina()); }
+function _sluitOvPagina() {
   ovPagina = null;
   const el = $("ov-detail");
   el.hidden = true; el.textContent = ""; delete el.dataset.airco;
@@ -310,3 +312,40 @@ $("ov-detail").addEventListener("change", async (e) => {
 
 laadInzicht();
 setInterval(() => { if (tab === "inzicht") laadInzicht(true); }, 30 * 60 * 1000);
+
+
+/* ---------- Record met confetti op Overzicht (ontwerp 18) ---------- */
+
+let izRecord = null;
+async function laadRecord() {
+  try { izRecord = await haal("api/inzicht/record"); } catch (e) { izRecord = null; }
+  tekenRecord();
+}
+function tekenRecord() {
+  const el = $("ov-record");
+  if (!el) return;
+  const r = izRecord;
+  let weg = "";
+  try { weg = localStorage.getItem("record_weg") || ""; } catch (e) { /* geen opslag */ }
+  if (!r || r.status !== "ok" || weg === r.soort + r.datum) { el.hidden = true; return; }
+  const dag = new Date(r.datum + "T12:00:00").toLocaleDateString(locale(), { weekday: "long" });
+  const tekst = r.soort === "zelf" ? t("rec.zelf", { dag })
+    : r.soort === "zon" ? t("rec.zon", { dag, kwh: fmtGetal(r.kwh, 1) })
+    : t("rec.goedkoop", { dag, euro: euro(r.euro, 2) });
+  const rustig = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const kl = ["var(--zon)", "var(--bat)", "var(--net)", "#1597B0", "var(--oranje)", "#9A8CF0"];
+  let cf = "";
+  if (!rustig) for (let i = 0; i < 28; i++) {
+    cf += `<i class="cf" style="left:${(i * 37) % 100}%;background:${kl[i % kl.length]};animation-duration:${(2.4 + (i % 7) * 0.3).toFixed(1)}s;animation-delay:-${((i * 0.53) % 4).toFixed(2)}s"></i>`;
+  }
+  el.hidden = false;
+  el.innerHTML = `<div class="cf-laag" aria-hidden="true">${cf}</div><div class="rec-inhoud"><div class="row"><h2>${esc(t("rec.titel"))}</h2>
+    <button type="button" class="rond rec-weg" data-a="record-weg" aria-label="${esc(t("rec.weg"))}">✕</button></div><p>${esc(tekst)}</p></div>`;
+}
+$("ov-record") && $("ov-record").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-a='record-weg']") || !izRecord) return;
+  try { localStorage.setItem("record_weg", izRecord.soort + izRecord.datum); } catch (er) { /* geen opslag */ }
+  $("ov-record").hidden = true;
+});
+laadRecord();
+setInterval(laadRecord, 3 * 3600 * 1000);

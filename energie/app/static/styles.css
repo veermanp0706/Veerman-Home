@@ -1553,3 +1553,75 @@ main.iz-grid > * { width: 100%; box-sizing: border-box; }
 @media (min-width: 900px) and (orientation: landscape) {
   .tabs button[data-tab="inzicht"] { margin-bottom: 10px; }
 }
+
+/* 1.18.0: eye candy (ontwerp 18) */
+@keyframes rol-in { 0% { transform: translateY(45%); opacity: 0; filter: blur(3px); } 100% { transform: none; opacity: 1; filter: none; } }
+.rol { display: inline-block; animation: rol-in 0.55s cubic-bezier(.2, .8, .2, 1) both; }
+.rol.rol-eerst { animation-duration: 1s; }
+/* batterij als vloeistof */
+.vloeibat { position: relative; width: 34px; height: 54px; margin-right: 10px; border-radius: 9px; border: 2px solid var(--lijn-sterk, rgba(0,0,0,.18)); overflow: hidden; flex-shrink: 0; background: var(--glas); }
+.vloeibat::before { content: ""; position: absolute; top: -1px; left: 11px; width: 8px; height: 3px; border-radius: 0 0 2px 2px; background: var(--lijn-sterk, rgba(0,0,0,.18)); }
+.vb-vul { position: absolute; left: 0; right: 0; bottom: 0; height: var(--soc, 0%); background: linear-gradient(180deg, #22b585, var(--bat)); transition: height 1.2s cubic-bezier(.2, .8, .2, 1); }
+.vb-golf { position: absolute; left: 0; top: -5px; width: 200%; height: 7px; fill: #22b585; animation: golf-schuif 3s linear infinite; }
+.vb-golf.b { opacity: 0.5; top: -4px; animation-duration: 4.6s; }
+@keyframes golf-schuif { to { transform: translateX(-50%); } }
+.vb-vul span { position: absolute; bottom: 3px; width: 4px; height: 4px; border-radius: 50%; background: rgba(255, 255, 255, 0.75); opacity: 0; }
+.vb-vul span:nth-of-type(1) { left: 5px; } .vb-vul span:nth-of-type(2) { left: 13px; animation-delay: .6s !important; } .vb-vul span:nth-of-type(3) { left: 21px; animation-delay: 1.2s !important; } .vb-vul span:nth-of-type(4) { left: 9px; animation-delay: 1.8s !important; } .vb-vul span:nth-of-type(5) { left: 18px; animation-delay: 2.2s !important; }
+.vloeibat.laadt .vb-vul span { animation: bel-op 2.6s ease-in infinite; }
+@keyframes bel-op { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .85; } 100% { transform: translateY(-46px); opacity: 0; } }
+.vloeibat:not(.laadt):not(.ontlaadt) .vb-golf { animation-duration: 7s; }
+/* prijs: kloppend nu */
+.vs-puls { fill: none; stroke: var(--oranje); stroke-width: 2; }
+.vs-puls-stip { fill: var(--oranje); stroke: #fff; stroke-width: 1.5; }
+/* record met confetti */
+.ov-record { position: relative; overflow: hidden; background: linear-gradient(135deg, rgba(232, 162, 0, .22), rgba(24, 148, 107, .14)), var(--glas); }
+.ov-record .rec-inhoud { position: relative; z-index: 1; }
+.ov-record p { margin: 6px 0 0; font-size: 15px; }
+.rec-weg { width: 32px; height: 32px; font-size: 14px; }
+.cf-laag { position: absolute; inset: 0; pointer-events: none; }
+.cf { position: absolute; top: -14px; width: 7px; height: 11px; border-radius: 2px; opacity: .9; animation: cf-val linear infinite; }
+@keyframes cf-val { 0% { transform: translateY(0) rotate(0); } 100% { transform: translateY(240px) rotate(540deg); } }
+/* lucht kleurt mee met het dagdeel */
+.band.weer::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0; transition: opacity 2s; }
+:root[data-dagdeel="ochtend"] .band.weer::before { opacity: 1; background: linear-gradient(180deg, rgba(255, 150, 110, .45), rgba(255, 200, 140, .2) 50%, transparent 85%); }
+:root[data-dagdeel="avond"] .band.weer::before { opacity: 1; background: linear-gradient(180deg, rgba(60, 40, 110, .5), rgba(150, 70, 120, .3) 55%, rgba(240, 130, 80, .35)); }
+.weer-inhoud { position: relative; z-index: 1; }
+/* lampen gloeien */
+.groep.aan { box-shadow: 0 12px 40px -14px rgba(255, 170, 70, calc(0.25 + var(--h) * 0.55)); }
+.groep.aan .lamp-icoon { box-shadow: 0 0 calc(10px + var(--h) * 22px) calc(var(--h) * 5px) rgba(255, 194, 61, calc(0.45 + var(--h) * 0.45)); background: radial-gradient(circle, #FFF6DD, #FFC77A 60%, #FF9B45); }
+/* zonwering schuift zichtbaar */
+.raam .stof { transition: top 1.2s cubic-bezier(.4, 0, .2, 1), height 1.2s cubic-bezier(.4, 0, .2, 1); }
+.raam .rail { transition: top 1.2s cubic-bezier(.4, 0, .2, 1); }
+/* kamers die opwarmen */
+.kamer-tegel { position: relative; overflow: hidden; }
+.kamer-tegel.warm::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(0deg, transparent, rgba(255, 255, 255, .28), transparent); animation: warmte-golf 3s ease-in-out infinite; }
+@keyframes warmte-golf { 0% { transform: translateY(100%); } 100% { transform: translateY(-100%); } }
+/* laden met glans */
+.skel { border-radius: 22px; height: 84px; background: linear-gradient(90deg, var(--glas) 25%, rgba(255, 255, 255, .35) 50%, var(--glas) 75%); background-size: 200% 100%; animation: glans 1.4s linear infinite; border: 1px solid var(--lijn); }
+:root[data-theme="dark"] .skel { background: linear-gradient(90deg, rgba(255,255,255,.04) 25%, rgba(255,255,255,.12) 50%, rgba(255,255,255,.04) 75%); background-size: 200% 100%; }
+.skel.kort { height: 54px; }
+@keyframes glans { to { background-position: -200% 0; } }
+/* vloeiend van tegel naar pagina */
+::view-transition-old(root) { animation: vt-uit .28s ease both; }
+::view-transition-new(root) { animation: vt-in .32s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes vt-uit { to { opacity: 0; transform: scale(.985); } }
+@keyframes vt-in { from { opacity: 0; transform: scale(1.02); } }
+/* rust: in de achtergrond en bij Verminder beweging */
+.gepauzeerd *, .gepauzeerd *::before, .gepauzeerd *::after { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .rol, .vb-golf, .vb-vul span, .cf, .kamer-tegel.warm::after, .skel { animation: none !important; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; }
+}
+
+/* plattegrond per verdieping */
+.kamers2 { display: flex; flex-direction: column; gap: 8px; }
+.kl-verd-kop { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--stil); margin: 6px 4px -2px; }
+.kl-verd { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kl-verd.n1 { grid-template-columns: 1fr; }
+.kl-verd.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kl-verd.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kamer-tegel.klein { padding: 9px 9px; border-radius: 16px; }
+.kamer-tegel.klein .kt-naam2 { font-size: 12.5px; min-height: 2.4em; overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.kamer-tegel.klein .kt-temp2 { font-size: 22px; }
+.kamer-tegel.klein .kt-voet { font-size: 10.5px; }
+@media (min-width: 700px) { .kl-verd.n3, .kl-verd.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kl-verd { grid-template-columns: repeat(4, minmax(0, 1fr)); } .kl-verd.n1 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
