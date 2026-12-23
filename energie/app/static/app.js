@@ -1087,6 +1087,8 @@ function toon(naam) {
   tab = naam;
   const scherm = isVs(naam) ? "voorspelling" : naam;   // Vandaag en Morgen delen één scherm
   for (const s of document.querySelectorAll(".screen")) s.hidden = s.id !== "scherm-" + scherm;
+  const sc = $("scherm-" + scherm);
+  if (sc) { sc.classList.remove("in"); void sc.offsetWidth; sc.classList.add("in"); }
   const actief = hoofdVan(naam);
   for (const b of document.querySelectorAll(".tabs [data-tab]")) {
     if (b.dataset.tab === actief) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");

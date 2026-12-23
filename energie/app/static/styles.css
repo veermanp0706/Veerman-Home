@@ -1641,3 +1641,35 @@ main.iz-grid > * { width: 100%; box-sizing: border-box; }
 .detail:not([hidden]), .screen:not([hidden]) > main { animation: pagina-in .42s cubic-bezier(.2, .8, .2, 1) both; }
 @media (prefers-reduced-motion: reduce) { .detail:not([hidden]), .screen:not([hidden]) > main { animation: none !important; } }
 .gordijn-tegel .raam { width: 96px; height: 128px; }
+
+/* 1.18.2: duidelijkere overgang, het hele scherm schuift in beeld */
+.screen:not([hidden]) > main { animation: none; }
+@keyframes scherm-in { from { opacity: 0; transform: translateY(36px); } to { opacity: 1; transform: none; } }
+.screen.in { animation: scherm-in .55s cubic-bezier(.2, .8, .2, 1) both; }
+.detail:not([hidden]) { animation: pagina-in .5s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes pagina-in { from { opacity: 0; transform: translateY(40px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .screen.in { animation: none !important; } }
+
+/* 1.18.2: het huis op Verwarming (ontwerp 19) */
+.hs-huis { --hs-muur: #6B5648; position: relative; padding: 4px 2px 0; }
+:root[data-theme="dark"] .hs-huis { --hs-muur: #5B4A3F; }
+.hs-dak { position: relative; display: flex; justify-content: center; gap: 10px; width: calc(100% - 24px); margin: 0 12px; padding: 0 0 4px; height: 40px; align-items: flex-end; background: none; border: 0; cursor: pointer; }
+.hs-paneel { position: relative; flex: 1; max-width: 70px; height: 24px; border-radius: 3px; transform: skewX(-18deg); overflow: hidden;
+  background: linear-gradient(135deg, #141c2e, #1b2740); border: 1.5px solid #4a5672; transition: background .8s, border-color .8s, box-shadow .8s; }
+.hs-paneel::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 11px, rgba(255,255,255,.22) 11px 12px), repeating-linear-gradient(0deg, transparent 0 11px, rgba(255,255,255,.22) 11px 12px); }
+.zon .hs-paneel { background: linear-gradient(135deg, #1d3557, #274b7a 55%, #3a6aa8); border-color: #9fb6d6; animation: hs-glinster 3s ease-in-out infinite; animation-delay: calc(var(--i) * .3s); }
+@keyframes hs-glinster { 0%, 100% { box-shadow: 0 0 6px rgba(255, 210, 90, .25); } 50% { box-shadow: 0 0 18px 3px rgba(255, 210, 90, .7); } }
+.hs-paneel b { position: absolute; top: 0; bottom: 0; width: 10px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.85), transparent); opacity: 0; }
+.zon .hs-paneel b { animation: hs-schitter 3.5s ease-in-out infinite; animation-delay: calc(var(--i) * .35s); }
+@keyframes hs-schitter { 0% { transform: translateX(-30px); opacity: 0; } 30% { opacity: .9; } 100% { transform: translateX(80px); opacity: 0; } }
+.hs-dakrand { height: 8px; margin: 0 2px; border-radius: 3px; background: var(--hs-muur); }
+.hs-gevel { border: 3px solid var(--hs-muur); border-top: 0; border-radius: 0 0 10px 10px; background: color-mix(in srgb, var(--hs-muur) 22%, transparent); overflow: hidden; }
+.hs-vloer { display: grid; gap: 4px; padding: 4px; border-top: 3px solid var(--hs-muur); }
+.hs-vloer:first-child { border-top: 0; }
+.hs-vloer .kamer-tegel { border-radius: 7px; min-height: 78px; }
+.hs-grond { height: 10px; margin: 0 -2px; border-radius: 0 0 8px 8px; background: linear-gradient(180deg, #3E6B4A, #2c4d36); }
+.hs-ruit { position: absolute; right: 7px; bottom: 7px; width: 11px; height: 15px; border-radius: 2px; background: rgba(255,255,255,.35); border: 1.5px solid rgba(0,0,0,.12); pointer-events: none; }
+.kamer-tegel.warm .hs-ruit { background: rgba(255, 220, 150, .85); box-shadow: 0 0 10px rgba(255, 200, 110, .85); }
+.hs-vloer .kamer-tegel .kt-voet { padding-right: 16px; }
+@media (min-width: 700px) { .hs-vloer .kamer-tegel { min-height: 96px; } .hs-paneel { max-width: 110px; height: 30px; } .hs-dak { height: 48px; } }
+@media (prefers-reduced-motion: reduce) { .zon .hs-paneel, .zon .hs-paneel b { animation: none !important; } }

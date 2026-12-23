@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.18.2
+
+- **Overgangen beter zichtbaar:** het hele scherm schuift nu in beeld bij elk tabblad (ook tussen Vandaag en Morgen), en pagina's komen duidelijker omhoog. Eerst bewoog alleen het onderste deel, en maar een paar pixels.
+- **Wolken drijven echt over:** ze komen rechts binnen en gaan links weer weg, in ongeveer een minuut. Eerst schoven ze maar een klein stukje heen en weer, te traag om op te vallen.
+- **De lucht volgt het dagdeel:** ook een regen- of wolkenlucht wordt ’s nachts donker, kleurt paars en oranje bij zonsondergang en zacht oranje bij zonsopkomst.
+- **Je huis op Verwarming:** de kamers staan nu per verdieping in een doorsnede van het huis, met de zolder boven en de begane grond onder. Op het platte dak liggen de zonnepanelen; ze glinsteren als ze stroom geven en zijn donker als ze rusten. Tik op het dak om naar Stroom te gaan. Elke kamer heeft een raampje dat warm oplicht als de kamer verwarmt.
+
 ## 1.18.1
 
 Ontwerp 18 nu zoals bedoeld.

@@ -127,6 +127,21 @@ const LUCHT = {
 let weerTeller = 0;
 const ZACHT_BEWEGEN = !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+/** Wolken drijven echt de lucht over: van rechts buiten beeld naar links buiten beeld, en weer opnieuw.
+    De start is zo gekozen dat een wolk bij het openen op zijn eigen plek staat. */
+function drijf(x) {
+  const van = 470 - x + 90, naar = -x - 140, dur = 55 + (x % 23);
+  const begin = -(dur * van / (van - naar)).toFixed(1);
+  return `<animateTransform attributeName="transform" type="translate" additive="sum" values="${van} 0;${naar} 0" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/>`;
+}
+
+/** Mengt twee kleuren (#rrggbb); f = 0 geeft a, f = 1 geeft b. */
+function mengKleur(a, b, f) {
+  const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const x = p(a), y = p(b);
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * f).toString(16).padStart(2, "0")).join("");
+}
+
 /** De lucht van het weerblok: zon met gloed, wolken met diepte, de polder onderaan. */
 function weerAchtergrond(soort) {
   const c = LUCHT[soort] || LUCHT.bewolkt;
@@ -137,7 +152,7 @@ function weerAchtergrond(soort) {
     <radialGradient id="${id}-mg"><stop offset="0" stop-color="#FFFBEA"/><stop offset=".22" stop-color="#F3EEDC"/><stop offset=".23" stop-color="#C9C3EE" stop-opacity=".35"/><stop offset="1" stop-color="#C9C3EE" stop-opacity="0"/></radialGradient>
     <linearGradient id="${id}-wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="${["regen", "onweer", "bewolkt"].includes(soort) ? "#B8C2D0" : "#D9E4F2"}"/></linearGradient>
     <filter id="${id}-z" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter></defs>`;
-  const wolk = (x, y, sc, o = 1, donker = false) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${o}" filter="url(#${id}-z)">${anim(`<animateTransform attributeName="transform" type="translate" additive="sum" values="0 0;${-34 - (x % 17)} 0;0 0" dur="${(22 + (x % 13)).toFixed(0)}s" repeatCount="indefinite"/>`)}
+  const wolk = (x, y, sc, o = 1, donker = false) => `<g transform="translate(${x} ${y}) scale(${sc})" opacity="${o}" filter="url(#${id}-z)">${anim(drijf(x))}
       <ellipse cx="2" cy="30" rx="78" ry="16" fill="#000" fill-opacity=".08"/>
       <path d="M-70 22 a22 22 0 0 1 22-22 a30 30 0 0 1 56-12 a24 24 0 0 1 44 14 a18 18 0 0 1 18 20 z" fill="${donker ? "#8D97A8" : `url(#${id}-wg)`}"/>
       <path d="M-52 6 a26 26 0 0 1 46-14" fill="none" stroke="#fff" stroke-opacity="${donker ? ".35" : ".9"}" stroke-width="3" stroke-linecap="round"/></g>`;
@@ -313,7 +328,13 @@ function tekenWeer(id) {
       ${komendeUren(w)}</div>`;
   el.classList.toggle("nacht", soort === "nacht" || soort === "onweer");
   el.classList.toggle("klikbaar", !!(w && w.verwachting && w.verwachting.length));
-  const c = LUCHT[soort] || LUCHT.bewolkt;
+  let c = LUCHT[soort] || LUCHT.bewolkt;
+  // ’s avonds en ’s nachts wordt ook een regen- of wolkenlucht donker; bij zonsopkomst en -ondergang kleurt hij mee
+  const deel = document.documentElement.dataset.dagdeel;
+  if (soort !== "nacht" && deel === "nacht") c = c.map((k, i) => mengKleur(k, LUCHT.nacht[i], 0.78));
+  else if (soort !== "nacht" && deel === "avond") c = c.map((k, i) => mengKleur(k, ["#3B2F6E", "#9A4E7E", "#F08A5D"][i], 0.55));
+  else if (soort !== "nacht" && deel === "ochtend") c = c.map((k, i) => mengKleur(k, ["#F6A06B", "#F7C48D", "#9BC3E8"][i], 0.45));
+  el.classList.toggle("nacht", soort === "nacht" || soort === "onweer" || deel === "nacht");
   el.style.background = `linear-gradient(180deg, ${c[0]}, ${c[1]} 62%, ${c[2]})`;
 }
 
@@ -650,20 +671,26 @@ function tekenKlimaat() {
     const gekozen = pagina && pagina.soort === "kamer" && pagina.id === r.id;
     return `<button type="button" class="kamer-tegel${klein ? " klein" : ""}${r.actie === "heating" ? " warm" : ""}${r.bereikbaar ? "" : " weg"}${gekozen ? " gekozen" : ""}" data-a="kamer" data-id="${esc(r.id)}" style="${tempStijl(r.temp)}"
         aria-label="${esc(t("kl.tegel_aria", { naam: r.naam, temp: graden(r.temp), doel: graden(doel), vocht: procent(r.vocht) }))}">
-      <b class="kt-naam2">${esc(kortNaam(r.naam))}</b>
+      <i class="hs-ruit" aria-hidden="true"></i><b class="kt-naam2">${esc(kortNaam(r.naam))}</b>
       <span class="kt-temp2">${graden(r.temp)}</span>
       <span class="kt-voet"><span>${r.bereikbaar ? (r.modus === "off" ? esc(t("kl.uit")) : `${r.actie === "heating" ? "▲ " : ""}${klein ? "" : esc(t("kl.doel_kort")) + " "}${graden(doel)}`) : esc(t("th.onbereikbaar"))}</span>
         ${klein ? "" : `<span class="kt-vocht">${r.vocht != null ? DRUPPEL + procent(r.vocht) : ""}</span>`}</span>
     </button>`;
   };
-  // Het huis als plattegrond: per verdieping, de bovenste verdieping bovenaan
+  // Het huis: een doorsnede met de verdiepingen uit Home Assistant (bovenste bovenaan) en de zonnepanelen op het platte dak
   const verd = perVerdieping(kl);
   const opVolgorde = verd.some((v) => v.naam !== t("kl.overig")) ? verd.slice().reverse() : verd;
-  main.innerHTML = opVolgorde.map((v) => {
-    const n = v.kamers.length, klein = n >= 3;
-    return (verd.length > 1 ? `<h3 class="kl-verd-kop">${esc(v.naam)}</h3>` : "") +
-      `<div class="kl-verd n${Math.min(n, 4)}">${v.kamers.map((r) => tegel(r, klein)).join("")}</div>`;
-  }).join("") + `<p class="note pad-l breed">${esc(t("kl.uitleg2"))}</p>`;
+  const zon = !!(nuData && nuData.vermogen && nuData.vermogen.zon > 15);
+  const panelen = Array.from({ length: 5 }, (_, i) => `<i class="hs-paneel" style="--i:${i}"><b></b></i>`).join("");
+  const vloeren = opVolgorde.map((v) => {
+    const breed = v.kamers.map((r) => Math.max(1, Math.min(1.6, kortNaam(r.naam).length / 9)).toFixed(2) + "fr").join(" ");
+    const klein = v.kamers.length >= 3;
+    return `<div class="hs-vloer" style="grid-template-columns:${breed}" role="group" aria-label="${esc(v.naam)}">${v.kamers.map((r) => tegel(r, klein)).join("")}</div>`;
+  }).join("");
+  main.innerHTML = `<div class="hs-huis breed${zon ? " zon" : ""}">
+      <button type="button" class="hs-dak" data-a="dak" aria-label="${esc(t(zon ? "kl.dak_zon" : "kl.dak_rust"))}">${panelen}</button>
+      <div class="hs-dakrand"></div><div class="hs-gevel">${vloeren}</div><div class="hs-grond"></div></div>` +
+    `<p class="note pad-l breed">${esc(t("kl.uitleg2"))}</p>`;
 }
 
 function kamerPagina(r) {
@@ -948,6 +975,7 @@ function klik(e) {
   if (!k || k.disabled || k.tagName === "INPUT") return;
   const a = k.dataset.a;
   if (a === "kamer") openPagina("klimaat", "kamer", k.dataset.id);
+  if (a === "dak") toon("overzicht");
   else if (a === "gordijn") openPagina("zonwering", "gordijn", k.dataset.id);
   else if (a === "temp") stapTemp(k.dataset.id, Number(k.dataset.delta));
   else if (a === "rail") stapRail(k.dataset.id, Number(k.dataset.delta));
