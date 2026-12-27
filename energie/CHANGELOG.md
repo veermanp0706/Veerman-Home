@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.19.2
+
+- **Woonkamer als raam in de muur:** de temperatuur, luchtvochtigheid en het doel van de woonkamer staan niet meer over de schuifpui heen, maar in een eigen raam in het muurdeel links ervan, in dezelfde stijl als de andere kamers. De schuifpui staat rechts ernaast.
+
 ## 1.19.1
 
 - **Schuifpui op brede schermen:** op de Zonwering-pagina werd de schuifpui vanaf tabletbreedte een smal streepje. Hij is nu weer op volle breedte te zien (maximaal 520 pixels, gecentreerd).
