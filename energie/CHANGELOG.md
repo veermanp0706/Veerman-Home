@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.19.1
+
+- **Schuifpui op brede schermen:** op de Zonwering-pagina werd de schuifpui vanaf tabletbreedte een smal streepje. Hij is nu weer op volle breedte te zien (maximaal 520 pixels, gecentreerd).
+
 ## 1.19.0
 
 - **Je huis als gevel met ramen:** op Verwarming is elke kamer nu een raam in een bakstenen gevel, met de temperatuur groot en daaronder de luchtvochtigheid en het doel. Een vlammetje betekent dat de kamer opwarmt; vanaf 65% luchtvochtigheid kleurt de druppel geel. De badkamer heeft matglas. ’s Avonds is de gevel donker en branden de ramen.

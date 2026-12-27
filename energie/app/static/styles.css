@@ -1761,5 +1761,5 @@ button.pruit { cursor: pointer; }
 .zw-pui .lat { height: 7px; margin-top: -3px; }
 .zw-puikaart .gordijn-tegels { margin-top: 10px; }
 .zw-kaartje { align-items: flex-start; text-align: left; }
-@media (min-width: 700px) { .hv-raam .gl { min-height: 104px; padding: 9px 8px 8px; } .hv-raam b { font-size: 13px; } .hv-raam .tp { font-size: 28px; } .hv-raam .dl { font-size: 11px; } .zw-pui { max-width: 520px; margin: 0 auto; } }
+@media (min-width: 700px) { .hv-raam .gl { min-height: 104px; padding: 9px 8px 8px; } .hv-raam b { font-size: 13px; } .hv-raam .tp { font-size: 28px; } .hv-raam .dl { font-size: 11px; } .zw-pui { width: 100%; max-width: 520px; margin: 0 auto; align-self: center; } }
 @media (prefers-reduced-motion: reduce) { .pruit .stof, .pruit .lat { transition: none; } }
