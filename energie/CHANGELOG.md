@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.19.3
+
+- **Woonkamer op de stenen:** de woonkamer heeft geen eigen raam meer. De naam, temperatuur, luchtvochtigheid en het doel staan nu als tekst op het muurdeel links van de schuifpui. Tik erop om de woonkamer te openen.
+
 ## 1.19.2
 
 - **Woonkamer als raam in de muur:** de temperatuur, luchtvochtigheid en het doel van de woonkamer staan niet meer over de schuifpui heen, maar in een eigen raam in het muurdeel links ervan, in dezelfde stijl als de andere kamers. De schuifpui staat rechts ernaast.

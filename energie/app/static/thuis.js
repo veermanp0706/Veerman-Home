@@ -732,7 +732,11 @@ function raamKamer(r) {
 
 /** Begane grond: de woonkamer als raam in het muurdeel links, de schuifpui rechts. */
 function puiBlok(r, pui) {
-  return `${raamKamer(r)}<div class="hv-pui-plek">${pui}</div>`;
+  const { doel, warmt, voet, vocht } = kamerRegels(r);
+  const kl = "hv-muur" + (warmt ? " warmt" : "") + (r.bereikbaar ? "" : " weg");
+  return `<button type="button" class="${kl}" data-a="kamer" data-id="${esc(r.id)}"
+      aria-label="${esc(t("kl.tegel_aria", { naam: r.naam, temp: graden(r.temp), doel: graden(doel), vocht: procent(r.vocht) }))}">
+    <b>${esc(kortNaam(r.naam))}</b><span class="tp">${graden(r.temp)}</span>${vocht}<span class="dl">${voet}</span></button><div class="hv-pui-plek">${pui}</div>`;
 }
 
 /** Eén ruit van de schuifpui, met de Duette erin (stof tussen bovenrail en onderlat). */
