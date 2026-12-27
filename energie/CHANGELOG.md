@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.19.0
+
+- **Je huis als gevel met ramen:** op Verwarming is elke kamer nu een raam in een bakstenen gevel, met de temperatuur groot en daaronder de luchtvochtigheid en het doel. Een vlammetje betekent dat de kamer opwarmt; vanaf 65% luchtvochtigheid kleurt de druppel geel. De badkamer heeft matglas. ’s Avonds is de gevel donker en branden de ramen.
+- **Kamers in de echte volgorde:** boven Waskamer, Berging, Peter & Monique; daaronder Badkamer, Lotte, Logeer, Sander.
+- **De woonkamer is je schuifpui:** op de begane grond staat de schuifpui, rechts uitgelijnd met links een stuk muur, met de twee Duettes in hun echte stand. Je kijkt van buiten, dus het schuifdeel zit rechts. Tik op de schuifpui voor de zonwering, of op het label voor de woonkamer.
+- **Zonwering in je schuifpui:** de zonwering hangt nu in een tekening van de schuifpui, van binnen gezien: links het schuifdeel met de greep. Tik op een ruit om die Duette te zetten; op de detailpagina beweegt de stof live mee terwijl je schuift.
+
 ## 1.18.2
 
 - **Overgangen beter zichtbaar:** het hele scherm schuift nu in beeld bij elk tabblad (ook tussen Vandaag en Morgen), en pagina's komen duidelijker omhoog. Eerst bewoog alleen het onderste deel, en maar een paar pixels.

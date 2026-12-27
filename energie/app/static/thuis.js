@@ -666,31 +666,107 @@ function tekenKlimaat() {
   if (!d) return leegKaart(main);
   const kl = d.klimaat;
   if (!kl.length) { main.innerHTML = `<p class="card leeg">${esc(t("kl.geen"))}</p>`; return; }
-  const tegel = (r, klein) => {
-    const doel = wachtTemp[r.id] ?? r.doel;
-    const gekozen = pagina && pagina.soort === "kamer" && pagina.id === r.id;
-    return `<button type="button" class="kamer-tegel${klein ? " klein" : ""}${r.actie === "heating" ? " warm" : ""}${r.bereikbaar ? "" : " weg"}${gekozen ? " gekozen" : ""}" data-a="kamer" data-id="${esc(r.id)}" style="${tempStijl(r.temp)}"
-        aria-label="${esc(t("kl.tegel_aria", { naam: r.naam, temp: graden(r.temp), doel: graden(doel), vocht: procent(r.vocht) }))}">
-      <i class="hs-ruit" aria-hidden="true"></i><b class="kt-naam2">${esc(kortNaam(r.naam))}</b>
-      <span class="kt-temp2">${graden(r.temp)}</span>
-      <span class="kt-voet"><span>${r.bereikbaar ? (r.modus === "off" ? esc(t("kl.uit")) : `${r.actie === "heating" ? "▲ " : ""}${klein ? "" : esc(t("kl.doel_kort")) + " "}${graden(doel)}`) : esc(t("th.onbereikbaar"))}</span>
-        ${klein ? "" : `<span class="kt-vocht">${r.vocht != null ? DRUPPEL + procent(r.vocht) : ""}</span>`}</span>
-    </button>`;
-  };
-  // Het huis: een doorsnede met de verdiepingen uit Home Assistant (bovenste bovenaan) en de zonnepanelen op het platte dak
+  // Ontwerp 20: het huis als gevel met ramen; de woonkamer is de schuifpui (van buiten gezien)
   const verd = perVerdieping(kl);
   const opVolgorde = verd.some((v) => v.naam !== t("kl.overig")) ? verd.slice().reverse() : verd;
   const zon = !!(nuData && nuData.vermogen && nuData.vermogen.zon > 15);
+  const nacht = ["avond", "nacht"].includes(document.documentElement.dataset.dagdeel);
   const panelen = Array.from({ length: 5 }, (_, i) => `<i class="hs-paneel" style="--i:${i}"><b></b></i>`).join("");
+  const gordijnen = (d.zonwering && d.zonwering.gordijnen) || [];
   const vloeren = opVolgorde.map((v) => {
-    const breed = v.kamers.map((r) => Math.max(1, Math.min(1.6, kortNaam(r.naam).length / 9)).toFixed(2) + "fr").join(" ");
-    const klein = v.kamers.length >= 3;
-    return `<div class="hs-vloer" style="grid-template-columns:${breed}" role="group" aria-label="${esc(v.naam)}">${v.kamers.map((r) => tegel(r, klein)).join("")}</div>`;
+    const kamers = v.kamers.slice().sort((a, b) => volgordeIndex(a) - volgordeIndex(b));
+    const woon = kamers.find((r) => isWoonkamer(r));
+    const pui = woon ? schuifpui(gordijnen, { binnen: false, hoogte: 112 }) : "";
+    const ramen = kamers.filter((r) => !(pui && r === woon));
+    let html = "";
+    if (ramen.length) {
+      const breed = ramen.map((r) => Math.max(1, Math.min(1.4, kortNaam(r.naam).length / 10)).toFixed(2) + "fr").join(" ");
+      html += `<div class="hv-vloer" style="grid-template-columns:${breed}">${ramen.map(raamKamer).join("")}</div>`;
+    }
+    if (pui) html += `<div class="hv-vloer hv-begane">${puiBlok(woon, pui)}</div>`;
+    return `<div role="group" aria-label="${esc(v.naam)}">${html}</div>`;
   }).join("");
-  main.innerHTML = `<div class="hs-huis breed${zon ? " zon" : ""}">
+  main.innerHTML = `<div class="hv-lucht breed${nacht ? " nacht" : ""}${zon ? " zon" : ""}">${luchtDecor(nacht)}<div class="hv-huis">
       <button type="button" class="hs-dak" data-a="dak" aria-label="${esc(t(zon ? "kl.dak_zon" : "kl.dak_rust"))}">${panelen}</button>
-      <div class="hs-dakrand"></div><div class="hs-gevel">${vloeren}</div><div class="hs-grond"></div></div>` +
-    `<p class="note pad-l breed">${esc(t("kl.uitleg2"))}</p>`;
+      <div class="hv-trim"></div><div class="hv-gevel">${vloeren}</div><div class="hv-grond"></div></div></div>` +
+    `<p class="note pad-l breed">${esc(t("kl.uitleg3"))}</p>`;
+}
+
+/* ---------- Het huis (ontwerp 20) ---------- */
+
+/** Vaste volgorde van de kamers per verdieping, zoals ze in het echt naast elkaar liggen (van buiten gezien). */
+const KAMER_VOLGORDE = ["waskamer", "berging", "peter & monique", "badkamer", "lotte", "logeer", "sander"];
+function volgordeIndex(r) {
+  const i = KAMER_VOLGORDE.indexOf(kortNaam(r.naam).toLowerCase());
+  return i < 0 ? 99 : i;
+}
+function isWoonkamer(r) { return /woonkamer/i.test(r.naam || ""); }
+
+const HV_DRUP = '<svg viewBox="0 0 10 12" aria-hidden="true"><path d="M5 .5S1 5 1 7.6a4 4 0 0 0 8 0C9 5 5 .5 5 .5Z" fill="currentColor"/></svg>';
+const HV_VLAM = '<svg class="hv-vlam" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1c1 2.5 4 3.8 4 7a4 4 0 0 1-8 0c0-1.8 1-2.8 1.8-3.6C5 6 5.6 7 6.4 7 6 5 6 3 7 1Z" fill="#FFD27A" stroke="#fff" stroke-width=".6"/></svg>';
+
+function luchtDecor(nacht) {
+  if (nacht) return '<i class="hv-maan"></i>' + [[8, 12], [19, 30], [31, 8], [44, 22], [57, 6], [66, 26], [78, 40], [90, 52], [14, 50]]
+    .map(([x, y]) => `<i class="hv-ster" style="left:${x}%;top:${y}px"></i>`).join("");
+  return '<i class="hv-zon"></i><i class="hv-wolk" style="left:12%;top:18px;width:54px"></i><i class="hv-wolk" style="left:52%;top:34px;width:40px;opacity:.7"></i>';
+}
+
+function kamerRegels(r) {
+  const doel = wachtTemp[r.id] ?? r.doel;
+  const warmt = r.bereikbaar && r.modus !== "off" && r.actie === "heating";
+  const voet = !r.bereikbaar ? esc(t("th.onbereikbaar")) : r.modus === "off" ? esc(t("kl.uit"))
+    : `${warmt ? HV_VLAM : ""}${esc(t("kl.doel_kort"))} ${graden(doel)}`;
+  const vocht = r.vocht != null ? `<span class="rh${r.vocht >= 65 ? " nat" : ""}">${HV_DRUP}${procent(r.vocht)}</span>` : "";
+  return { doel, warmt, voet, vocht };
+}
+
+function raamKamer(r) {
+  const { doel, warmt, voet, vocht } = kamerRegels(r);
+  const c = tempKleur(r.temp);
+  const gekozen = pagina && pagina.soort === "kamer" && pagina.id === r.id;
+  const kl = "hv-raam" + (warmt ? " warmt" : "") + (r.bereikbaar ? "" : " weg") + (/bad/i.test(r.naam) ? " mat" : "") + (gekozen ? " gekozen" : "");
+  return `<button type="button" class="${kl}" data-a="kamer" data-id="${esc(r.id)}" style="--t:${c ? `rgb(${c})` : "#8a8a8a"}"
+      aria-label="${esc(t("kl.tegel_aria", { naam: r.naam, temp: graden(r.temp), doel: graden(doel), vocht: procent(r.vocht) }))}">
+    <span class="gl"><b>${esc(kortNaam(r.naam))}</b><span class="tp">${graden(r.temp)}</span>${vocht}<span class="dl">${voet}</span></span></button>`;
+}
+
+function puiBlok(r, pui) {
+  const { doel, voet, vocht } = kamerRegels(r);
+  return `<div class="hv-pui-plek">${pui}
+    <button type="button" class="hv-pui-label" data-a="kamer" data-id="${esc(r.id)}"
+      aria-label="${esc(t("kl.tegel_aria", { naam: r.naam, temp: graden(r.temp), doel: graden(doel), vocht: procent(r.vocht) }))}">
+      <b>${esc(kortNaam(r.naam))}</b><span class="w"><span class="tp">${graden(r.temp)}</span>${vocht}<span class="dl">${voet}</span></span></button></div>`;
+}
+
+/** Eén ruit van de schuifpui, met de Duette erin (stof tussen bovenrail en onderlat). */
+function puiRuit(g, stand, kl, greep, knop) {
+  const boven = Math.min(Math.max(stand.rail ?? 0, 0), 100);
+  const onder = Math.min(Math.max(100 - (stand.product ?? 100), boven), 100);
+  const inhoud = `<i class="heg"></i><i class="kast"></i>${onder > boven ? `<i class="stof" style="top:${boven}%;height:${onder - boven}%"></i>` : ""}
+    <i class="lat" style="top:${Math.max(boven, 1.5)}%"></i><i class="lat hand" style="top:${Math.min(onder, 98.5)}%"></i>
+    <i class="refl"></i>${greep ? `<i class="greep ${greep}"></i>` : ""}`;
+  const aria = esc(`${g.naam}: ${t("zw.raam_aria", { rail: procent(stand.rail), product: procent(stand.product) })}`);
+  return knop
+    ? `<button type="button" class="pruit${kl}" data-a="gordijn" data-id="${esc(g.sleutel)}" aria-label="${aria}">${inhoud}</button>`
+    : `<span class="pruit${kl}" role="img" aria-label="${aria}">${inhoud}</span>`;
+}
+
+/**
+ * De schuifpui met de twee Duettes. Het schuifdeel is 'Links' (van binnen gezien).
+ * binnen: Zonwering (links het schuifdeel); buiten: Verwarming (gespiegeld, schuifdeel rechts).
+ * Geeft "" als er niet precies een 'Links' en een 'Rechts' is.
+ */
+function schuifpui(gordijnen, { binnen = true, hoogte = 240, sel = null, knop = false, stand = null } = {}) {
+  const L = gordijnen.find((g) => /links/i.test(g.naam)), R = gordijnen.find((g) => /rechts/i.test(g.naam));
+  if (!L || !R) return "";
+  const st = (g) => (stand && stand[g.sleutel]) || railStand(g);
+  const x = (g) => (sel ? (sel === g.sleutel ? " sel" : " dim") : "") + (g.bereikbaar ? "" : " weg");
+  const ruiten = binnen
+    ? puiRuit(L, st(L), " schuift-b" + x(L), "l", knop) + puiRuit(R, st(R), x(R), null, knop)
+    : puiRuit(R, st(R), " vast-v" + x(R), null, false) + puiRuit(L, st(L), " schuift-a" + x(L), "r", false);
+  const inhoud = `<span class="pui-in" style="height:${hoogte}px">${ruiten}</span><span class="dorpel"></span>`;
+  return binnen ? `<div class="pui">${inhoud}</div>`
+    : `<button type="button" class="pui" data-a="pui" aria-label="${esc(t("kl.pui_aria"))}">${inhoud}</button>`;
 }
 
 function kamerPagina(r) {
@@ -833,15 +909,23 @@ function tekenZonwering() {
   const zw = d.zonwering;
   let html = "";
   if (!zw.gordijnen.length) html += `<p class="card leeg">${esc(t("zw.geen"))}</p>`;
-  else html += `<div class="gordijn-tegels">` + zw.gordijnen.map((g) => {
-    const s = railStand(g);
-    const gekozen = pagina && pagina.soort === "gordijn" && pagina.id === g.sleutel;
-    return `<button type="button" class="card gordijn-tegel${gekozen ? " gekozen" : ""}${g.bereikbaar ? "" : " weg"}" data-a="gordijn" data-id="${esc(g.sleutel)}">
-      <b class="gt-naam">${esc(g.naam)}</b>${raam(s.rail, s.product)}
+  else {
+    const pui = schuifpui(zw.gordijnen, { binnen: true, hoogte: 240, knop: true, sel: pagina && pagina.soort === "gordijn" ? pagina.id : null });
+    const volg = zw.gordijnen.slice().sort((a, b) => (/links/i.test(a.naam) ? 0 : 1) - (/links/i.test(b.naam) ? 0 : 1));
+    const kaartje = (g) => {
+      const s = railStand(g);
+      const gekozen = pagina && pagina.soort === "gordijn" && pagina.id === g.sleutel;
+      return `<button type="button" class="card gordijn-tegel${pui ? " zw-kaartje" : ""}${gekozen ? " gekozen" : ""}${g.bereikbaar ? "" : " weg"}" data-a="gordijn" data-id="${esc(g.sleutel)}">
+      <b class="gt-naam">${esc(g.naam)}</b>${pui ? "" : raam(s.rail, s.product)}
       <span class="gt-standen">${esc(t("zw.rail"))} <b>${procent(s.rail)}</b><br>${esc(t("zw.product"))} <b>${procent(s.product)}</b></span>
       <span class="badge ${g.bereikbaar ? "ok" : "fout"}">${esc(t(g.bereikbaar ? "zw.bereikbaar" : "th.onbereikbaar"))}</span>
     </button>`;
-  }).join("") + `</div>`;
+    };
+    html += pui
+      ? `<section class="card breed zw-puikaart"><h2>${esc(t("zw.pui_titel"))}</h2><div class="zw-pui">${pui}</div>
+          <div class="gordijn-tegels">${volg.map(kaartje).join("")}</div><p class="note">${esc(t("zw.pui_uitleg"))}</p></section>`
+      : `<div class="gordijn-tegels">` + zw.gordijnen.map(kaartje).join("") + `</div>`;
+  }
   const recent = zw.gordijnen.filter((g) => g.herstel && (g.herstel.bezig || (g.herstel.t && Date.now() / 1000 - g.herstel.t < 6 * 3600)));
   if (recent.length) html += `<p class="note info breed">${INFO}${esc(recent.map((g) => g.herstel.bezig ? t("zw.h_bezig_naam", { naam: g.naam }) : `${g.naam}: ${herstelTekst(g.herstel)}`).join(" "))}</p>`;
   if (zw.scenes.length) {
@@ -867,7 +951,7 @@ function gordijnPagina(g) {
       <div class="schuif-as"><span>${esc(links)}</span><span>${esc(rechts)}</span></div>
     </div>`;
   return paginaKop(t("tab.zonwering"), g.naam, t(g.bereikbaar ? "zw.bereikbaar" : "th.onbereikbaar"))
-    + `<section class="card gordijn-groot">${raam(s.rail, s.product)}
+    + `<section class="card gordijn-groot">${detailPui(g, s) || raam(s.rail, s.product)}
         <p class="note center" id="gp-nu">${esc(t("zw.nu_beide", { rail: procent(g.rail), product: procent(g.product) }))}</p>
         <p class="center gp-straks" id="gp-straks" hidden></p></section>
       <section class="card">
@@ -878,6 +962,12 @@ function gordijnPagina(g) {
         <p class="note">${esc(t("zw.schuif_uitleg"))}</p>
       </section>`
     + herstelKaart(g);
+}
+
+function detailPui(g, s) {
+  const stand = { [g.sleutel]: s };
+  const pui = schuifpui(thuisData.zonwering.gordijnen, { binnen: true, hoogte: 230, sel: g.sleutel, stand });
+  return pui ? `<div class="zw-pui" id="gp-pui">${pui}</div>` : "";
 }
 
 function herstelTekst(h) {
@@ -931,8 +1021,12 @@ function schuifInvoer(k) {
   if (!g) return;
   const rail = Number(document.querySelector('#zw-detail input[data-soort="rail"]').value);
   const product = Number(document.querySelector('#zw-detail input[data-soort="product"]').value);
-  const r = document.querySelector("#zw-detail .gordijn-groot .raam");
-  if (r) r.outerHTML = raam(rail, product);
+  const gp = $("gp-pui");
+  if (gp) gp.outerHTML = detailPui(g, { rail, product });
+  else {
+    const r = document.querySelector("#zw-detail .gordijn-groot .raam");
+    if (r) r.outerHTML = raam(rail, product);
+  }
   const straks = $("gp-straks");
   straks.hidden = false;
   straks.textContent = t("zw.straks", { rail: (k.dataset.soort === "rail" ? t("zw.rail") : t("zw.product")).toLowerCase(), pct: k.value + "%" });
@@ -976,6 +1070,7 @@ function klik(e) {
   const a = k.dataset.a;
   if (a === "kamer") openPagina("klimaat", "kamer", k.dataset.id);
   if (a === "dak") toon("overzicht");
+  else if (a === "pui") toon("zonwering");
   else if (a === "gordijn") openPagina("zonwering", "gordijn", k.dataset.id);
   else if (a === "temp") stapTemp(k.dataset.id, Number(k.dataset.delta));
   else if (a === "rail") stapRail(k.dataset.id, Number(k.dataset.delta));
