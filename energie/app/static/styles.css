@@ -1727,9 +1727,9 @@ main.iz-grid > * { width: 100%; box-sizing: border-box; }
 .pui { position: relative; display: block; width: 100%; font: inherit; color: inherit; border: 0; border-radius: 5px; padding: 5px; background: linear-gradient(180deg, #45403B, #2F2B28); box-shadow: 0 3px 0 rgba(0,0,0,.25), inset 0 0 0 1px rgba(255,255,255,.08); }
 button.pui { cursor: pointer; }
 .pui-in { display: grid; grid-template-columns: 1fr 1fr; position: relative; }
-.pruit { position: relative; display: block; overflow: hidden; padding: 0; font: inherit; border: 5px solid #3A3531; border-radius: 0; background: linear-gradient(180deg, #8EC5EC 0%, #CFE8F8 58%, #7FA36A 58%, #5E8A4E 100%); }
+.pruit { position: relative; display: block; overflow: hidden; padding: 0; font: inherit; border: 5px solid #3A3531; border-radius: 0; background: linear-gradient(180deg, #7DBBE8 0%, #A9D5F3 55%, #D6ECFA 100%); }
 button.pruit { cursor: pointer; }
-.nacht .pruit { background: linear-gradient(180deg, #0F1B38 0%, #1D2B52 58%, #1B2A22 58%, #121d17 100%); }
+.nacht .pruit { background: linear-gradient(180deg, #0F1B38 0%, #1D2B52 60%, #2B3C6A 100%); }
 .pruit.schuift-b { transform: translateX(4px); z-index: 2; box-shadow: 4px 0 7px rgba(0,0,0,.4); border-color: #4A443F; }
 .pruit.vast-v { z-index: 2; box-shadow: 4px 0 7px rgba(0,0,0,.35); }
 .pruit.schuift-a { border-color: #4A443F; }
@@ -1737,7 +1737,7 @@ button.pruit { cursor: pointer; }
 .pruit.dim { filter: saturate(.6) brightness(.75); }
 .pruit.weg { filter: grayscale(.8); }
 .pruit i { position: absolute; display: block; }
-.pruit .heg { left: 0; right: 0; bottom: 30%; height: 18%; background: radial-gradient(ellipse at 20% 100%, #3f6b3a 0 40%, transparent 41%), radial-gradient(ellipse at 60% 100%, #4a7a42 0 45%, transparent 46%), radial-gradient(ellipse at 95% 100%, #3a6236 0 40%, transparent 41%); }
+.pruit .heg { display: none; left: 0; right: 0; bottom: 30%; height: 18%; background: radial-gradient(ellipse at 20% 100%, #3f6b3a 0 40%, transparent 41%), radial-gradient(ellipse at 60% 100%, #4a7a42 0 45%, transparent 46%), radial-gradient(ellipse at 95% 100%, #3a6236 0 40%, transparent 41%); }
 .nacht .pruit .heg { opacity: .35; }
 .pruit .refl { inset: 0; z-index: 3; background: linear-gradient(120deg, rgba(255,255,255,.28) 0 14%, transparent 15% 70%, rgba(255,255,255,.12) 71% 76%, transparent 77%); pointer-events: none; }
 .pruit .greep { top: 46%; width: 4px; height: 22px; border-radius: 2px; background: #CFC6BA; z-index: 4; box-shadow: 0 1px 2px rgba(0,0,0,.4); }

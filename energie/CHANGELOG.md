@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.19.4
+
+- **Schuifpui zonder gras:** in de ruiten van de schuifpui zie je nu alleen lucht, zonder het groene stuk tuin onderin. Dat geldt op Verwarming, op Zonwering en op de detailpagina, overdag en ’s avonds.
+
 ## 1.19.3
 
 - **Woonkamer op de stenen:** de woonkamer heeft geen eigen raam meer. De naam, temperatuur, luchtvochtigheid en het doel staan nu als tekst op het muurdeel links van de schuifpui. Tik erop om de woonkamer te openen.
