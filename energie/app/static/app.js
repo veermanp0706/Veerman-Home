@@ -193,6 +193,8 @@ function tekenNu(d) {
   rolGetal($("t-kosten"), euro(td.kosten, 2), td.kosten, (x) => euro(x, 2));
 
   // Batterij op Overzicht
+  laatsteVermogen = d.vermogen || null;
+  zetKwBat();
   const soc = d.vermogen ? d.vermogen.laadtoestand : null;
   rolGetal($("ob-soc"), soc == null ? "–" : Math.round(soc) + "%", soc == null ? null : Math.round(soc), (x) => Math.round(x) + "%");
   const vl = $("ob-vloei");
@@ -322,6 +324,10 @@ function tekenTweezijdig(d) {
   const dec = top < 1 ? 2 : top < 10 ? 1 : 0;
   $("hy-max").textContent = fmtGetal(top, dec);
   $("hy-min").textContent = fmtGetal(top, dec);
+  const metLijn = d.periode === "dag" && (d.laadtoestand || []).length > 1;
+  const halfDec = Number.isInteger(Math.round((top / 2) * 10 ** dec * 1000) / 1000) ? dec : dec + 1;
+  $("hy-half1").textContent = metLijn ? fmtGetal(top / 2, halfDec) : "";
+  $("hy-half2").textContent = $("hy-half1").textContent;
   $("h-grafiek-titel").textContent = t(d.periode === "dag" ? "hist.per_kwartier" : d.periode === "jaar" ? "hist.per_maand_titel" : "hist.per_dag_titel");
 
   const W = 316, H = 220, M = H / 2, bw = W / n, gat = n > 40 ? 0.9 : 3;
@@ -329,6 +335,14 @@ function tekenTweezijdig(d) {
   el.setAttribute("viewBox", `0 0 ${W} ${H}`);
   el.textContent = "";
   for (const y of [0, H / 4, (3 * H) / 4, H]) el.appendChild(svg("line", { x1: 0, x2: W, y1: y, y2: y, class: "grid" }));
+  const netBlokken = d.periode === "dag" ? laadBlokken(reeks) : [];
+  for (const [a, b] of netBlokken) el.appendChild(svg("rect", { x: (a * bw).toFixed(2), y: 0, width: ((b - a + 1) * bw).toFixed(2), height: H, class: "kw-laadvlak" }));
+  const nl = $("kw-netladen");
+  nl.hidden = !netBlokken.length;
+  if (netBlokken.length) {
+    const tijd = (i) => { const m = (i * 15) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+    nl.lastElementChild.textContent = netBlokken.map(([a, b]) => t("ov.netladen", { van: tijd(a), tot: tijd(b + 1) })).join(" · ");
+  }
   const sy = (v) => (v / top) * M;
   reeks.forEach((r, i) => {
     const x = i * bw;
@@ -351,13 +365,14 @@ function tekenTweezijdig(d) {
     el.appendChild(g);
   });
   el.appendChild(svg("line", { x1: 0, x2: W, y1: M, y2: M, class: "nul" }));
+  tekenLading(d, el, W, H, bw);
   if (gekozen != null && gekozen < n) toonDetail(gekozen); else sluitDetail();
   el.setAttribute("aria-label", t("hist.bars_aria2", { in: kwh3(d.totaal.opgewekt_kwh + d.totaal.afname_kwh + d.totaal.uit_batterij_kwh), huis: kwh3(d.totaal.verbruik_kwh) }));
 
   // As
   const as = $("h-as");
   as.textContent = "";
-  as.className = "axis pad";
+  as.className = d.periode === "dag" && (d.laadtoestand || []).length > 1 ? "axis as-lr" : "axis pad";
   if (d.periode === "dag") {
     for (const l of ["00", "06", "12", "18", "24"]) { const s = document.createElement("span"); s.textContent = l; as.appendChild(s); }
   } else {
@@ -368,6 +383,76 @@ function tekenTweezijdig(d) {
 }
 
 
+/* Kwartieren waarin de batterij van het net laadde, als aaneengesloten blokken [van, tot] */
+function laadBlokken(reeks) {
+  const ja = reeks.map((r) => !!(r.in && r.uit && r.uit.bat_in > 0.02 && r.in.net >= r.uit.bat_in * 0.7 && r.in.zon < r.uit.bat_in));
+  const uit = [];
+  ja.forEach((v, i) => {
+    if (!v) return;
+    const laatste = uit[uit.length - 1];
+    if (laatste && laatste[1] >= i - 2) laatste[1] = i; else uit.push([i, i]);
+  });
+  return uit.filter(([a, b]) => b - a >= 1);
+}
+
+/* Lading van de batterij als punten [positie in kwartieren, %], gesorteerd */
+function ladingPunten(d) {
+  return (d.laadtoestand || []).map((q) => [q.uur * 4 + 0.5, Math.max(0, Math.min(100, q.soc))]).sort((a, b) => a[0] - b[0]);
+}
+/* Lading op een positie (in kwartieren), tussen twee metingen in; buiten de metingen null */
+function ladingOp(pts, p) {
+  if (!pts.length || p < pts[0][0] - 0.5 || p > pts[pts.length - 1][0] + 0.5) return null;
+  if (p <= pts[0][0]) return pts[0][1];
+  for (let k = 1; k < pts.length; k++) {
+    const [p1, v1] = pts[k];
+    if (p <= p1) { const [p0, v0] = pts[k - 1]; return v0 + ((v1 - v0) * (p - p0)) / (p1 - p0 || 1); }
+  }
+  return pts[pts.length - 1][1];
+}
+
+/* De lading als groene lijn door de kwartiergrafiek, met eigen as rechts */
+function tekenLading(d, el, W, H, bw) {
+  const metLijn = d.periode === "dag" && (d.laadtoestand || []).length > 1;
+  $("hy-r").hidden = !metLijn;
+  $("kw-eenh").hidden = !metLijn;
+  $("kw-eenheid").hidden = metLijn;
+  $("kw-leg-lijn").hidden = !metLijn;
+  const nu = $("kw-nu");
+  nu.hidden = true;
+  zetKwBat();
+  if (!metLijn) return;
+  const pts = ladingPunten(d).map(([p, v]) => [p * bw, H - (v / 100) * H, v]);
+  const pad = "M" + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L");
+  el.appendChild(svg("path", { d: pad, class: "soc-halo" }));
+  el.appendChild(svg("path", { d: pad, class: "soc-lijn2" }));
+  if (d.lopend) {
+    const [x, y, v] = pts[pts.length - 1];
+    el.appendChild(svg("line", { x1: x.toFixed(1), x2: x.toFixed(1), y1: 0, y2: H, class: "nu-lijn" }));
+    nu.style.left = (x / W * 100) + "%";
+    nu.style.top = (y / H * 100) + "%";
+    nu.lastElementChild.textContent = Math.round(v) + "%";
+    nu.classList.toggle("onder", y < H * 0.2);
+    nu.hidden = false;
+  }
+}
+
+/* Batterij nu, rechts in de kop van de kwartiergrafiek (alleen bij vandaag) */
+let laatsteVermogen = null;
+function zetKwBat() {
+  const chip = $("kw-bat");
+  if (!chip) return;
+  const v = laatsteVermogen;
+  const tonen = !!(histData && histData.periode === "dag" && histData.lopend && v && v.laadtoestand != null);
+  chip.hidden = !tonen;
+  if (!tonen) return;
+  const soc = Math.max(0, Math.min(100, v.laadtoestand));
+  $("kw-bat-vul").style.height = soc + "%";
+  $("kw-bat-pct").textContent = Math.round(soc) + "%";
+  const b = v.batterij || 0;
+  $("kw-bat-status").textContent = Math.abs(b) < 15 ? t("bat.rust") : (([e, ...r]) => e.toLowerCase() + r.join(""))(t(b > 0 ? "bat.ontlaadt" : "bat.laadt", { w: watt(b) }));
+  chip.setAttribute("aria-label", t("kw.nu_aria", { pct: Math.round(soc) }));
+}
+
 /* Tik op een staaf: details van dat moment; tik ernaast: terug naar het overzicht */
 let gekozen = null;
 function sluitDetail() {
@@ -377,6 +462,22 @@ function sluitDetail() {
   if ($("h-tik")) $("h-tik").hidden = false;
   document.querySelectorAll("#h-bars .kolom").forEach((k) => k.classList.remove("sel", "dim"));
   $("h-bars").classList.remove("gekozen");
+  if ($("kw-sel")) $("kw-sel").hidden = true;
+  if ($("kw-nu")) $("kw-nu").classList.remove("weg");
+}
+function batRij(i) {
+  const sel = $("kw-sel");
+  sel.hidden = true;
+  if (!histData || histData.periode !== "dag") return "";
+  const pts = ladingPunten(histData);
+  const van = ladingOp(pts, i), tot = ladingOp(pts, i + 1), mid = ladingOp(pts, i + 0.5);
+  if (van == null || tot == null || mid == null) return "";
+  const n = histData.reeks.length;
+  sel.style.left = ((i + 0.5) / n * 100) + "%";
+  sel.style.top = (100 - mid) + "%";
+  sel.hidden = false;
+  $("kw-nu").classList.add("weg");
+  return `<div class="kw-batrij"><span class="mbat" aria-hidden="true"><i style="height:${tot}%"></i></span><span>${esc(t("kw.detail_bat", { van: Math.round(van), tot: Math.round(tot) }))}</span><span class="bar" aria-hidden="true"><i style="width:${tot}%"></i></span></div>`;
 }
 function toonDetail(i) {
   const r = histData && histData.reeks[i];
@@ -395,6 +496,7 @@ function toonDetail(i) {
       <button type="button" class="rond klein" id="h-detail-sluit" aria-label="${esc(t("li.sluiten"))}">×</button></div>
     <div class="detail-kol"><small>${esc(t("hist.kwam_binnen"))}</small>${rij("c-bg-zon", t("node.zon"), ri.zon)}${rij("c-bg-bat", t("node.batterij"), ri.bat_uit)}${rij("c-bg-net", t("node.net"), ri.net)}</div>
     <div class="detail-kol"><small>${esc(t("hist.ging_naar"))}</small>${rij("c-bg-huis", t("node.huis"), ru.huis)}${rij("c-bg-batin", t("node.batterij"), ru.bat_in)}${rij("c-bg-terug", t("node.terug"), ru.terug)}</div>
+    ${batRij(i)}
     ${r.in ? "" : `<p class="note">${esc(t("hist.geen_meting"))}</p>`}`;
   d.hidden = false;
   $("h-tik").hidden = true;

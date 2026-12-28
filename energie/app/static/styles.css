@@ -922,7 +922,7 @@ button.schakel[aria-checked="true"] i { left: 23px; }
   #th-tips { grid-area: tips; } #th-zon { grid-area: zon; } #th-ruimtes { grid-area: ruimtes; } #th-energie { grid-area: energie; } #th-licht { grid-area: licht; } #th-fout { grid-area: fout; }
   #th-ruimtes .kamers-mini { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #th-licht .mini-groepen { grid-template-columns: minmax(0, 1fr); }
-  main.ov-grid { grid-template-areas: "fout fout" "stromen periode" "batterij periode" "dekking dekking"; align-items: start; }
+  main.ov-grid { grid-template-areas: "fout fout" "stromen periode" "dekking dekking"; align-items: start; }
   main.ov-grid #fout-nu { grid-area: fout; } main.ov-grid #ov-stromen { grid-area: stromen; } main.ov-grid #ov-batterij { grid-area: batterij; }
   main.ov-grid #ov-periode { grid-area: periode; } main.ov-grid #h-dekking { grid-area: dekking; }
   main.ov-grid #ov-stromen { align-self: stretch; justify-content: center; }
@@ -1776,3 +1776,41 @@ button.pruit { cursor: pointer; }
 .hv-muur.weg { opacity: .55; }
 .hv-muur:focus-visible { outline: 2px solid var(--accent, #FF7A1A); outline-offset: 2px; border-radius: 8px; }
 @media (min-width: 700px) { .hv-muur b { font-size: 13px; } .hv-muur .tp { font-size: 28px; } }
+
+/* 1.20.0 · batterij in de kwartiergrafiek */
+#ov-batterij[hidden] { display: none !important; }
+.kw-vlak { position: relative; flex: 1; min-width: 0; }
+.kw-vlak .tweezijdig { width: 100%; }
+.yaxis.dubbel .kw-half:empty { visibility: hidden; }
+.yaxis.rechts { width: 28px; height: 220px; text-align: left; color: var(--bat-tekst); font-weight: 700; }
+.yaxis span { line-height: 1; }
+.chart-eenh { display: flex; justify-content: space-between; font-size: 10px; font-weight: 800; color: var(--stil); margin-bottom: -4px; }
+.chart-eenh span:first-child { width: 34px; text-align: right; }
+.chart-eenh span:last-child { width: 28px; color: var(--bat-tekst); }
+.chart-eenh[hidden] { display: none; }
+.tweezijdig .kw-laadvlak { fill: var(--goedkoop); fill-opacity: .10; }
+.tweezijdig .soc-halo { fill: none; stroke: var(--grond); stroke-opacity: .9; stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.tweezijdig .soc-lijn2 { fill: none; stroke: var(--bat); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; pointer-events: none; }
+.tweezijdig .nu-lijn { stroke: var(--oranje); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.kw-nu { position: absolute; width: 0; height: 0; pointer-events: none; }
+.kw-nu i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--bat); box-shadow: 0 0 0 2px var(--grond), 0 0 0 6px rgba(24,148,107,.2); }
+.kw-nu b { position: absolute; right: 8px; top: 7px; padding: 3px 7px; border-radius: 999px; background: var(--bat); color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kw-sel { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--grond); border: 2.5px solid var(--bat); pointer-events: none; }
+.kw-bat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 6px; border-radius: 999px; background: var(--ok-bg); color: var(--bat-tekst); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.kw-bat b { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.kw-bat[hidden] { display: none; }
+.mbat { position: relative; display: inline-flex; align-items: flex-end; width: 12px; height: 19px; padding: 1px; border: 2px solid currentColor; border-radius: 4px; }
+.mbat::before { content: ""; position: absolute; top: -4px; left: 2px; width: 4px; height: 2px; border-radius: 1px; background: currentColor; }
+.mbat i { display: block; width: 100%; border-radius: 1px; background: var(--bat); }
+.lijnsw { display: inline-block; width: 16px; height: 3px; border-radius: 2px; background: var(--bat); box-shadow: 0 0 0 1.5px var(--grond); }
+#kw-leg-lijn { display: inline-flex; align-items: center; gap: 5px; }
+#kw-leg-lijn[hidden] { display: none; }
+.kw-netladen { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; margin-top: 8px; padding: 5px 10px; border-radius: 999px; background: rgba(21,151,176,.12); color: var(--goedkoop-tekst); font-size: 12px; font-weight: 700; }
+.kw-netladen i { width: 10px; height: 10px; border-radius: 2px; background: rgba(21,151,176,.35); }
+.kw-netladen[hidden] { display: none; }
+.detail-paneel .kw-batrij { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; padding-top: 7px; border-top: 1px solid var(--lijn); color: var(--bat-tekst); font-size: 12.5px; font-weight: 700; }
+.kw-batrij .bar { flex: 1; height: 8px; border-radius: 4px; background: var(--ok-bg); position: relative; overflow: hidden; }
+.kw-batrij .bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--bat); }
+.kw-nu.onder b { top: auto; bottom: 7px; }
+.kw-nu.weg b { display: none; }
+#h-as.as-lr { padding-left: 42px; padding-right: 36px; }

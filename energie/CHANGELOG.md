@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.20.0
+
+- **Batterij in de kwartiergrafiek:** de lading van de batterij loopt nu als groene lijn door “Energie per kwartier”, met een eigen as rechts (0–100%). Links blijft de as in kWh. Bij vandaag eindigt de lijn bij “nu” met een bolletje en het percentage. Werkt ook als je terugbladert naar een eerdere dag.
+- **Batterij nu in de kop:** rechts naast de titel zie je de lading en of de batterij laadt of ontlaadt, met een klein batterij-icoon dat meevult.
+- **Laden van het net zichtbaar:** de kwartieren waarin de batterij van het net laadde krijgen een lichtblauwe achtergrond, met de tijden eronder.
+- **Details per kwartier:** tik je een kwartier aan, dan zie je ook hoe de lading in dat kwartier veranderde (bijvoorbeeld 84% → 82%).
+- De losse kaart “Batterij vandaag” op het overzicht is weg.
+
 ## 1.19.4
 
 - **Schuifpui zonder gras:** in de ruiten van de schuifpui zie je nu alleen lucht, zonder het groene stuk tuin onderin. Dat geldt op Verwarming, op Zonwering en op de detailpagina, overdag en ’s avonds.

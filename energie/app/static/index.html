@@ -101,22 +101,26 @@
         </div>
         </div>
               <div class="ov-grafiek-deel" id="ov-grafiek" role="group" data-t-aria="hist.energie" aria-label="Energie">
-        <div class="row"><h2 id="h-grafiek-titel">Energie per kwartier</h2><span class="note">kWh</span></div>
+        <div class="row"><h2 id="h-grafiek-titel">Energie per kwartier</h2><span class="note" id="kw-eenheid">kWh</span><span class="kw-bat" id="kw-bat" hidden><span class="mbat" aria-hidden="true"><i id="kw-bat-vul"></i></span><b id="kw-bat-pct">–</b><span id="kw-bat-status"></span></span></div>
         <div class="detail-paneel" id="h-detail" hidden></div>
-        <div class="legend wrap"><b data-t="hist.kwam_binnen">▲ Kwam binnen</b><span><i class="sw c-bg-zon"></i><span data-t="node.zon">Zon</span></span><span><i class="sw c-bg-bat"></i><span data-t="node.batterij">Batterij</span></span><span><i class="sw c-bg-net"></i><span data-t="node.net">Net</span></span></div>
+        <div class="legend wrap"><b data-t="hist.kwam_binnen">▲ Kwam binnen</b><span><i class="sw c-bg-zon"></i><span data-t="node.zon">Zon</span></span><span><i class="sw c-bg-bat"></i><span data-t="node.batterij">Batterij</span></span><span><i class="sw c-bg-net"></i><span data-t="node.net">Net</span></span><span id="kw-leg-lijn" hidden><i class="lijnsw"></i><span data-t="kw.lading">Lading batterij</span></span></div>
+        <div class="chart-eenh" id="kw-eenh" hidden aria-hidden="true"><span>kWh</span><span>%</span></div>
         <div class="chart">
-          <div class="yaxis dubbel" aria-hidden="true"><span id="hy-max"></span><span>0</span><span id="hy-min"></span></div>
-          <svg class="tweezijdig" id="h-bars" role="img" preserveAspectRatio="none"></svg>
+          <div class="yaxis dubbel" aria-hidden="true"><span id="hy-max"></span><span id="hy-half1" class="kw-half"></span><span>0</span><span id="hy-half2" class="kw-half"></span><span id="hy-min"></span></div>
+          <div class="kw-vlak"><svg class="tweezijdig" id="h-bars" role="img" preserveAspectRatio="none"></svg>
+            <span class="kw-nu" id="kw-nu" hidden aria-hidden="true"><i></i><b></b></span><span class="kw-sel" id="kw-sel" hidden aria-hidden="true"></span></div>
+          <div class="yaxis rechts" id="hy-r" hidden aria-hidden="true"><span>100</span><span>75</span><span>50</span><span>25</span><span>0</span></div>
         </div>
         <div class="axis pad" id="h-as"></div>
         <div class="legend wrap"><b data-t="hist.ging_naar">▼ Ging naar</b><span><i class="sw c-bg-huis"></i><span data-t="node.huis">Huis</span></span><span><i class="sw c-bg-batin"></i><span data-t="node.batterij">Batterij</span></span><span><i class="sw c-bg-terug"></i><span data-t="node.terug">Terug</span></span></div>
+        <span class="kw-netladen" id="kw-netladen" hidden><i></i><span></span></span>
         <p class="note" id="h-tik" data-t="hist.tik">Tik op een staaf voor de details van dat moment.</p>
         <p class="note" id="h-laadnoot"></p>
       </div>
       </section>
       
       <p class="note center breed" id="h-dekking"></p>
-      <section class="card" id="ov-batterij" data-t-aria="ov.batterij" aria-label="Batterij vandaag">
+      <section class="card" id="ov-batterij" hidden data-t-aria="ov.batterij" aria-label="Batterij vandaag">
         <div class="row"><h2 data-t="ov.batterij">Batterij vandaag</h2><span class="note" data-t="ov.schaal">0–100%</span></div>
         <div class="row start"><div class="vloeibat" id="ob-vloei" aria-hidden="true"><i class="vb-vul"><svg class="vb-golf" viewBox="0 0 240 12" preserveAspectRatio="none"><polygon points="0,12 0,6.0 6,8.9 12,7.8 18,4.2 24,3.1 30,6.0 36,8.9 42,7.8 48,4.2 54,3.1 60,6.0 66,8.9 72,7.8 78,4.2 84,3.1 90,6.0 96,8.9 102,7.8 108,4.2 114,3.1 120,6.0 126,8.9 132,7.8 138,4.2 144,3.1 150,6.0 156,8.9 162,7.8 168,4.2 174,3.1 180,6.0 186,8.9 192,7.8 198,4.2 204,3.1 210,6.0 216,8.9 222,7.8 228,4.2 234,3.1 240,6.0 240,12"/></svg><svg class="vb-golf b" viewBox="0 0 240 12" preserveAspectRatio="none"><polygon points="0,12 0,6.0 6,8.9 12,7.8 18,4.2 24,3.1 30,6.0 36,8.9 42,7.8 48,4.2 54,3.1 60,6.0 66,8.9 72,7.8 78,4.2 84,3.1 90,6.0 96,8.9 102,7.8 108,4.2 114,3.1 120,6.0 126,8.9 132,7.8 138,4.2 144,3.1 150,6.0 156,8.9 162,7.8 168,4.2 174,3.1 180,6.0 186,8.9 192,7.8 198,4.2 204,3.1 210,6.0 216,8.9 222,7.8 228,4.2 234,3.1 240,6.0 240,12"/></svg><span></span><span></span><span></span><span></span><span></span></i></div><b class="bat-groot" id="ob-soc">–</b><span class="status" id="ob-status"></span></div>
         <div class="chart">
