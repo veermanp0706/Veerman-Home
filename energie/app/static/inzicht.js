@@ -1,6 +1,6 @@
 /* Tab Inzicht: deze week, batterijopbrengst, sluipverbruik, warmte en de Rekenhulpen (ontwerp 16 en 17). */
 
-let izBat = null, izSluip = null, izExtra = null, izWeek = null, izWarmte = null, izT = 0, ovPagina = null;
+let izHuis = null, izBat = null, izSluip = null, izExtra = null, izWeek = null, izWarmte = null, izT = 0, ovPagina = null;
 const izEuro0 = (v) => "€ " + fmtGetal(Math.round(Math.abs(v || 0)), 0);
 // met teken: − € 10 bij een negatief bedrag (izEuro0 laat het teken weg, voor bedragen die altijd positief bedoeld zijn)
 const izEuroT = (v, plus = false) => (Math.round(v || 0) < 0 ? "− " : plus && Math.round(v || 0) > 0 ? "+ " : "") + izEuro0(v);
@@ -10,8 +10,8 @@ const izDag = (iso) => new Date(iso + "T12:00:00").toLocaleDateString(locale(), 
 async function laadInzicht(vers = false) {
   if (!vers && izBat && Date.now() - izT < 10 * 60 * 1000) return;
   try {
-    [izBat, izSluip, izWeek, izWarmte] = await Promise.all([haal("api/inzicht/batterij"), haal("api/inzicht/sluip"),
-      haal("api/inzicht/week").catch(() => null), haal("api/inzicht/warmte").catch(() => null)]);
+    [izBat, izSluip, izWeek, izWarmte, izHuis] = await Promise.all([haal("api/inzicht/batterij"), haal("api/inzicht/sluip"),
+      haal("api/inzicht/week").catch(() => null), haal("api/inzicht/warmte").catch(() => null), haal("api/inzicht/huis").catch(() => null)]);
     izT = Date.now();
   } catch (e) { /* volgende keer */ }
   tekenInzicht();
@@ -56,6 +56,7 @@ function tekenInzicht() {
   if (tab === "inzicht") { telOp(ob); telOp(sl); }
   tekenWeek();
   tekenWarmteTegels();
+  tekenHuisTegel();
   if (ovPagina) tekenOvPagina();
 }
 
@@ -164,6 +165,7 @@ function tekenOvPagina() {
   else if (ovPagina === "rekenhulpen") el.innerHTML = rekenhulpenPagina(terug);
   else if (ovPagina === "airco") { if (!el.dataset.airco) aircoPagina(el); }
   else if (ovPagina === "extra") el.innerHTML = extraPagina();
+  else if (ovPagina === "huis") huisPagina(el);
   else if (ovPagina === "contract") {
     if (!vergelijking) { el.innerHTML = paginaKop(t("tab.inzicht"), t("c27.titel"), "") + `<p class="card leeg">${esc(t("w.laden"))}</p>`; laadVergelijking().then(() => { if (ovPagina === "contract") tekenOvPagina(); }); return; }
     el.innerHTML = contractHtml(vergelijking, t("tab.inzicht"));
@@ -303,6 +305,7 @@ function ovKlik(e) {
 $("scherm-inzicht").addEventListener("click", (e) => {
   if (e.target.closest("#ov-detail [data-a='sluit']")) { sluitOvPagina(); window.scrollTo(0, 0); return; }
   if (e.target.closest("#iz-stook")) { openStookjaar(); return; }
+  if (ovPagina === "huis" && huisKlik(e)) return;
   ovKlik(e);
 });
 $("scherm-inzicht").addEventListener("keydown", (e) => {
@@ -354,3 +357,164 @@ $("ov-record") && $("ov-record").addEventListener("click", (e) => {
 });
 laadRecord();
 setInterval(laadRecord, 3 * 3600 * 1000);
+
+
+/* ---------- Wat kost je huis echt? (ontwerp 22) ---------- */
+
+let hsData = null, hsPeriode = "maand", hsDatum = null, hsGekozen = null, hsBezig = false;
+const HS_KLEUR = { stroom: "var(--net)", warmte: "var(--warmte-kl)", vast: "var(--vast-kl)" };
+
+function tekenHuisTegel() {
+  const el = $("iz-huis"), h = izHuis;
+  if (!h || h.status !== "ok") { el.hidden = true; return; }
+  el.hidden = false;
+  const delen = [["stroom", h.stroom ? h.stroom.euro : 0], ["warmte", h.warmte ? h.warmte.euro : 0], ["vast", h.warmte ? h.warmte.vast : 0]];
+  const balk = delen.filter(([, v]) => v > 0).map(([k, v]) => `<i style="flex:${v.toFixed(2)};background:${HS_KLEUR[k]}"></i>`).join("");
+  let pil = "";
+  if (h.vorig_jaar) {
+    const v = h.totaal - h.vorig_jaar.totaal;
+    pil = `<span class="iz-pil${v > 0 ? " slecht" : ""}">${esc(t(v > 0 ? "hs.meer_dan" : "hs.minder_dan", { euro: izEuro0(v), wanneer: h.vorig_jaar.label }))}</span>`;
+  }
+  el.setAttribute("aria-label", t("hs.tegel_aria", { euro: euro(h.totaal, 2) }));
+  el.innerHTML = `<div class="row"><span class="iz-label">${esc(t(h.lopend ? "hs.tegel_label" : "hs.tegel_label_af", { periode: h.label.toLowerCase() }))}</span><span class="hs-pijl" aria-hidden="true">›</span></div>
+    <div class="row hs-tegel-rij"><b class="iz-groot"${izTel(h.totaal, 2, "€ ", "")}>${esc(euro(h.totaal, 2))}</b>${h.verwachting ? `<span class="iz-klein">${esc(t("hs.verwacht_kort", { euro: izEuro0(h.verwachting) }))}</span>` : ""}</div>
+    <div class="hs-stapel" aria-hidden="true">${balk}</div>${pil}`;
+  if (tab === "inzicht") telOp(el);
+}
+
+async function laadHuis() {
+  hsBezig = true;
+  try {
+    hsData = await haal(`api/inzicht/huis?periode=${hsPeriode}` + (hsDatum ? `&datum=${hsDatum}` : ""));
+  } catch (e) { hsData = { status: "fout" }; }
+  hsBezig = false;
+  if (ovPagina === "huis") huisPagina($("ov-detail"));
+}
+
+function huisKlik(e) {
+  const p = e.target.closest("[data-hs-periode]");
+  if (p) { hsPeriode = p.dataset.hsPeriode; hsDatum = null; hsGekozen = null; laadHuis(); huisPagina($("ov-detail")); return true; }
+  const n = e.target.closest("[data-hs-nav]");
+  if (n) { if (!n.disabled) { hsDatum = n.dataset.hsNav; hsGekozen = null; laadHuis(); } return true; }
+  const b = e.target.closest("[data-hs-i]");
+  if (b) { const i = +b.dataset.hsI; hsGekozen = hsGekozen === i ? null : i; huisPagina($("ov-detail")); return true; }
+  if (hsGekozen != null && e.target.closest(".hs-grafiek")) { hsGekozen = null; huisPagina($("ov-detail")); return true; }
+  return false;
+}
+
+function huisPagina(el) {
+  const kop = paginaKop(t("tab.inzicht"), t("hs.titel"), t("hs.sub"));
+  const seg = `<div class="segment klein hs-seg" role="group" aria-label="${esc(t("hist.periodekiezen"))}">
+      <button type="button" data-hs-periode="maand" aria-pressed="${hsPeriode === "maand"}">${esc(t("hist.maand"))}</button>
+      <button type="button" data-hs-periode="jaar" aria-pressed="${hsPeriode === "jaar"}">${esc(t("hist.jaar"))}</button></div>`;
+  const h = hsData;
+  if (!h || (h.periode !== hsPeriode) || hsBezig && !h) {
+    if (!hsBezig) laadHuis();
+    el.innerHTML = kop + seg + `<p class="card leeg">${esc(t("w.laden"))}</p>`;
+    return;
+  }
+  const pijl = (d, kant) => `<button type="button" class="rond" data-hs-nav="${d || ""}" ${d ? "" : "disabled"} aria-label="${esc(t(kant === "l" ? "hist.vorige" : "hist.volgende"))}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${kant === "l" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg></button>`;
+  const nav = `<div class="row hs-nav">${pijl(h.vorige, "l")}<span class="periode-titel">${esc(h.label)}</span>${pijl(h.volgende, "r")}</div>`;
+  if (h.status !== "ok") {
+    el.innerHTML = kop + seg + nav + `<p class="card leeg">${esc(t("hs.geen"))}</p>`;
+    return;
+  }
+  el.innerHTML = kop + seg + nav + hsHeld(h) + hsGrafiekKaart(h) + hsInzit(h) + hsKamers(h) + `<p class="note pad">${esc(t("hs.voet"))}</p>`;
+}
+
+function hsHeld(h) {
+  const st = h.stroom, w = h.warmte;
+  const delen = [["stroom", st ? st.euro : 0], ["warmte", w ? w.euro : 0], ["vast", w ? w.vast : 0]];
+  const balk = delen.filter(([, v]) => v > 0).map(([k, v]) => `<i style="flex:${v.toFixed(2)};background:${HS_KLEUR[k]}"></i>`).join("");
+  const rij = (k, naam, sub, v) => `<div class="hs-rij"><i class="sw" style="background:${HS_KLEUR[k]}"></i><span>${esc(naam)}<small>${esc(sub)}</small></span><b>${esc(euro(v, 2))}</b></div>`;
+  let pil = "";
+  if (h.vorig_jaar) {
+    const v = h.totaal - h.vorig_jaar.totaal;
+    pil = `<span class="iz-pil${v > 0 ? " slecht" : ""}">${v > 0 ? "↑" : "↓"} ${esc(t(v > 0 ? "hs.meer_dan" : "hs.minder_dan", { euro: izEuro0(v), wanneer: h.vorig_jaar.label }))}</span>`;
+  }
+  return `<section class="card hs-held">
+    <span class="ac-label">${esc(t(h.lopend ? (h.periode === "maand" ? "hs.kostte_maand" : "hs.kostte_jaar") : "hs.kostte_af", { periode: h.label.toLowerCase() }))}</span>
+    <div class="row hs-held-rij"><b class="ac-groot">${esc(euro(h.totaal, 2))}</b>${h.verwachting ? `<span class="hs-verwacht">${esc(t(h.periode === "maand" ? "hs.hele_maand" : "hs.hele_jaar"))}<b>≈ ${esc(izEuro0(h.verwachting))}</b></span>` : ""}</div>
+    <div class="hs-stapel groot" aria-hidden="true">${balk}</div>
+    ${st ? rij("stroom", t("tab.stroom"), t("hs.van_net", { kwh: fmtGetal(st.net_kwh, 1) }), st.euro) : ""}
+    ${w ? rij("warmte", t("iz.warmte"), fmtGetal(w.gj, 3) + " GJ", w.euro) : ""}
+    ${w ? rij("vast", t("hs.vastrecht"), t("hs.n_dagen", { n: w.dagen }), w.vast) : ""}
+    ${pil}</section>`;
+}
+
+function hsGrafiekKaart(h) {
+  const st = h.staven || [];
+  const W = 340, H = 210, X0 = AS_L - 8, X1 = W - AS_R, Y0 = 22, Y1 = H - 22;
+  const som = (s) => (s.stroom || 0) + (s.warmte || 0) + (s.vast || 0);
+  const a = netteTicks(0, Math.max(1, ...st.map(som)) * 1.08, 3);
+  const temps = st.map((s) => s.temp).filter((v) => v != null);
+  const b = netteTicks(Math.min(0, ...temps) - 1, Math.max(10, ...temps) + 1, 3);
+  const n = st.length, bw = (X1 - X0) / n;
+  const g = [`<svg viewBox="0 0 ${W} ${H}" class="hs-grafiek" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(t(h.periode === "maand" ? "hs.per_dag" : "hs.per_maand"))}">`];
+  yAs(g, { ...a, y0: Y0, y1: Y1, x0: X0, x1: X1, fmt: (v) => fmtGetal(v, 0) });
+  if (temps.length) yAs(g, { ...b, y0: Y0, y1: Y1, x0: X0, x1: X1, kant: "r", fmt: (v) => fmtGetal(v, 0) });
+  g.push(`<text x="0" y="9" class="as-eenheid">€</text>${temps.length ? `<text x="${W}" y="9" class="as-eenheid hs-buiten-t" text-anchor="end">°C</text>` : ""}`);
+  st.forEach((s, i) => {
+    const x = X0 + i * bw;
+    const dim = hsGekozen != null && hsGekozen !== i ? " dim" : "";
+    let y = Y1;
+    for (const k of ["vast", "warmte", "stroom"]) {
+      const v = s[k] || 0;
+      if (v <= 0) continue;
+      const hh = (v - a.lo) / (a.hi - a.lo) * (Y1 - Y0);
+      y -= hh;
+      g.push(`<rect x="${(x + bw * 0.14).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw * 0.72).toFixed(1)}" height="${Math.max(0.5, hh).toFixed(1)}" rx="1.2" class="hs-staaf${dim}" style="fill:${HS_KLEUR[k]}"/>`);
+    }
+    const toon = n <= 12 || i === 0 || (i + 1) % 7 === 1 || i === n - 1;
+    if (toon) g.push(`<text x="${(x + bw / 2).toFixed(1)}" y="${H - 6}" class="vs-schaal" text-anchor="middle">${esc(s.label)}</text>`);
+    if (!s.toekomst) g.push(`<rect x="${x.toFixed(1)}" y="${Y0}" width="${bw.toFixed(1)}" height="${Y1 - Y0}" class="hs-raak" data-hs-i="${i}"/>`);
+  });
+  if (hsGekozen != null && st[hsGekozen]) g.push(`<rect x="${(X0 + hsGekozen * bw).toFixed(1)}" y="${Y0 - 4}" width="${bw.toFixed(1)}" height="${Y1 - Y0 + 8}" rx="3" class="hs-sel"/>`);
+  const pts = st.map((s, i) => (s.temp == null ? null : `${(X0 + i * bw + bw / 2).toFixed(1)},${(Y1 - (s.temp - b.lo) / (b.hi - b.lo) * (Y1 - Y0)).toFixed(1)}`));
+  let pad = "", seg = [];
+  for (const p of pts.concat([null])) { if (p) seg.push(p); else { if (seg.length > 1) pad += `<polyline points="${seg.join(" ")}" class="hs-temp-halo"/><polyline points="${seg.join(" ")}" class="hs-temp"/>`; seg = []; } }
+  g.push(pad + "</svg>");
+  let detail = "";
+  const s = hsGekozen != null ? st[hsGekozen] : null;
+  if (s) {
+    const titel = h.periode === "maand" ? new Date(s.datum + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }) : new Date(s.datum + "T12:00:00").toLocaleDateString(locale(), { month: "long", year: "numeric" });
+    const r = (k, naam, v, sub = "") => (v == null ? "" : `<div><i class="sw" style="background:${HS_KLEUR[k]}"></i><span>${esc(naam)}${sub ? ` <small>${esc(sub)}</small>` : ""}</span><b>${esc(euro(v, 2))}</b></div>`);
+    detail = `<div class="detail-paneel hs-detail"><div class="row"><b>${esc(titel)}</b><span class="note">${esc(euro(som(s), 2))}${s.temp != null ? " · " + esc(fmtGetal(s.temp, 1)) + " °C" : ""}</span></div>
+      <div class="hs-dr">${r("stroom", t("tab.stroom"), s.stroom)}${r("warmte", t("iz.warmte"), s.warmte, s.gj != null ? fmtGetal(s.gj, 3) + " GJ" : "")}${r("vast", t("hs.vastrecht"), s.vast)}</div></div>`;
+  }
+  const heeftW = st.some((x) => x.warmte), heeftV = st.some((x) => x.vast);
+  return `<section class="card"><div class="row"><h2>${esc(t(h.periode === "maand" ? "hs.per_dag" : "hs.per_maand"))}</h2></div>
+    ${detail}
+    <div class="legend wrap"><span><i class="sw" style="background:${HS_KLEUR.stroom}"></i><span>${esc(t("tab.stroom"))}</span></span>
+      ${heeftW ? `<span><i class="sw" style="background:${HS_KLEUR.warmte}"></i><span>${esc(t("iz.warmte"))}</span></span>` : ""}
+      ${heeftV ? `<span><i class="sw" style="background:${HS_KLEUR.vast}"></i><span>${esc(t("hs.vastrecht"))}</span></span>` : ""}
+      ${temps.length ? `<span><i class="lijn-sw" style="background:var(--buiten-kl)"></i><span>${esc(t("hs.buiten"))}</span></span>` : ""}</div>
+    ${g.join("")}
+    <p class="note">${esc(t(hsGekozen != null ? "hs.tik_terug" : "hs.tik"))}</p></section>`;
+}
+
+function hsInzit(h) {
+  const z = h.inzit || {};
+  const teg = (ic, kl, titel, tekst, waarde, sub, schat = false, wkl = "") => `<div class="hs-teg"><span class="hs-ic ${kl}" aria-hidden="true">${ic}</span>
+    <span class="hs-teg-tekst"><b>${esc(titel)}${schat ? `<span class="hs-schat">${esc(t("hs.schatting"))}</span>` : ""}</b><small>${esc(tekst)}</small></span>
+    <span class="hs-w ${wkl}">${esc(waarde)}<small>${esc(sub)}</small></span></div>`;
+  const delen = [];
+  if (z.altijd_aan) delen.push(teg("🔌", "net", t("hs.altijd"), t("hs.altijd_tekst", { w: z.altijd_aan.w }), izEuro0(z.altijd_aan.euro_maand), t("hs.per_maand_kort")));
+  if (z.graad_warmer) delen.push(teg("🌡️", "warm", t("hs.graad_warmer"), t("hs.graad_warmer_tekst", { pct: z.graad_warmer.pct }), "+ " + izEuro0(z.graad_warmer.euro_maand), t("hs.per_maand_kort"), true));
+  if (z.graad_buiten) delen.push(teg("❄️", "koud", t("hs.graad_buiten"), t("hs.graad_buiten_tekst", { gj: fmtGetal(z.graad_buiten.gj_dag, 3) }), "+ " + euro(z.graad_buiten.euro_dag, 2), t("hs.per_dag_kort")));
+  if (z.zon_bat && z.zon_bat.bespaard > 0.5) delen.push(teg("☀️", "bat", t("hs.zon_bat"), t("hs.zon_bat_tekst", { euro: euro(z.zon_bat.zonder, 2) }), "− " + izEuro0(z.zon_bat.bespaard), t("hs.bespaard"), false, "c-bat"));
+  if (!delen.length) return "";
+  return `<section class="card"><h2>${esc(t("hs.waar"))}</h2><div class="hs-tegels">${delen.join("")}</div></section>`;
+}
+
+function hsKamers(h) {
+  const k = h.kamers;
+  if (!k) return "";
+  const sinds = k.sinds ? new Date(k.sinds + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "long" }) : "";
+  if (!k.lijst.length) return `<section class="card"><div class="row"><h2>${esc(t("hs.kamers"))}</h2></div><p class="note">${esc(t("hs.kamers_leeg", { datum: sinds }))}</p></section>`;
+  const max = Math.max(...k.lijst.map((x) => x.pct), 1);
+  const rijen = k.lijst.map((x) => `<div class="hs-kamer"><span>${esc(kortNaam(x.naam))}</span><span class="bar"><i style="width:${(x.pct / max * 100).toFixed(0)}%"></i></span><b>${x.pct}%</b></div>`).join("");
+  const top = k.lijst[0];
+  const noot = t("hs.kamers_noot") + (top && top.euro != null ? " " + t("hs.kamers_top", { naam: kortNaam(top.naam), euro: izEuro0(top.euro) }) : "") + (k.deels ? " " + t("hs.kamers_sinds", { datum: sinds }) : "");
+  return `<section class="card"><div class="row"><h2>${esc(t("hs.kamers"))}</h2><span class="kaart-rechts">${esc(t("hs.stooktijd"))}</span></div>${rijen}<p class="note">${esc(noot)}</p></section>`;
+}

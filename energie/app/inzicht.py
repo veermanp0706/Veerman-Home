@@ -12,6 +12,9 @@ CACHE = 3600
 
 
 class Inzicht:
+    def huis(self, periode="maand", datum=None):
+        return self._bewaard(f"huis:{periode}:{datum}", lambda: huis(self.app, periode, datum), 600)
+
     def __init__(self, app):
         self.app = app
         self.lock = threading.Lock()
@@ -311,3 +314,183 @@ class Inzicht:
         if len(eerder) >= 60 and g["cost"] < min(x["cost"] for x in eerder.values()):
             return {"status": "ok", "soort": "goedkoop", "datum": gisteren.isoformat(), "euro": round(g["cost"], 2)}
         return {"status": "geen"}
+
+
+# --- 6. Wat kost je huis echt? (ontwerp 22) ------------------------------------------------------
+
+def _maand_plus(d, n):
+    m = d.month - 1 + n
+    return dt.date(d.year + m // 12, m % 12 + 1, 1)
+
+
+GRAAD_WARMER = 0.06   # vuistregel: 1 graad warmer stoken is ongeveer 6% meer warmte
+
+
+class _Huis:
+    """Rekent het totaal van stroom, warmte en vastrecht uit voor een maand of een jaar."""
+
+    def __init__(self, app):
+        self.app = app
+
+    def _stroom(self, van, tot):
+        """Per dag: kosten, kWh van het net, verbruik, en wat stroom had gekost zonder zon en batterij."""
+        app = self.app
+        det = history.collect(app.store, app.tariffs, van, tot)
+        prijzen = app.store.prices(history.epoch(van), history.epoch(tot))
+        per = {}
+        for ts, e in det.items():
+            d = dt.datetime.fromtimestamp(ts, TZ).date()
+            x = per.setdefault(d, {"euro": 0.0, "net": 0.0, "load": 0.0, "zonder": 0.0, "min": 0})
+            x["min"] += e.get("minutes", 0)
+            x["net"] += e.get("import", 0.0)
+            x["load"] += e.get("load", 0.0)
+            if e.get("has_price"):
+                x["euro"] += e.get("cost", 0.0)
+                p = app.tariffs.import_price(prijzen[ts]) if ts in prijzen else None
+                if p is not None:
+                    x["zonder"] += e.get("load", 0.0) * p + app.tariffs.vast_uur()
+        return per
+
+    def _warmte(self, van, tot, vandaag):
+        w = getattr(self.app, "warmte", None)
+        if not w or getattr(w, "db", None) is None or not (w.ingesteld() or w.demo):
+            return None
+        per = w._per_dag(van, tot)
+        uit = {}
+        d = van
+        while d < tot and d <= vandaag:
+            gj, temp = per.get(d, (None, None))
+            t = w.tarief_op(d)
+            uit[d] = {"gj": gj, "euro": (gj or 0) * t["prijs_gj"], "vast": t["vast_dag"], "temp": temp}
+            d += dt.timedelta(days=1)
+        return uit
+
+    def totaal(self, van, tot, vandaag, tot_nu=None):
+        """Totaal over [van, tot); tot_nu beperkt tot een moment (voor een eerlijke vergelijking met vorig jaar)."""
+        eind = min(tot, tot_nu or tot)
+        st = self._stroom(van, eind)
+        wm = self._warmte(van, eind, vandaag)
+        return st, wm
+
+
+def huis(app, periode="maand", datum=None):
+    vandaag = dt.datetime.now(TZ).date()
+    try:
+        d = dt.date.fromisoformat(datum) if datum else vandaag
+    except ValueError:
+        d = vandaag
+    if periode not in ("maand", "jaar"):
+        periode = "maand"
+    if periode == "maand":
+        van = d.replace(day=1)
+        tot = _maand_plus(van, 1)
+        vorige, volgende = _maand_plus(van, -1), _maand_plus(van, 1)
+        vorig_jaar = van.replace(year=van.year - 1)
+        label = f"{history.MAANDEN_LANG[van.month - 1].capitalize()} {van.year}"
+    else:
+        van = dt.date(d.year, 1, 1)
+        tot = dt.date(d.year + 1, 1, 1)
+        vorige, volgende = dt.date(d.year - 1, 1, 1), dt.date(d.year + 1, 1, 1)
+        vorig_jaar = vorige
+        label = str(d.year)
+    lopend = van <= vandaag < tot
+    h = _Huis(app)
+    morgen = vandaag + dt.timedelta(days=1)
+    st, wm = h.totaal(van, tot, vandaag, morgen if lopend else None)
+
+    # staven: per dag (maand) of per maand (jaar)
+    staven = []
+    if periode == "maand":
+        dag = van
+        while dag < tot:
+            s = st.get(dag)
+            w = (wm or {}).get(dag)
+            staven.append({"label": str(dag.day), "datum": dag.isoformat(), "toekomst": dag > vandaag,
+                           "stroom": round(s["euro"], 2) if s else None,
+                           "warmte": round(w["euro"], 2) if w and w["gj"] is not None else None,
+                           "vast": round(w["vast"], 2) if w else None,
+                           "gj": w["gj"] if w else None, "temp": w["temp"] if w else None})
+            dag += dt.timedelta(days=1)
+    else:
+        for m in range(12):
+            mv, mt = dt.date(van.year, m + 1, 1), _maand_plus(dt.date(van.year, m + 1, 1), 1)
+            ss = [x for k, x in st.items() if mv <= k < mt]
+            ww = [x for k, x in (wm or {}).items() if mv <= k < mt]
+            temps = [x["temp"] for x in ww if x["temp"] is not None]
+            staven.append({"label": history.MAANDEN_LANG[m][:3], "datum": mv.isoformat(), "toekomst": mv > vandaag,
+                           "stroom": round(sum(x["euro"] for x in ss), 2) if ss else None,
+                           "warmte": round(sum(x["euro"] for x in ww if x["gj"] is not None), 2) if any(x["gj"] is not None for x in ww) else None,
+                           "vast": round(sum(x["vast"] for x in ww), 2) if ww else None,
+                           "gj": round(sum(x["gj"] or 0 for x in ww), 3) if ww else None,
+                           "temp": round(sum(temps) / len(temps), 1) if temps else None})
+
+    stroom = {"euro": round(sum(x["euro"] for x in st.values()), 2), "net_kwh": round(sum(x["net"] for x in st.values()), 1),
+              "verbruik_kwh": round(sum(x["load"] for x in st.values()), 1)} if st else None
+    warmte = None
+    if wm and any(x["gj"] is not None for x in wm.values()):
+        warmte = {"euro": round(sum(x["euro"] for x in wm.values()), 2), "gj": round(sum(x["gj"] or 0 for x in wm.values()), 3),
+                  "vast": round(sum(x["vast"] for x in wm.values()), 2), "dagen": len(wm)}
+    if not stroom and not warmte:
+        return {"status": "geen_data", "periode": periode, "datum": van.isoformat(), "label": label,
+                "vorige": vorige.isoformat(), "volgende": volgende.isoformat() if volgende <= vandaag else None}
+    totaal = (stroom["euro"] if stroom else 0) + (warmte["euro"] + warmte["vast"] if warmte else 0)
+    uit = {"status": "ok", "periode": periode, "datum": van.isoformat(), "label": label, "lopend": lopend,
+           "vorige": vorige.isoformat(), "volgende": volgende.isoformat() if volgende <= vandaag else None,
+           "totaal": round(totaal, 2), "stroom": stroom, "warmte": warmte, "staven": staven}
+
+    # verwachting voor de hele periode (bij een lopende periode, naar rato van de verstreken dagen)
+    dagen_tot = (tot - van).days
+    verstreken = (vandaag - van).days + dt.datetime.now(TZ).hour / 24
+    if lopend and verstreken >= 3:
+        uit["verwachting"] = round(totaal / verstreken * dagen_tot)
+
+    # vergelijken met dezelfde periode vorig jaar (tot dezelfde dag als de periode nog loopt)
+    vj_tot = _maand_plus(vorig_jaar, 1) if periode == "maand" else dt.date(vorig_jaar.year + 1, 1, 1)
+    grens = None
+    if lopend:
+        try:
+            grens = vandaag.replace(year=vandaag.year - 1) + dt.timedelta(days=1)
+        except ValueError:
+            grens = vandaag - dt.timedelta(days=365)
+    vst, vwm = h.totaal(vorig_jaar, vj_tot, vandaag, grens)
+    stroom_ok = bool(vst) and sum(x["min"] for x in vst.values()) >= 0.8 * 1440 * len(vst)
+    warmte_ok = (warmte is None) or (vwm and any(x["gj"] is not None for x in vwm.values()))
+    if vst and stroom_ok and warmte_ok and len(vst) >= 0.8 * ((min(vj_tot, grens) if grens else vj_tot) - vorig_jaar).days:
+        v = sum(x["euro"] for x in vst.values())
+        if warmte is not None and vwm:
+            v += sum(x["euro"] + x["vast"] for x in vwm.values())
+        uit["vorig_jaar"] = {"totaal": round(v, 2), "label": history.MAANDEN_LANG[vorig_jaar.month - 1] + f" {vorig_jaar.year}" if periode == "maand" else str(vorig_jaar.year)}
+
+    # waar zit het in
+    dagen_data = max(1, len(st) if st else (warmte["dagen"] if warmte else 1))
+    per_maand = 30.4 / dagen_data
+    inzit = {}
+    sl = app.inzicht.sluip() if getattr(app, "inzicht", None) else {}
+    if sl.get("status") == "ok":
+        inzit["altijd_aan"] = {"w": sl["w"], "euro_maand": round(sl["euro_dag"] * 30.4, 2)}
+    if warmte and warmte["euro"] > 0:
+        inzit["graad_warmer"] = {"euro_maand": round(warmte["euro"] * per_maand * GRAAD_WARMER, 2), "pct": round(GRAAD_WARMER * 100)}
+        w = app.warmte
+        reg = w._regressie(periode, van if periode == "maand" else min(vandaag, tot - dt.timedelta(days=1)), [], vandaag)
+        if reg and not reg.get("te_weinig") and reg.get("per_graad", 0) > 0:
+            prijs = w.tarief_op(min(vandaag, tot - dt.timedelta(days=1)))["prijs_gj"]
+            per_graad = reg["per_graad"] if reg.get("eenheid") == "dag" else reg["per_graad"] * 24
+            inzit["graad_buiten"] = {"gj_dag": round(per_graad, 3), "euro_dag": round(per_graad * prijs, 2)}
+    if st:
+        zonder = sum(x["zonder"] for x in st.values())
+        if zonder > 0:
+            inzit["zon_bat"] = {"zonder": round(zonder, 2), "bespaard": round(zonder - stroom["euro"], 2)}
+    uit["inzit"] = inzit
+
+    # verwarming per kamer: de stooktijd, en de warmte naar rato daarvan
+    sk = getattr(app, "stooktijd", None)
+    if sk:
+        per, sinds = sk.periode(van, tot)
+        som = sum(per.values())
+        if som >= 3600:
+            kamers = sorted(({"naam": k, "pct": round(s / som * 100), "uren": round(s / 3600, 1),
+                              "euro": round(warmte["euro"] * s / som, 2) if warmte else None} for k, s in per.items()), key=lambda x: -x["pct"])
+            uit["kamers"] = {"lijst": kamers, "sinds": sinds, "deels": bool(sinds and sinds > van.isoformat())}
+        else:
+            uit["kamers"] = {"lijst": [], "sinds": sinds or vandaag.isoformat(), "deels": True}
+    return uit

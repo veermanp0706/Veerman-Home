@@ -19,6 +19,7 @@ import diagnose
 import advisor
 import ha_import
 import notify
+import kamers
 import panels
 import history
 import home
@@ -33,7 +34,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.20.2"
+VERSION = "1.21.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -256,6 +257,8 @@ class App:
         self.warmte = warmte.Warmte(self, DATA_DIR, VERSION, demo=self.demo)
         self.airco = airco.Airco(self, DATA_DIR)
         self.inzicht = inzicht.Inzicht(self)
+        # Stooktijd per kamer (voor de verdeling van de warmte over de kamers)
+        self.stooktijd = kamers.Stooktijd(self, DATA_DIR, demo=self.demo) if self.home else None
         # Weersverwachting: Open-Meteo (7 dagen per uur) en de neerslagradar van Buienradar
         self.weer = weer.Weer(self, demo=self.demo)
 
@@ -268,6 +271,8 @@ class App:
         if self.p1:
             self.p1.start()
         threading.Thread(target=self._samenvatten, daemon=True, name="samenvatten").start()
+        if self.stooktijd:
+            self.stooktijd.start()
         if self.panels:
             self.panels.start()
         if self.notifier.token:
@@ -503,6 +508,8 @@ def make_handler(app):
                     return self._json(app.inzicht.record())
                 if path == "/api/inzicht/week":
                     return self._json(app.inzicht.deze_week())
+                if path == "/api/inzicht/huis":
+                    return self._json(app.inzicht.huis((q.get("periode") or ["maand"])[0], (q.get("datum") or [None])[0]))
                 if path == "/api/inzicht/warmte":
                     return self._json(app.inzicht.warmte())
                 if path == "/api/rekenhulp/batterij":

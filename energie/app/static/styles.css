@@ -1824,3 +1824,53 @@ button.pruit { cursor: pointer; }
   transition: height 1.2s cubic-bezier(.4,0,.2,1); }
 .nacht .pruit .koord { filter: brightness(2.2); }
 @media (prefers-reduced-motion: reduce) { .pruit .koord { transition: none; } }
+
+/* 1.21.0 · Wat kost je huis (ontwerp 22) */
+:root { --warmte-kl: #D2553A; --vast-kl: #B9A797; --buiten-kl: #4F86C9; }
+:root[data-theme="dark"] { --vast-kl: #8C7B6D; --buiten-kl: #7FAAE0; }
+.iz-huis { display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+.iz-huis .iz-groot { font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.iz-huis:focus-visible { outline: 2px solid var(--oranje); outline-offset: 2px; }
+.hs-tegel-rij { align-items: baseline; }
+.hs-pijl { font-size: 22px; color: var(--stil); line-height: 1; }
+.hs-stapel { display: flex; gap: 2px; height: 10px; border-radius: 5px; overflow: hidden; }
+.hs-stapel.groot { height: 14px; border-radius: 7px; margin: 4px 0 6px; }
+.hs-stapel i { display: block; min-width: 3px; }
+.hs-seg { max-width: 260px; margin: 0 auto 10px; }
+.hs-nav { margin-bottom: 12px; }
+.hs-nav .rond[disabled] { opacity: .35; }
+.hs-held { display: flex; flex-direction: column; gap: 2px; }
+.hs-held-rij { align-items: flex-end; }
+.hs-verwacht { text-align: right; font-size: 12.5px; color: var(--stil); }
+.hs-verwacht b { display: block; font-size: 16px; color: var(--inkt); font-variant-numeric: tabular-nums; }
+.hs-rij { display: flex; align-items: center; gap: 8px; padding: 6px 0; font-size: 14px; }
+.hs-rij span { flex: 1; min-width: 0; } .hs-rij small { margin-left: 6px; font-size: 12px; color: var(--stil); }
+.hs-rij b { font-variant-numeric: tabular-nums; }
+.hs-held .iz-pil { margin-top: 8px; }
+.hs-grafiek { cursor: pointer; margin-top: 6px; }
+.hs-grafiek .hs-raak { fill: transparent; }
+.hs-grafiek .hs-staaf.dim { opacity: .3; }
+.hs-grafiek .hs-sel { fill: none; stroke: var(--oranje); stroke-width: 1.5; }
+.hs-grafiek .hs-temp { fill: none; stroke: var(--buiten-kl); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.hs-grafiek .hs-temp-halo { fill: none; stroke: var(--grond); stroke-width: 4.5; stroke-linejoin: round; opacity: .9; pointer-events: none; }
+.hs-grafiek .as-tekst.rechts, .hs-buiten-t { fill: var(--buiten-kl); font-weight: 700; }
+.hs-detail { margin: 6px 0 8px; }
+.hs-tegels { display: grid; gap: 10px; margin-top: 8px; }
+
+.hs-teg { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px; border-radius: 18px; background: rgba(127,127,127,.06); border: 1px solid var(--lijn); }
+.hs-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 19px; }
+.hs-ic.net { background: rgba(224,69,123,.12); } .hs-ic.warm { background: rgba(210,85,58,.12); } .hs-ic.koud { background: rgba(79,134,201,.14); } .hs-ic.bat { background: rgba(24,148,107,.12); }
+.hs-teg-tekst b { display: block; font-size: 14px; } .hs-teg-tekst small { display: block; font-size: 12px; color: var(--stil); line-height: 1.4; margin-top: 2px; }
+.hs-w { text-align: right; font-size: 18px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.hs-w small { display: block; font-size: 11px; font-weight: 600; color: var(--stil); }
+.hs-schat { margin-left: 6px; padding: 2px 7px; border-radius: 999px; background: rgba(232,162,0,.18); color: var(--zon-tekst); font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; vertical-align: 2px; }
+.hs-kamer { display: grid; grid-template-columns: minmax(0, 120px) 1fr 40px; align-items: center; gap: 10px; padding: 5px 0; font-size: 13.5px; }
+.hs-kamer span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hs-kamer .bar { height: 10px; border-radius: 5px; background: rgba(210,85,58,.13); overflow: hidden; }
+.hs-kamer .bar i { display: block; height: 100%; border-radius: 5px; background: var(--warmte-kl); }
+.hs-kamer b { text-align: right; font-variant-numeric: tabular-nums; }
+.hs-detail { display: block; }
+.hs-detail .row { margin-bottom: 6px; }
+.hs-dr > div { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13.5px; }
+.hs-dr > div span { flex: 1; min-width: 0; } .hs-dr small { color: var(--stil); font-size: 12px; }
+.hs-dr b { font-variant-numeric: tabular-nums; }

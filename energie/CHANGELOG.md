@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.21.0
+
+- **Wat kost je huis:** bovenaan Inzicht staat nu wat je huis deze maand tot nu kostte: stroom, warmte en het vastrecht van SVP bij elkaar, met een balk die laat zien hoe het verdeeld is. Tik erop voor de hele pagina.
+- **Maand en jaar:** op de pagina blader je per maand of per jaar, met een verwachting voor de hele periode en een vergelijking met dezelfde periode vorig jaar (als er van toen genoeg gegevens zijn).
+- **Per dag of per maand:** gestapelde staven in euro’s met de buitentemperatuur als lijn (as rechts in °C). Tik op een staaf voor de bedragen van die dag.
+- **Waar zit het in:** altijd aan (je laagste nachtverbruik in euro’s per maand), een graad warmer stoken (schatting: ±6% meer warmte), een graad kouder buiten (uit je eigen SVP-metingen) en wat zon en batterij bespaarden.
+- **Verwarming per kamer:** de app houdt nu elke minuut bij welke Tado-kamers stoken en verdeelt de warmte naar rato van die stooktijd. Dat begint vanaf deze versie, dus de eerste dag is dit deel nog leeg.
+
 ## 1.20.2
 
 - **Batterijlijn begint op de x-as:** in “Energie per kwartier” ligt een lege batterij (0%) nu op de x-as en een volle (100%) bovenaan. De as rechts loopt van 0 tot 100% langs de bovenste helft. Zo lijkt de batterij niet meer leeg op 50%.
