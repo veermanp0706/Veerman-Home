@@ -421,7 +421,7 @@ function tekenLading(d, el, W, H, bw) {
   nu.hidden = true;
   zetKwBat();
   if (!metLijn) return;
-  const pts = ladingPunten(d).map(([p, v]) => [p * bw, H - (v / 100) * H, v]);
+  const pts = ladingPunten(d).map(([p, v]) => [p * bw, (H / 2) * (1 - v / 100), v]);  // 0% ligt op de x-as
   const pad = "M" + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join(" L");
   el.appendChild(svg("path", { d: pad, class: "soc-halo" }));
   el.appendChild(svg("path", { d: pad, class: "soc-lijn2" }));
@@ -431,7 +431,7 @@ function tekenLading(d, el, W, H, bw) {
     nu.style.left = (x / W * 100) + "%";
     nu.style.top = (y / H * 100) + "%";
     nu.lastElementChild.textContent = Math.round(v) + "%";
-    nu.classList.toggle("onder", y < H * 0.2);
+    nu.classList.toggle("onder", y < H * 0.12);
     nu.hidden = false;
   }
 }
@@ -444,6 +444,7 @@ function zetKwBat() {
   const v = laatsteVermogen;
   const tonen = !!(histData && histData.periode === "dag" && histData.lopend && v && v.laadtoestand != null);
   chip.hidden = !tonen;
+  $("kw-eenheid").hidden = tonen || !$("hy-r").hidden;
   if (!tonen) return;
   const soc = Math.max(0, Math.min(100, v.laadtoestand));
   $("kw-bat-vul").style.height = soc + "%";
@@ -474,7 +475,7 @@ function batRij(i) {
   if (van == null || tot == null || mid == null) return "";
   const n = histData.reeks.length;
   sel.style.left = ((i + 0.5) / n * 100) + "%";
-  sel.style.top = (100 - mid) + "%";
+  sel.style.top = (50 - mid / 2) + "%";
   sel.hidden = false;
   $("kw-nu").classList.add("weg");
   return `<div class="kw-batrij"><span class="mbat" aria-hidden="true"><i style="height:${tot}%"></i></span><span>${esc(t("kw.detail_bat", { van: Math.round(van), tot: Math.round(tot) }))}</span><span class="bar" aria-hidden="true"><i style="width:${tot}%"></i></span></div>`;

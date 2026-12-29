@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.20.2
+
+- **Batterijlijn begint op de x-as:** in “Energie per kwartier” ligt een lege batterij (0%) nu op de x-as en een volle (100%) bovenaan. De as rechts loopt van 0 tot 100% langs de bovenste helft. Zo lijkt de batterij niet meer leeg op 50%.
+
 ## 1.20.1
 
 - **Koordjes in de schuifpui:** elke Duette hangt nu aan drie koordjes, zoals in het echt. Je ziet ze tussen de kast en de bovenste rail; ze bewegen mee als je de rail verschuift. Op Verwarming, Zonwering en de detailpagina.
