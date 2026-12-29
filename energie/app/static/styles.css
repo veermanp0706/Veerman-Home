@@ -1814,3 +1814,13 @@ button.pruit { cursor: pointer; }
 .kw-nu.onder b { top: auto; bottom: 7px; }
 .kw-nu.weg b { display: none; }
 #h-as.as-lr { padding-left: 42px; padding-right: 36px; }
+
+/* 1.20.1 · drie koordjes per Duette: zichtbaar tussen de kast en de bovenste rail, daaronder achter de stof */
+.pruit .koord { left: 2px; right: 2px; top: 0; z-index: 1; pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(15% - .6px), rgba(70,55,42,.75) calc(15% - .6px), rgba(70,55,42,.75) calc(15% + .6px), transparent calc(15% + .6px)),
+    linear-gradient(90deg, transparent calc(50% - .6px), rgba(70,55,42,.75) calc(50% - .6px), rgba(70,55,42,.75) calc(50% + .6px), transparent calc(50% + .6px)),
+    linear-gradient(90deg, transparent calc(85% - .6px), rgba(70,55,42,.75) calc(85% - .6px), rgba(70,55,42,.75) calc(85% + .6px), transparent calc(85% + .6px));
+  transition: height 1.2s cubic-bezier(.4,0,.2,1); }
+.nacht .pruit .koord { filter: brightness(2.2); }
+@media (prefers-reduced-motion: reduce) { .pruit .koord { transition: none; } }

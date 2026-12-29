@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.20.1
+
+- **Koordjes in de schuifpui:** elke Duette hangt nu aan drie koordjes, zoals in het echt. Je ziet ze tussen de kast en de bovenste rail; ze bewegen mee als je de rail verschuift. Op Verwarming, Zonwering en de detailpagina.
+
 ## 1.20.0
 
 - **Batterij in de kwartiergrafiek:** de lading van de batterij loopt nu als groene lijn door “Energie per kwartier”, met een eigen as rechts (0–100%). Links blijft de as in kWh. Bij vandaag eindigt de lijn bij “nu” met een bolletje en het percentage. Werkt ook als je terugbladert naar een eerdere dag.

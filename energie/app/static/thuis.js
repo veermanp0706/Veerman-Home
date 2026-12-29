@@ -743,7 +743,7 @@ function puiBlok(r, pui) {
 function puiRuit(g, stand, kl, greep, knop) {
   const boven = Math.min(Math.max(stand.rail ?? 0, 0), 100);
   const onder = Math.min(Math.max(100 - (stand.product ?? 100), boven), 100);
-  const inhoud = `<i class="heg"></i><i class="kast"></i>${onder > boven ? `<i class="stof" style="top:${boven}%;height:${onder - boven}%"></i>` : ""}
+  const inhoud = `<i class="heg"></i><i class="kast"></i><i class="koord" style="height:${Math.max(onder, 1.5)}%"></i>${onder > boven ? `<i class="stof" style="top:${boven}%;height:${onder - boven}%"></i>` : ""}
     <i class="lat" style="top:${Math.max(boven, 1.5)}%"></i><i class="lat hand" style="top:${Math.min(onder, 98.5)}%"></i>
     <i class="refl"></i>${greep ? `<i class="greep ${greep}"></i>` : ""}`;
   const aria = esc(`${g.naam}: ${t("zw.raam_aria", { rail: procent(stand.rail), product: procent(stand.product) })}`);
