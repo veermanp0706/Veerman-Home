@@ -1904,3 +1904,11 @@ button.pruit { cursor: pointer; }
 .fi-noot { margin: 0; font-size: 11.5px; color: var(--stil); text-align: center; }
 @media (min-width: 700px) { .film-kaart { margin: 0 0 14px; } }
 @media (prefers-reduced-motion: reduce) { .fi-balk i { transition: none; } }
+
+/* 1.22.2 · poster op de bioscoopkaart */
+.fi-gloed { position: absolute !important; inset: -30px; background-size: cover; background-position: center; filter: blur(34px) saturate(1.3); opacity: .35; pointer-events: none; }
+:root[data-theme="dark"] .fi-gloed { opacity: .4; }
+.film-kaart.met-beeld::before { display: none; }
+.fi-kop { display: flex; align-items: center; gap: 14px; }
+.fi-kop-tekst { min-width: 0; }
+.fi-poster { flex: none; width: 76px; height: 76px; object-fit: cover; border-radius: 14px; box-shadow: 0 8px 20px rgba(0, 0, 0, .28); }

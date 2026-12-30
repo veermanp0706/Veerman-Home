@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.22.2
+
+- **Poster op de bioscoopkaart:** de hoes of poster van wat er speelt staat nu naast de titel, en kleurt de kaart zacht mee. Het beeld komt van je Apple TV via Home Assistant. De tijd en de balk lopen mee zonder dat de kaart steeds opnieuw wordt opgebouwd.
+
+## 1.22.1
+
+- **Bioscoop:** bovenaan de kaart staat nu alleen “Bioscoop” (of “Gepauzeerd”), zonder de naam van het apparaat uit Home Assistant. De app waarin je kijkt, zoals Videoland of Infuse, staat er nog wel onder.
+
 ## 1.22.0
 
 - **Bioscoop:** speelt de Apple TV een film of serie af (Infuse, Netflix en andere), dan staat bovenaan Huis een kaart met de titel, de resterende tijd en hoe laat hij klaar is.

@@ -70,6 +70,7 @@ $("i-adres").addEventListener("change", async (e) => {
 
 function tekenThuisTab() {
   if (schuiftNu) return;
+  filmSleutel = String(Date.now());
   tekenFilm();
   if (tab === "klimaat") tekenKlimaat();
   if (tab === "licht") tekenLicht();
@@ -1162,7 +1163,7 @@ if (start !== "systeem") verversStatus();
 
 /* ---------- Bioscoop (ontwerp 23): wat er op de tv speelt, met suggesties; er gebeurt niets vanzelf ---------- */
 
-const filmBezig = {};   // suggestie -> tijdstip waarop erop getikt is
+var filmBezig = {};   // suggestie -> tijdstip waarop erop getikt is
 function filmTijd(sec) {
   sec = Math.max(0, Math.round(sec));
   const u = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -1202,8 +1203,20 @@ function filmSuggesties(d, f) {
   }
   return uit;
 }
-let filmLaatst = [];
-function tekenFilm() {
+var filmLaatst = [];
+var filmSleutel = "";
+function filmRegel(f, pos) {
+  const rest = pos != null && f.duur ? f.duur - pos : null;
+  let sub = [f.app, f.seizoen].filter(Boolean).join(" · ");
+  if (f.staat === "paused") sub += (sub ? " · " : "") + t("fi.gepauzeerd_om", { tijd: filmTijd(pos || 0) });
+  else if (rest != null) {
+    const eind = new Date(Date.now() + rest * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+    const u = Math.floor(rest / 3600), m = Math.round((rest % 3600) / 60);
+    sub += (sub ? " · " : "") + t("fi.nog", { tijd: u ? t("fi.uur_min", { u, m }) : t("fi.min", { m }) }) + " · " + t("fi.klaar_om", { tijd: eind });
+  }
+  return sub;
+}
+function tekenFilm(alleenTijd = false) {
   const d = thuisData;
   const f = d && d.ok ? d.film : null;
   for (const naam of THUIS_TABS) {
@@ -1212,13 +1225,12 @@ function tekenFilm() {
     if (!f || naam !== tab) { el.hidden = true; continue; }
     const pos = filmPositie(f);
     const pct = pos != null && f.duur ? Math.min(100, pos / f.duur * 100) : null;
-    const rest = pos != null && f.duur ? f.duur - pos : null;
-    let sub = [f.app, f.seizoen].filter(Boolean).join(" · ");
-    if (f.staat === "paused") sub += (sub ? " · " : "") + t("fi.gepauzeerd_om", { tijd: filmTijd(pos || 0) });
-    else if (rest != null) {
-      const eind = new Date(Date.now() + rest * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
-      const u = Math.floor(rest / 3600), m = Math.round((rest % 3600) / 60);
-      sub += (sub ? " · " : "") + t("fi.nog", { tijd: u ? t("fi.uur_min", { u, m }) : t("fi.min", { m }) }) + " · " + t("fi.klaar_om", { tijd: eind });
+    const sub = filmRegel(f, pos);
+    if (alleenTijd && !el.hidden && el.dataset.sleutel === filmSleutel) {
+      const b = el.querySelector(".fi-balk i"); if (b && pct != null) b.style.width = pct.toFixed(1) + "%";
+      const tt = el.querySelector(".fi-tijd span"); if (tt && pos != null) tt.textContent = filmTijd(pos);
+      const r = el.querySelector(".fi-regel"); if (r) r.textContent = sub;
+      continue;
     }
     filmLaatst = filmSuggesties(d, f);
     const sug = filmLaatst.map((s, i) => {
@@ -1226,12 +1238,16 @@ function tekenFilm() {
       return `<div class="fi-sug${s.klaar ? " klaar" : ""}"><span class="fi-ic" aria-hidden="true">${s.ic}</span><span class="fi-tekst">${esc(s.titel)}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</span>${
         s.klaar ? `<span class="fi-vink" aria-label="${esc(t("fi.goed"))}">${VINK}</span>` : `<button type="button" class="fi-knop" data-fi="${i}" ${bezig ? "disabled" : ""}>${esc(bezig ? t("fi.bezig") : s.knop)}</button>`}</div>`;
     }).join("");
+    const beeld = f.beeld ? `api/thuis/film_beeld?v=${encodeURIComponent(f.beeld)}` : "";
     el.hidden = false;
     el.classList.toggle("pauze", f.staat === "paused");
-    el.innerHTML = `<span class="fi-label"><i></i>${esc(t(f.staat === "paused" ? "fi.label_pauze" : "fi.label", { apparaat: f.apparaat }))}</span>
-      <div><div class="fi-titel">${esc(f.titel)}</div>${f.aflevering ? `<div class="fi-sub">${esc(f.aflevering)}</div>` : ""}${sub ? `<div class="fi-sub">${esc(sub)}</div>` : ""}</div>
+    el.classList.toggle("met-beeld", !!beeld);
+    el.innerHTML = `${beeld ? `<i class="fi-gloed" aria-hidden="true" style="background-image:url('${beeld}')"></i>` : ""}
+      <span class="fi-label"><i></i>${esc(t(f.staat === "paused" ? "fi.label_pauze" : "fi.label"))}</span>
+      <div class="fi-kop">${beeld ? `<img class="fi-poster" src="${beeld}" alt="" onerror="this.remove()">` : ""}<div class="fi-kop-tekst"><div class="fi-titel">${esc(f.titel)}</div>${f.aflevering ? `<div class="fi-sub">${esc(f.aflevering)}</div>` : ""}<div class="fi-sub fi-regel">${esc(sub)}</div></div></div>
       ${pct != null && f.staat !== "paused" ? `<div><div class="fi-balk" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fi-tijd"><span>${filmTijd(pos)}</span><span>${filmTijd(f.duur)}</span></div></div>` : ""}
       ${sug}<p class="fi-noot">${esc(t(f.staat === "paused" ? "fi.noot_pauze" : "fi.noot"))}</p>`;
+    el.dataset.sleutel = filmSleutel;
   }
 }
 for (const naam of THUIS_TABS) {
@@ -1249,4 +1265,4 @@ for (const naam of THUIS_TABS) {
     tekenFilm();
   });
 }
-setInterval(() => { if (thuisData && thuisData.film && thuisData.film.staat === "playing" && THUIS_TABS.includes(tab)) tekenFilm(); }, 1000);
+setInterval(() => { if (thuisData && thuisData.film && thuisData.film.staat === "playing" && THUIS_TABS.includes(tab)) tekenFilm(true); }, 1000);

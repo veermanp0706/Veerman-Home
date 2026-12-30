@@ -34,7 +34,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.22.0"
+VERSION = "1.22.2"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -547,6 +547,11 @@ def make_handler(app):
                     return self._json(app.api_zon())
                 if path == "/api/thuis":
                     return self._json(app.api_thuis())
+                if path == "/api/thuis/film_beeld":
+                    b = app.home.film_beeld() if app.home else None
+                    if not b:
+                        return self._send(404, b"", "text/plain")
+                    return self._send(200, b[0], b[1], "private, max-age=3600")
             except ValueError as e:
                 return self._json({"fout": str(e)}, 400)
             except Exception as e:

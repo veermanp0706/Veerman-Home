@@ -4,6 +4,7 @@ scènes (Hue) en de zonwering (eigen PowerView-koppeling plus de zonwering-scrip
 De app praat alleen met Home Assistant, nooit rechtstreeks met de apparaten."""
 
 import http.client
+import hashlib
 import json
 import logging
 import os
@@ -362,10 +363,37 @@ class Home:
                  "titel": serie or titel, "aflevering": titel if serie else None, "seizoen": sub, "app": app or None,
                  "duur": duur if isinstance(duur, (int, float)) else None,
                  "positie": a.get("media_position") if isinstance(a.get("media_position"), (int, float)) else None,
-                 "positie_tijd": a.get("media_position_updated_at")}
+                 "positie_tijd": a.get("media_position_updated_at"),
+                 "beeld": hashlib.sha1(str(a.get("entity_picture")).encode()).hexdigest()[:10] if a.get("entity_picture") else None}
             if beste is None or (f["staat"] == "playing" and beste["staat"] != "playing"):
                 beste = f
         return beste
+
+    def film_beeld(self):
+        """De hoes of poster van wat er nu speelt (via de beeldproxy van Home Assistant), even bewaard."""
+        f = self._film(self.states())
+        if not f or not f.get("beeld"):
+            return None
+        oud = getattr(self, "_beeld", None)
+        if oud and oud[0] == f["beeld"]:
+            return oud[1], oud[2]
+        pad = (self.states()[f["id"]].get("attributes") or {}).get("entity_picture") or ""
+        if not pad.startswith("/api/"):
+            return None
+        c = http.client.HTTPConnection(os.environ.get("HA_API_HOST", "supervisor"), timeout=15)
+        try:
+            c.request("GET", "/core" + pad, headers={"Authorization": "Bearer " + self.token})
+            r = c.getresponse()
+            data = r.read()
+            if r.status >= 300 or len(data) > 4_000_000:
+                return None
+            soort = r.getheader("Content-Type") or "image/jpeg"
+        finally:
+            c.close()
+        if not soort.startswith("image/"):
+            return None
+        self._beeld = (f["beeld"], data, soort)
+        return data, soort
 
     def _licht(self, st, ar):
         lampen = []
@@ -850,6 +878,7 @@ class DemoHome(Home):
         import datetime as _dtm
         zet("media_player.woonkamer_apple_tv", "playing", "Woonkamer", friendly_name="Woonkamer Apple TV", app_name="Infuse",
             media_title="The Grand Budapest Hotel", media_content_type="movie", media_duration=6005, media_position=2292,
+            entity_picture="/api/media_player_proxy/demo",
             media_position_updated_at=_dtm.datetime.now(_dtm.timezone.utc).isoformat())
         zet(SCENE_HELPER, "Overdag 1", friendly_name="Zonwering scène")
         for code, naam, product, rail in [("du1_b95e", "Links", 40, 50), ("du1_beb4", "Rechts", 37, 53)]:
@@ -863,6 +892,13 @@ class DemoHome(Home):
 
     def states(self):
         return self._demo
+
+    def film_beeld(self):
+        svg = (b'<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">'
+               b'<stop offset="0" stop-color="#F3A6B8"/><stop offset="1" stop-color="#8E4A6B"/></linearGradient></defs>'
+               b'<rect width="400" height="400" fill="url(#g)"/><rect x="110" y="120" width="180" height="200" fill="#F6E3C8"/>'
+               b'<rect x="150" y="80" width="100" height="50" fill="#E28AA0"/><text x="200" y="370" font-size="30" text-anchor="middle" fill="#fff" font-family="serif">GRAND</text></svg>')
+        return svg, "image/svg+xml"
 
     def _verwachting(self, eid, eenheid):
         import datetime as _dt
