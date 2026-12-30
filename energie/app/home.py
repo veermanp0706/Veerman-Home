@@ -378,6 +378,9 @@ class Home:
         oud = getattr(self, "_beeld", None)
         if oud and oud[0] == f["beeld"]:
             return oud[1], oud[2]
+        mis = getattr(self, "_beeld_mis", None)
+        if mis and mis[0] == f["beeld"] and time.time() - mis[1] < 60:
+            return None
         pad = (self.states()[f["id"]].get("attributes") or {}).get("entity_picture") or ""
         if pad.startswith("http"):
             u = urlsplit(pad)
@@ -397,9 +400,14 @@ class Home:
                 r = c.getresponse()
                 body = r.read()
                 ct = r.getheader("Content-Type") or ""
-                if r.status < 300 and ct.startswith("image/") and len(body) < 4_000_000:
-                    data, soort = body, ct
-                    break
+                if r.status < 300 and 0 < len(body) < 4_000_000:
+                    # de Supervisor geeft soms application/octet-stream terug: dan het soort beeld uit de eerste bytes halen
+                    if not ct.startswith("image/"):
+                        ct = ("image/jpeg" if body[:3] == b"\xff\xd8\xff" else "image/png" if body[:8] == b"\x89PNG\r\n\x1a\n"
+                              else "image/gif" if body[:4] == b"GIF8" else "image/webp" if body[:4] == b"RIFF" and body[8:12] == b"WEBP" else "")
+                    if ct:
+                        data, soort = body, ct
+                        break
                 log.info("poster via %s: %s %s", host, r.status, ct)
             except Exception as e:
                 log.info("poster via %s mislukt: %s", host, e)
@@ -407,6 +415,7 @@ class Home:
                 c.close()
         if data is None:
             log.warning("poster van %s niet op te halen (zie de regels hierboven)", f["id"])
+            self._beeld_mis = (f["beeld"], time.time())
             return None
         log.info("poster van %s opgehaald (%d kB)", f["id"], len(data) // 1024)
         self._beeld = (f["beeld"], data, soort)

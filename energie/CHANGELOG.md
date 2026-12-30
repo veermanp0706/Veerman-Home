@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.22.5
+
+- **Poster werkt:** Home Assistant stuurde de poster goed mee, maar zonder te zeggen dat het een afbeelding was, waardoor de app hem weggooide. De app herkent het soort afbeelding nu zelf. Lukt het ophalen toch een keer niet, dan probeert hij het pas na een minuut opnieuw.
+
 ## 1.22.4
 
 - **Bioscoopkaart rustiger:** de kaart werd elke paar seconden opnieuw opgebouwd, waardoor het leek alsof de pagina ververste. Nu worden alleen de tijd en de balk bijgewerkt; de kaart zelf verandert pas als er echt iets anders is (een andere titel, pauze, of een suggestie die klaar is).
