@@ -6,6 +6,7 @@ De app praat alleen met Home Assistant, nooit rechtstreeks met de apparaten."""
 import http.client
 import hashlib
 import json
+from urllib.parse import urlsplit
 import logging
 import os
 import re
@@ -378,20 +379,36 @@ class Home:
         if oud and oud[0] == f["beeld"]:
             return oud[1], oud[2]
         pad = (self.states()[f["id"]].get("attributes") or {}).get("entity_picture") or ""
-        if not pad.startswith("/api/"):
+        if pad.startswith("http"):
+            u = urlsplit(pad)
+            routes = [(u.scheme, u.netloc, (u.path or "/") + ("?" + u.query if u.query else ""), False)]
+        elif pad.startswith("/api/"):
+            # eerst via de Supervisor, anders rechtstreeks bij Home Assistant (de link bevat zelf een toegangscode)
+            routes = [("http", os.environ.get("HA_API_HOST", "supervisor"), "/core" + pad, True),
+                      ("http", "homeassistant:8123", pad, False), ("http", "homeassistant:80", pad, False)]
+        else:
+            log.info("poster: onbekende link %r", pad[:60])
             return None
-        c = http.client.HTTPConnection(os.environ.get("HA_API_HOST", "supervisor"), timeout=15)
-        try:
-            c.request("GET", "/core" + pad, headers={"Authorization": "Bearer " + self.token})
-            r = c.getresponse()
-            data = r.read()
-            if r.status >= 300 or len(data) > 4_000_000:
-                return None
-            soort = r.getheader("Content-Type") or "image/jpeg"
-        finally:
-            c.close()
-        if not soort.startswith("image/"):
+        data = soort = None
+        for schema, host, pad2, met_token in routes:
+            c = (http.client.HTTPSConnection if schema == "https" else http.client.HTTPConnection)(host, timeout=10)
+            try:
+                c.request("GET", pad2, headers={"Authorization": "Bearer " + self.token} if met_token else {})
+                r = c.getresponse()
+                body = r.read()
+                ct = r.getheader("Content-Type") or ""
+                if r.status < 300 and ct.startswith("image/") and len(body) < 4_000_000:
+                    data, soort = body, ct
+                    break
+                log.info("poster via %s: %s %s", host, r.status, ct)
+            except Exception as e:
+                log.info("poster via %s mislukt: %s", host, e)
+            finally:
+                c.close()
+        if data is None:
+            log.warning("poster van %s niet op te halen (zie de regels hierboven)", f["id"])
             return None
+        log.info("poster van %s opgehaald (%d kB)", f["id"], len(data) // 1024)
         self._beeld = (f["beeld"], data, soort)
         return data, soort
 

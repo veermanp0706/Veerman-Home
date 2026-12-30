@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.22.3
+
+- **Poster:** als de poster niet via de Supervisor op te halen is, probeert de app het rechtstreeks bij Home Assistant. In het logboek staat nu of het lukte en zo niet, waarom.
+
 ## 1.22.2
 
 - **Poster op de bioscoopkaart:** de hoes of poster van wat er speelt staat nu naast de titel, en kleurt de kaart zacht mee. Het beeld komt van je Apple TV via Home Assistant. De tijd en de balk lopen mee zonder dat de kaart steeds opnieuw wordt opgebouwd.
