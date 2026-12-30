@@ -201,6 +201,7 @@ class Home:
             "klimaat": self._klimaat(st, ar),
             "licht": self._licht(st, ar),
             "zonwering": self._zonwering(st),
+            "film": self._film(st),
         }
 
     @staticmethod
@@ -335,6 +336,36 @@ class Home:
         for k in out:
             del k["_v"]
         return out
+
+    @staticmethod
+    def _film(st):
+        """Wat er op de Apple TV (of een andere tv-speler) speelt: alleen video, geen muziek of radio."""
+        beste = None
+        for eid, s in st.items():
+            if not eid.startswith("media_player.") or s.get("state") not in ("playing", "paused"):
+                continue
+            a = s.get("attributes") or {}
+            soort = str(a.get("media_content_type") or "").lower()
+            if soort in ("music", "podcast", "audiobook", "radio", "channel") or not (a.get("media_title") or a.get("media_series_title")):
+                continue
+            duur = a.get("media_duration")
+            app = a.get("app_name") or a.get("source") or ""
+            if not (soort in ("video", "movie", "tvshow", "episode") or (isinstance(duur, (int, float)) and duur >= 600) or "infuse" in app.lower()):
+                continue
+            titel = a.get("media_title") or ""
+            serie = a.get("media_series_title")
+            if serie and a.get("media_season") is not None and a.get("media_episode") is not None:
+                sub = f"S{a.get('media_season')} · A{a.get('media_episode')}"
+            else:
+                sub = None
+            f = {"id": eid, "apparaat": a.get("friendly_name") or eid, "staat": s.get("state"),
+                 "titel": serie or titel, "aflevering": titel if serie else None, "seizoen": sub, "app": app or None,
+                 "duur": duur if isinstance(duur, (int, float)) else None,
+                 "positie": a.get("media_position") if isinstance(a.get("media_position"), (int, float)) else None,
+                 "positie_tijd": a.get("media_position_updated_at")}
+            if beste is None or (f["staat"] == "playing" and beste["staat"] != "playing"):
+                beste = f
+        return beste
 
     def _licht(self, st, ar):
         lampen = []
@@ -678,6 +709,18 @@ class Home:
             moet("light.")
             pct = int(min(max(float(body["waarde"]), 1), 100))
             self.call("light", "turn_on", {"entity_id": eid, "brightness_pct": pct})
+        elif soort == "filmlicht":
+            # één of meer lampgroepen op een lage, warme stand (of halfvol bij een pauze)
+            ids = [i for i in (body.get("ids") or []) if isinstance(i, str) and i.startswith("light.") and i in st]
+            if not ids:
+                raise ValueError("geen lampen")
+            pct = int(min(max(float(body.get("waarde", 15)), 1), 100))
+            for i in ids:
+                a = st[i].get("attributes") or {}
+                data = {"entity_id": i, "brightness_pct": pct}
+                if pct <= 30 and any(m in (a.get("supported_color_modes") or []) for m in ("color_temp", "xy", "hs", "rgb")):
+                    data["color_temp_kelvin"] = 2200
+                self.call("light", "turn_on", data)
         elif soort == "groep":
             moet("light.")
             self.call("light", "turn_on" if body.get("aan") else "turn_off", {"entity_id": eid})
@@ -804,6 +847,10 @@ class DemoHome(Home):
                               ("iemand_binnen_buiten", "Iemand naar binnen of buiten"), ("alles_open", "Alles open"), ("alles_dicht", "Alles dicht")]:
             zet(f"script.zonwering_{sleutel}", "off", friendly_name=f"Zonwering – {naam}")
         zet("script.zonwering_zet", "off", friendly_name="Zonwering – stand zetten (hulpscript)")
+        import datetime as _dtm
+        zet("media_player.woonkamer_apple_tv", "playing", "Woonkamer", friendly_name="Woonkamer Apple TV", app_name="Infuse",
+            media_title="The Grand Budapest Hotel", media_content_type="movie", media_duration=6005, media_position=2292,
+            media_position_updated_at=_dtm.datetime.now(_dtm.timezone.utc).isoformat())
         zet(SCENE_HELPER, "Overdag 1", friendly_name="Zonwering scène")
         for code, naam, product, rail in [("du1_b95e", "Links", 40, 50), ("du1_beb4", "Rechts", 37, 53)]:
             zet(f"cover.{code}_bottom_rail", "open", "Woonkamer", friendly_name=f"{naam} Bottom rail", current_position=product)

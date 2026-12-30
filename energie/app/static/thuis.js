@@ -70,6 +70,7 @@ $("i-adres").addEventListener("change", async (e) => {
 
 function tekenThuisTab() {
   if (schuiftNu) return;
+  tekenFilm();
   if (tab === "klimaat") tekenKlimaat();
   if (tab === "licht") tekenLicht();
   if (tab === "zonwering") tekenZonwering();
@@ -1157,3 +1158,95 @@ liMain.addEventListener("input", (e) => {
 toon(TABS.includes(start) ? start : "overzicht");
 // Stip bij Energie als er iets aandacht nodig heeft, ook als je op een ander scherm bent
 if (start !== "systeem") verversStatus();
+
+
+/* ---------- Bioscoop (ontwerp 23): wat er op de tv speelt, met suggesties; er gebeurt niets vanzelf ---------- */
+
+const filmBezig = {};   // suggestie -> tijdstip waarop erop getikt is
+function filmTijd(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const u = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return (u ? u + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+function filmPositie(f) {
+  if (f.positie == null) return null;
+  let p = f.positie;
+  if (f.staat === "playing" && f.positie_tijd) p += (Date.now() - new Date(f.positie_tijd).getTime()) / 1000;
+  return f.duur ? Math.min(p, f.duur) : p;
+}
+function filmSuggesties(d, f) {
+  const uit = [];
+  const groepen = (d.licht && d.licht.groepen) || [];
+  const vind = (naam) => groepen.find((g) => g.naam.toLowerCase() === naam && g.soort === "room");
+  const woon = ["woonkamer", "eettafel"].map(vind).filter(Boolean);
+  const keuken = vind("keuken");
+  const nacht = ["avond", "nacht"].includes(document.documentElement.dataset.dagdeel);
+  if (f.staat === "paused") {
+    const doel = [...woon.slice(0, 1), keuken].filter(Boolean);
+    const te_donker = doel.filter((g) => !g.aan || (g.helderheid != null && g.helderheid < 45));
+    if (te_donker.length) uit.push({ k: "licht", ic: "🚶", titel: t("fi.pauze_titel"), sub: t("fi.pauze_sub", { namen: doel.map((g) => g.naam).join(t("fi.en")) }), knop: t("fi.licht_aan"), ids: doel.map((g) => g.id), waarde: 50 });
+    return uit;
+  }
+  const fel = woon.filter((g) => g.aan && (g.helderheid == null || g.helderheid > 25));
+  if (fel.length) uit.push({ k: "dim", ic: "💡", titel: t(fel.length > 1 ? "fi.fel_meer" : "fi.fel_een", { namen: fel.map((g) => g.naam).join(t("fi.en")) }), sub: t("fi.dim_sub"), knop: t("fi.dimmen"), ids: fel.map((g) => g.id), waarde: 15 });
+  else if (woon.length) uit.push({ k: "dim", klaar: true, ic: "💡", titel: t("fi.al_zacht") });
+  const zw = d.zonwering || {};
+  const dicht = (zw.scenes || []).find((s) => /alles dicht/i.test(s.naam));
+  if (dicht && (zw.gordijnen || []).length) {
+    if (zw.actief && /alles dicht/i.test(zw.actief)) uit.push({ k: "duettes", klaar: true, ic: "🪟", titel: t("fi.duettes_dicht") });
+    else uit.push({ k: "duettes", ic: "🪟", titel: t("fi.duettes_open"), sub: t(nacht ? "fi.duettes_avond" : "fi.duettes_dag"), knop: t("fi.dicht"), id: dicht.id });
+  }
+  if (keuken) {
+    if (keuken.aan) uit.push({ k: "keuken", ic: "🍳", titel: t("fi.keuken_aan"), sub: t("fi.keuken_sub"), knop: t("fi.uit"), id: keuken.id });
+    else uit.push({ k: "keuken", klaar: true, ic: "🍳", titel: t("fi.keuken_uit") });
+  }
+  return uit;
+}
+let filmLaatst = [];
+function tekenFilm() {
+  const d = thuisData;
+  const f = d && d.ok ? d.film : null;
+  for (const naam of THUIS_TABS) {
+    const el = $("film-" + naam);
+    if (!el) continue;
+    if (!f || naam !== tab) { el.hidden = true; continue; }
+    const pos = filmPositie(f);
+    const pct = pos != null && f.duur ? Math.min(100, pos / f.duur * 100) : null;
+    const rest = pos != null && f.duur ? f.duur - pos : null;
+    let sub = [f.app, f.seizoen].filter(Boolean).join(" · ");
+    if (f.staat === "paused") sub += (sub ? " · " : "") + t("fi.gepauzeerd_om", { tijd: filmTijd(pos || 0) });
+    else if (rest != null) {
+      const eind = new Date(Date.now() + rest * 1000).toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+      const u = Math.floor(rest / 3600), m = Math.round((rest % 3600) / 60);
+      sub += (sub ? " · " : "") + t("fi.nog", { tijd: u ? t("fi.uur_min", { u, m }) : t("fi.min", { m }) }) + " · " + t("fi.klaar_om", { tijd: eind });
+    }
+    filmLaatst = filmSuggesties(d, f);
+    const sug = filmLaatst.map((s, i) => {
+      const bezig = filmBezig[s.k] && Date.now() - filmBezig[s.k] < 8000;
+      return `<div class="fi-sug${s.klaar ? " klaar" : ""}"><span class="fi-ic" aria-hidden="true">${s.ic}</span><span class="fi-tekst">${esc(s.titel)}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</span>${
+        s.klaar ? `<span class="fi-vink" aria-label="${esc(t("fi.goed"))}">${VINK}</span>` : `<button type="button" class="fi-knop" data-fi="${i}" ${bezig ? "disabled" : ""}>${esc(bezig ? t("fi.bezig") : s.knop)}</button>`}</div>`;
+    }).join("");
+    el.hidden = false;
+    el.classList.toggle("pauze", f.staat === "paused");
+    el.innerHTML = `<span class="fi-label"><i></i>${esc(t(f.staat === "paused" ? "fi.label_pauze" : "fi.label", { apparaat: f.apparaat }))}</span>
+      <div><div class="fi-titel">${esc(f.titel)}</div>${f.aflevering ? `<div class="fi-sub">${esc(f.aflevering)}</div>` : ""}${sub ? `<div class="fi-sub">${esc(sub)}</div>` : ""}</div>
+      ${pct != null && f.staat !== "paused" ? `<div><div class="fi-balk" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fi-tijd"><span>${filmTijd(pos)}</span><span>${filmTijd(f.duur)}</span></div></div>` : ""}
+      ${sug}<p class="fi-noot">${esc(t(f.staat === "paused" ? "fi.noot_pauze" : "fi.noot"))}</p>`;
+  }
+}
+for (const naam of THUIS_TABS) {
+  const el = $("film-" + naam);
+  if (!el) continue;
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fi]");
+    if (!b || b.disabled) return;
+    const s = filmLaatst[+b.dataset.fi];
+    if (!s) return;
+    filmBezig[s.k] = Date.now();
+    if (s.k === "dim" || s.k === "licht") actie({ soort: "filmlicht", ids: s.ids, waarde: s.waarde });
+    else if (s.k === "duettes") actie({ soort: "zonwering_scene", id: s.id });
+    else if (s.k === "keuken") actie({ soort: "groep", id: s.id, aan: false });
+    tekenFilm();
+  });
+}
+setInterval(() => { if (thuisData && thuisData.film && thuisData.film.staat === "playing" && THUIS_TABS.includes(tab)) tekenFilm(); }, 1000);

@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.22.0
+
+- **Bioscoop:** speelt de Apple TV een film of serie af (Infuse, Netflix en andere), dan staat bovenaan Huis een kaart met de titel, de resterende tijd en hoe laat hij klaar is.
+- **Suggesties, niets automatisch:** de kaart stelt voor om de woonkamer en eettafel naar een warme filmstand (15%) te dimmen, de Duettes dicht te doen en het licht in de keuken uit te doen. Wat al goed staat krijgt een vinkje. Pas als je op een knop tikt, gebeurt er iets.
+- **Pauze:** bij een pauze stelt de kaart voor om de woonkamer en keuken even op 50% te zetten; druk je weer op play, dan komt de suggestie om te dimmen terug.
+- Muziek en radio (zoals Sky Radio op de Nest Hub) tellen niet mee.
+
 ## 1.21.0
 
 - **Wat kost je huis:** bovenaan Inzicht staat nu wat je huis deze maand tot nu kostte: stroom, warmte en het vastrecht van SVP bij elkaar, met een balk die laat zien hoe het verdeeld is. Tik erop voor de hele pagina.

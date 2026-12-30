@@ -1874,3 +1874,33 @@ button.pruit { cursor: pointer; }
 .hs-dr > div { display: flex; align-items: center; gap: 8px; padding: 3px 0; font-size: 13.5px; }
 .hs-dr > div span { flex: 1; min-width: 0; } .hs-dr small { color: var(--stil); font-size: 12px; }
 .hs-dr b { font-variant-numeric: tabular-nums; }
+
+/* 1.22.0 · Bioscoop (ontwerp 23) */
+.film-kaart { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; padding: 16px; margin: 0 16px 14px; border-radius: 26px;
+  background: linear-gradient(150deg, #EEE6FF 0%, #F7F0FF 60%, #FFF6EC 100%); border: 1px solid rgba(120, 90, 220, .22); color: var(--inkt); }
+:root[data-theme="dark"] .film-kaart { background: linear-gradient(150deg, #2A1B3D 0%, #1A1224 60%, #120C08 100%); border-color: rgba(180, 140, 255, .22); }
+.film-kaart::before { content: ""; position: absolute; top: -40%; right: -20%; width: 260px; height: 260px; background: radial-gradient(circle, rgba(150, 110, 255, .30), transparent 65%); pointer-events: none; }
+.film-kaart > * { position: relative; }
+.film-kaart[hidden] { display: none; }
+.fi-label { display: inline-flex; align-items: center; gap: 7px; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #6B4FD0; }
+:root[data-theme="dark"] .fi-label { color: #CDB8FF; }
+.fi-label i { width: 8px; height: 8px; border-radius: 50%; background: #8E6CFF; box-shadow: 0 0 0 4px rgba(142, 108, 255, .2); }
+.film-kaart.pauze .fi-label i { background: #E8A200; box-shadow: 0 0 0 4px rgba(232, 162, 0, .2); }
+.fi-titel { font-size: 21px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+.fi-sub { font-size: 13px; color: var(--stil); margin-top: 2px; }
+.fi-balk { height: 6px; border-radius: 3px; background: rgba(127, 127, 127, .18); overflow: hidden; }
+.fi-balk i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #9A7BFF, var(--oranje)); transition: width 1s linear; }
+.fi-tijd { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11.5px; color: var(--stil); font-variant-numeric: tabular-nums; }
+.fi-sug { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: rgba(255, 255, 255, .55); border: 1px solid var(--lijn); }
+:root[data-theme="dark"] .fi-sug { background: rgba(255, 255, 255, .07); }
+.fi-ic { flex: none; width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center; font-size: 17px; background: rgba(127, 127, 127, .12); }
+.fi-tekst { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.3; }
+.fi-tekst small { display: block; font-size: 11.5px; color: var(--stil); margin-top: 1px; }
+.fi-knop { flex: none; border: 0; border-radius: 999px; padding: 7px 12px; background: var(--oranje); color: #20150E; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; }
+.fi-knop[disabled] { opacity: .55; cursor: default; }
+.fi-knop:focus-visible { outline: 2px solid var(--oranje); outline-offset: 2px; }
+.fi-vink { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: rgba(24, 148, 107, .18); color: var(--bat-tekst); }
+.fi-sug.klaar .fi-tekst { color: var(--stil); }
+.fi-noot { margin: 0; font-size: 11.5px; color: var(--stil); text-align: center; }
+@media (min-width: 700px) { .film-kaart { margin: 0 0 14px; } }
+@media (prefers-reduced-motion: reduce) { .fi-balk i { transition: none; } }
