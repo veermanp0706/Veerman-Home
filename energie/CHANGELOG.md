@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.22.4
+
+- **Bioscoopkaart rustiger:** de kaart werd elke paar seconden opnieuw opgebouwd, waardoor het leek alsof de pagina ververste. Nu worden alleen de tijd en de balk bijgewerkt; de kaart zelf verandert pas als er echt iets anders is (een andere titel, pauze, of een suggestie die klaar is).
+
 ## 1.22.3
 
 - **Poster:** als de poster niet via de Supervisor op te halen is, probeert de app het rechtstreeks bij Home Assistant. In het logboek staat nu of het lukte en zo niet, waarom.

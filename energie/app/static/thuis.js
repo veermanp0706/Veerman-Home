@@ -70,7 +70,6 @@ $("i-adres").addEventListener("change", async (e) => {
 
 function tekenThuisTab() {
   if (schuiftNu) return;
-  filmSleutel = String(Date.now());
   tekenFilm();
   if (tab === "klimaat") tekenKlimaat();
   if (tab === "licht") tekenLicht();
@@ -1226,13 +1225,15 @@ function tekenFilm(alleenTijd = false) {
     const pos = filmPositie(f);
     const pct = pos != null && f.duur ? Math.min(100, pos / f.duur * 100) : null;
     const sub = filmRegel(f, pos);
-    if (alleenTijd && !el.hidden && el.dataset.sleutel === filmSleutel) {
+    filmLaatst = filmSuggesties(d, f);
+    const sleutel = JSON.stringify([f.titel, f.aflevering, f.staat, f.beeld, f.app, document.documentElement.dataset.theme,
+      filmLaatst.map((x) => [x.k, x.klaar, x.titel, x.sub, !!(filmBezig[x.k] && Date.now() - filmBezig[x.k] < 8000)])]);
+    if (!el.hidden && el.dataset.sleutel === sleutel) {
       const b = el.querySelector(".fi-balk i"); if (b && pct != null) b.style.width = pct.toFixed(1) + "%";
       const tt = el.querySelector(".fi-tijd span"); if (tt && pos != null) tt.textContent = filmTijd(pos);
       const r = el.querySelector(".fi-regel"); if (r) r.textContent = sub;
       continue;
     }
-    filmLaatst = filmSuggesties(d, f);
     const sug = filmLaatst.map((s, i) => {
       const bezig = filmBezig[s.k] && Date.now() - filmBezig[s.k] < 8000;
       return `<div class="fi-sug${s.klaar ? " klaar" : ""}"><span class="fi-ic" aria-hidden="true">${s.ic}</span><span class="fi-tekst">${esc(s.titel)}${s.sub ? `<small>${esc(s.sub)}</small>` : ""}</span>${
@@ -1247,7 +1248,7 @@ function tekenFilm(alleenTijd = false) {
       <div class="fi-kop">${beeld ? `<img class="fi-poster" src="${beeld}" alt="" onerror="this.remove()">` : ""}<div class="fi-kop-tekst"><div class="fi-titel">${esc(f.titel)}</div>${f.aflevering ? `<div class="fi-sub">${esc(f.aflevering)}</div>` : ""}<div class="fi-sub fi-regel">${esc(sub)}</div></div></div>
       ${pct != null && f.staat !== "paused" ? `<div><div class="fi-balk" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fi-tijd"><span>${filmTijd(pos)}</span><span>${filmTijd(f.duur)}</span></div></div>` : ""}
       ${sug}<p class="fi-noot">${esc(t(f.staat === "paused" ? "fi.noot_pauze" : "fi.noot"))}</p>`;
-    el.dataset.sleutel = filmSleutel;
+    el.dataset.sleutel = sleutel;
   }
 }
 for (const naam of THUIS_TABS) {
