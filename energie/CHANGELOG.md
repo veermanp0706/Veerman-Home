@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.23.1
+
+- **Netwerk werkt met echte Deco's:** een Deco die via kabel én wifi met de rest verbonden is, gaf een fout (500). Nu staat er bijvoorbeeld "Kabel + 5 GHz". Een apparaat met vreemde gegevens wordt voortaan overgeslagen in plaats van dat de hele pagina vastloopt.
+
 ## 1.23.0
 
 - Nieuw onder Huis: **Netwerk**. Al je apparaten per Deco, met IP-adres, kabel of wifi (2,4 / 5 GHz) en het verkeer van dat moment. Filter op Per Deco, Alles, Kabel of Wifi.

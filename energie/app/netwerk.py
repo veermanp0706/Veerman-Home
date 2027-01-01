@@ -32,8 +32,20 @@ def _mbit(kb):
         return 0.0
 
 
+_VERB = {"wired": "kabel", "band2_4": "2,4", "band5": "5", "band5_1": "5", "band5_2": "5", "band6": "6"}
+
+
 def _verbinding(ct):
-    return {"wired": "kabel", "band2_4": "2,4", "band5": "5", "band5_1": "5", "band5_2": "5", "band6": "6"}.get(ct or "", None)
+    """'kabel', '2,4', '5' of '6'; een Deco kan meerdere tegelijk hebben (lijst) -> 'kabel+5'."""
+    if isinstance(ct, (list, tuple)):
+        delen = []
+        for c in ct:
+            v = _VERB.get(c) if isinstance(c, str) else None
+            if v and v not in delen:
+                delen.append(v)
+        delen.sort(key=lambda v: (v != "kabel", v))
+        return "+".join(delen) or None
+    return _VERB.get(ct) if isinstance(ct, str) else None
 
 
 def _mac(s):
@@ -46,34 +58,41 @@ def uit_states(st):
     for eid, s in st.items():
         if not eid.startswith("device_tracker."):
             continue
+        try:
+            _lees(eid, s, decos, apparaten)
+        except Exception as e:  # één vreemd apparaat mag de rest niet tegenhouden
+            log.warning("netwerk: %s overgeslagen: %s", eid, e)
+    decos.sort(key=lambda d: (not d["hoofd"], d["naam"].lower()))
+    apparaten.sort(key=lambda x: (-(x["down"] + x["up"]), x["naam"].lower()))
+    return decos, apparaten
+
+
+def _lees(eid, s, decos, apparaten):
         a = s.get("attributes") or {}
         soort = a.get("device_type")
         if soort not in ("deco", "client") or a.get("source_type") != "router":
-            continue
+            return
         thuis = s.get("state") == "home"
         if soort == "deco":
-            naam = a.get("friendly_name") or eid
+            naam = str(a.get("friendly_name") or eid)
             if naam.lower().endswith(" deco"):
                 naam = naam[:-5]
             decos.append({
                 "id": eid, "naam": naam, "mac": _mac(a.get("mac")), "ip": a.get("ip") or a.get("ip_address"),
                 "model": a.get("device_model"), "hoofd": bool(a.get("master")), "aan": thuis,
-                "internet": a.get("internet_online"), "via": a.get("deco_device"),
+                "internet": a.get("internet_online"), "via": a.get("deco_device") if isinstance(a.get("deco_device"), str) else None,
                 "verbinding": _verbinding(a.get("connection_type")), "versie": a.get("sw_version"),
             })
         else:
             down, up = _mbit(a.get("down_kilobytes_per_s")), _mbit(a.get("up_kilobytes_per_s"))
             apparaten.append({
-                "id": eid, "naam": a.get("ui_device_name") or a.get("host_name") or a.get("friendly_name") or eid,
+                "id": eid, "naam": str(a.get("ui_device_name") or a.get("host_name") or a.get("friendly_name") or eid),
                 "host": a.get("host_name"), "mac": _mac(a.get("mac")), "ip": a.get("ip") or a.get("ip_address"),
                 "verbinding": _verbinding(a.get("connection_type")), "gast": a.get("interface") == "guest",
-                "deco": a.get("deco_device"), "online": thuis,
+                "deco": a.get("deco_device") if isinstance(a.get("deco_device"), str) else None, "online": thuis,
                 "down": round(down, 2) if thuis else 0, "up": round(up, 2) if thuis else 0,
                 "sinds": s.get("last_changed"),
             })
-    decos.sort(key=lambda d: (not d["hoofd"], d["naam"].lower()))
-    apparaten.sort(key=lambda x: (-(x["down"] + x["up"]), x["naam"].lower()))
-    return decos, apparaten
 
 
 class Netwerk(threading.Thread):
@@ -278,7 +297,7 @@ def demo_states(zet):
     import datetime as _d
     sinds = (_d.datetime.now(_d.timezone.utc) - _d.timedelta(hours=1, minutes=20)).isoformat()
     decos = [("meterkast", "Meterkast", True, None, "10:27:F5:53:A5:00", "192.168.178.116"),
-             ("slaapkamer_peter_monique", "Slaapkamer Peter & Monique", False, "wired", "10:27:F5:53:A6:00", "192.168.178.117"),
+             ("slaapkamer_peter_monique", "Slaapkamer Peter & Monique", False, ["band5", "wired"], "10:27:F5:53:A6:00", "192.168.178.117"),
              ("slaapkamer_sander", "Slaapkamer Sander", False, "band5", "10:27:F5:53:A7:00", "192.168.178.118")]
     for sl, naam, hoofd, ct, mac, ip in decos:
         zet(f"device_tracker.{sl}_deco", "home", friendly_name=f"{naam} Deco", source_type="router", device_type="deco", mac=mac.replace(":", "-"),

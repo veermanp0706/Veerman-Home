@@ -26,7 +26,7 @@ async function verversNetwerk() {
 }
 
 const mbit = (v) => (v >= 0.05 ? fmtGetal(v, v < 10 ? 1 : 0) : v > 0 ? "<" + fmtGetal(0.1, 1) : "0");
-const nwVerb = (v) => (v === "kabel" ? t("nw.kabel") : v ? v + " GHz" : t("nw.onbekend"));
+const nwVerb = (v) => (v ? v.split("+").map((d) => (d === "kabel" ? t("nw.kabel") : d + " GHz")).join(" + ") : t("nw.onbekend"));
 const nwTagKlasse = (v) => (v === "kabel" ? "kabel" : v === "2,4" ? "g24" : v ? "g5" : "kabel");
 
 function nwIcoon(naam) {
