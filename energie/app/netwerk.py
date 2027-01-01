@@ -100,6 +100,7 @@ def uit_states(st):
     return decos, apparaten
 
 
+SCHRIJF_ELKE = 15 * 60   # verkeer en instellingen zo vaak naar schijf
 NMAP_MARGE = 15 * 60   # zo lang telt een Nmap-apparaat nog als online na de laatste keer dat het antwoordde
 
 
@@ -178,6 +179,8 @@ class Netwerk(threading.Thread):
         self._gemeld = set()  # macs waarvoor de offline-melding al is verstuurd
         self._vorig = None
         self._uit, self._uit_t = [], 0
+        self._buf = {}            # (datum, mac, vak) -> [som, n], nog niet weggeschreven
+        self._vuil, self._geschreven = False, time.time()
         self._demo_uit = ["device_tracker.a", "device_tracker.b", "device_tracker.c"] if demo else []
         if demo:
             self._demo_vullen()
@@ -252,22 +255,43 @@ class Netwerk(threading.Thread):
             for x in apparaten:
                 if not x["mac"]:
                     continue
-                if x["online"]:
-                    self.db.execute("INSERT INTO verkeer VALUES (?, ?, ?, ?, 1) ON CONFLICT(datum, mac, vak) "
-                                    "DO UPDATE SET som = som + excluded.som, n = n + 1",
-                                    (datum, x["mac"], vak, x["down"] + x["up"]))
+                if x["online"] and not x.get("modem"):
+                    b = self._buf.setdefault((datum, x["mac"], vak), [0.0, 0])
+                    b[0] += x["down"] + x["up"]
+                    b[1] += 1
                 g = self.cfg["gezien"].get(x["mac"])
                 if g is None:
                     oud = eerste_keer or (eerste_modem and x.get("modem"))
                     self.cfg["gezien"][x["mac"]] = {"eerst": time.time(), "oud": oud, "naam": x["naam"]}
                     if not oud:
                         nieuw.append(x)
-                elif x["online"]:
+                    self._vuil = True
+                elif x["online"] and g.get("naam") != x["naam"]:
                     g["naam"] = x["naam"]
-            self.db.execute("DELETE FROM verkeer WHERE datum < ?", ((nu.date() - dt.timedelta(days=7)).isoformat(),))
-            self.db.commit()
-            self._bewaar()
+                    self._vuil = True
+            # Schijf sparen: verkeer en instellingen eens per 15 minuten wegschrijven (of meteen bij iets nieuws)
+            if self._vuil or time.time() - self._geschreven >= SCHRIJF_ELKE:
+                self._schrijf(nu)
         self._meldingen(apparaten, nieuw)
+
+    def _schrijf(self, nu=None):
+        """Verkeer uit het geheugen naar de database en de instellingen naar schijf (onder self.lock)."""
+        nu = nu or dt.datetime.now(TZ)
+        for (datum, mac, vak), (som, n) in self._buf.items():
+            self.db.execute("INSERT INTO verkeer VALUES (?, ?, ?, ?, ?) ON CONFLICT(datum, mac, vak) "
+                            "DO UPDATE SET som = som + excluded.som, n = n + excluded.n", (datum, mac, vak, som, n))
+        self._buf.clear()
+        self.db.execute("DELETE FROM verkeer WHERE datum < ?", ((nu.date() - dt.timedelta(days=7)).isoformat(),))
+        self.db.commit()
+        self._bewaar()
+        self._vuil, self._geschreven = False, time.time()
+
+    def afsluiten(self):
+        with self.lock:
+            try:
+                self._schrijf()
+            except Exception as e:
+                log.warning("netwerk niet weggeschreven: %s", e)
 
     def _meldingen(self, apparaten, nieuw):
         notifier = getattr(self.app, "notifier", None)
@@ -435,6 +459,11 @@ class Netwerk(threading.Thread):
             self._extra(x)
             datum = dt.datetime.now(TZ).date().isoformat()
             rijen = self.db.execute("SELECT vak, som, n FROM verkeer WHERE datum = ? AND mac = ?", (datum, mac)).fetchall()
+            per = {v: [som, n] for v, som, n in rijen}
+            for (d_, m_, v), (som, n) in self._buf.items():
+                if d_ == datum and m_ == mac:
+                    p_ = per.setdefault(v, [0.0, 0]); p_[0] += som; p_[1] += n
+            rijen = [(v, som, n) for v, (som, n) in per.items()]
         staven = [None] * (24 * 60 // VAK)
         for vak, som, n in rijen:
             if 0 <= vak < len(staven):

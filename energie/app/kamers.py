@@ -67,7 +67,17 @@ class Stooktijd(threading.Thread):
             # kamers die niet stoken ook vastleggen (met 0), zodat ze in de lijst staan
             for k in kamers:
                 self.db.execute("INSERT OR IGNORE INTO stook (datum, kamer, sec) VALUES (?, ?, 0)", (datum, k["naam"]))
-            self.db.commit()
+            # Schijf sparen: eens per 15 minuten vastleggen (dezelfde verbinding ziet de nog open wijzigingen al)
+            if time.time() - getattr(self, "_vastgelegd", 0) >= 900:
+                self.db.commit()
+                self._vastgelegd = time.time()
+
+    def afsluiten(self):
+        with self.lock:
+            try:
+                self.db.commit()
+            except Exception as e:
+                log.warning("stooktijd niet weggeschreven: %s", e)
 
     def periode(self, van, tot):
         """{kamer: seconden} voor dagen in [van, tot), en vanaf wanneer er gemeten wordt."""

@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 1.24.6
+
+- **Stiller voor de NAS:** de app schrijft het netwerkverkeer, de netwerkinstellingen en de stooktijd nog maar eens per 15 minuten naar schijf in plaats van elke minuut (en bij afsluiten altijd). Een nieuw apparaat of een eigen naam wordt wel meteen bewaard.
+
 ## 1.24.5
 
 - **Bioscoop met Netflix en andere streamingapps:** Netflix (en o.a. Prime Video, Videoland, NPO Start, YouTube, Ziggo GO) delen op de Apple TV niet wat er speelt. Staat zo'n app open, dan toont de app nu toch de bioscoopkaart met de suggesties voor licht en zonwering, zonder titel en tijd.

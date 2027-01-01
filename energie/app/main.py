@@ -35,7 +35,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.24.5"
+VERSION = "1.24.6"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -638,6 +638,10 @@ def main():
             app.store.schrijf_weg()
         except Exception as e:
             log.warning("opslaan bij afsluiten mislukt: %s", e)
+        if getattr(app, "netwerk", None):
+            app.netwerk.afsluiten()
+        if getattr(app, "stooktijd", None):
+            app.stooktijd.afsluiten()
         os._exit(0)
 
     signal.signal(signal.SIGTERM, stop)
