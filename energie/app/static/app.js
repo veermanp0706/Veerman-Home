@@ -991,6 +991,7 @@ function openPaPagina(soort) {
 function sluitPaPagina() {
   if (!paPagina) return;
   paPagina = null;
+  aiDag = null;
   $("pa-detail").hidden = true;
   $("pa-detail").textContent = "";
   $("scherm-voorspelling").classList.remove("met-detail");
@@ -1053,21 +1054,129 @@ function tekenPaPagina() {
   } else if (paPagina === "contract") {
     el.innerHTML = contractHtml(v, terug);
   } else if (paPagina === "ai") {
-    const ai = v.ai;
-    const kop = paginaKop(terug, t("ai.titel"), ai && ai.ai_sinds ? t("en.sinds", { datum: datumKort(ai.ai_sinds) }) : "");
-    const hoe = `<section class="card"><h2>${esc(t("vs.hoe"))}</h2><ul class="stappen"><li>${esc(t("ai.hoe1"))}</li><li>${esc(t("ai.hoe2"))}</li><li>${esc(t("ai.hoe3"))}</li></ul></section>`;
-    if (!ai || ai.status !== "ok") { el.innerHTML = kop + `<p class="card leeg">${esc(t("ai.uitleg_lang"))}</p>` + hoe; return; }
-    el.innerHTML = kop +
-      `<div class="band pa-band"><span class="sub">${esc(t("ai.over", { n: ai.dagen.length, schema: schemaKort(ai.eigen_schema) }))}</span>
-        <b class="adv-hero">${esc(Math.abs(ai.verschil) < 0.05 * ai.dagen.length ? t("ai.gelijk") : ai.verschil >= 0 ? t("ai.goedkoper", { bedrag: euro2(ai.verschil) }) : t("ai.duurder", { bedrag: euro2(-ai.verschil) }))}</b>
-        <div class="tiles"><div class="tile"><span>${esc(t("ai.met_ai"))}</span><b>${euro2(ai.totaal_ai)}</b><small>${esc(t("ai.gemeten"))}</small></div>
-        <div class="tile"><span>${esc(t("ai.eigen"))}</span><b>${euro2(ai.totaal_eigen)}</b><small>${esc(t("ai.berekend"))}</small></div></div></div>
-      <section class="card"><h2>${esc(t("ai.per_dag"))}</h2><div class="ai-dagen">
-        <span class="note"></span><span class="note">${esc(t("ai.met_ai"))}</span><span class="note">${esc(t("ai.eigen"))}</span><span class="note">${esc(t("ai.verschil"))}</span>
-        ${ai.dagen.slice().reverse().map((d) => `<span>${esc(dagKort(d.dag))}</span><b>${euro2(d.ai)}</b><span>${euro2(d.eigen)}</span><b class="${d.verschil > 0.005 ? "c-bat" : d.verschil < -0.005 ? "c-duur" : ""}">${d.verschil > 0 ? "+" : ""}${euro2(d.verschil)}</b>`).join("")}
-      </div><p class="note">${esc(t("ai.verschil_uitleg"))}</p></section>` + hoe +
-      `<p class="note pad">${esc(ai.kalibratie_dagen >= 5 ? t("ai.correctie", { bedrag: euro2(ai.correctie), n: ai.kalibratie_dagen }) : t("ai.geen_correctie"))}</p>`;
+    el.innerHTML = aiDag ? aiDagHtml() : aiOverzichtHtml(v.ai, terug);
   }
+}
+
+/* ---------- AI-modus tegenover het advies (ontwerp 26) ---------- */
+
+let aiDag = null, aiDagData = null;
+const aiTeken = (v) => (v > 0.005 ? "+" : v < -0.005 ? "−" : "");
+const aiBedrag = (v) => aiTeken(v) + euro2(Math.abs(v));
+const dagLang = (iso) => { const x = new Date(iso + "T12:00:00").toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" }); return x.charAt(0).toUpperCase() + x.slice(1); };
+
+function aiStaven(dagen) {
+  const W = 330, H = 160, L = 40, R = 8, T = 22, B = 22;
+  const vals = dagen.map((d) => d.verschil);
+  const m = Math.max(0.1, ...vals.map(Math.abs));
+  const stap = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5].find((x) => x * 2 >= m) || Math.ceil(m / 2);
+  const top = stap * 2;
+  const y = (v) => T + (H - T - B) * (top - v) / (2 * top);
+  let s = "";
+  for (const v of [-top, -stap, 0, stap, top]) {
+    s += `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="${v === 0 ? "ai-nul" : "ai-lijn"}"/><text x="${L - 5}" y="${(y(v) + 3).toFixed(1)}" text-anchor="end" class="ai-as">${esc((v > 0 ? "+" : v < 0 ? "−" : "") + fmtGetal(Math.abs(v), 2))}</text>`;
+  }
+  s += `<text x="${L - 5}" y="${T - 10}" text-anchor="end" class="ai-as">€</text>`;
+  const bw = (W - L - R) / Math.max(1, vals.length);
+  const elk = Math.max(1, Math.ceil(vals.length / 8));
+  vals.forEach((v, i) => {
+    const x = L + i * bw + bw * 0.2, w = Math.max(2, bw * 0.6), y0 = y(0), y1 = y(v);
+    s += `<rect x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1.5, Math.abs(y1 - y0)).toFixed(1)}" rx="3" class="${v >= 0 ? "ai-plus" : "ai-min"}"/>`;
+    if (i % elk === 0) s += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="ai-as">${esc(new Date(dagen[i].dag + "T12:00:00").toLocaleDateString(locale(), { day: "numeric", month: "numeric" }))}</text>`;
+  });
+  return `<svg class="ai-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("ai2.staven_aria"))}">${s}</svg>`;
+}
+
+function aiOverzichtHtml(ai, terug) {
+  const kop = paginaKop(terug, t("ai2.titel"), ai && ai.ai_sinds ? t("ai2.sinds", { datum: dagLang(ai.ai_sinds), n: (ai.dagen || []).length }) : "");
+  const hoe = `<section class="card"><h2>${esc(t("ai2.eerlijk"))}</h2><ul class="stappen"><li>${esc(t("ai2.hoe1"))}</li><li>${esc(t("ai2.hoe2"))}</li><li>${esc(t("ai2.hoe3"))}</li></ul>
+    <p class="note">${esc(ai && ai.kalibratie_dagen >= 5 ? t("ai.correctie", { bedrag: euro2(ai.correctie), n: ai.kalibratie_dagen }) : t("ai.geen_correctie"))}</p></section>`;
+  if (!ai || ai.status !== "ok") return kop + `<p class="card leeg">${esc(t("ai.uitleg_lang"))}</p>` + hoe;
+  const n = ai.dagen.length, d = ai.verschil;
+  const gelijk = Math.abs(d) < 0.05 * n;
+  const kopTekst = gelijk ? t("ai2.gelijk") : d > 0 ? t("ai2.goedkoper") : t("ai2.duurder");
+  return kop +
+    `<div class="band pa-band"><span class="sub">${esc(kopTekst)}</span>
+      <b class="adv-hero ${gelijk ? "" : d > 0 ? "c-bat" : "c-duur"}">${esc(gelijk ? "≈ " + euro2(0) : aiBedrag(d))}</b>
+      <span class="sub">${esc(t("ai2.in_dagen", { n, beter: ai.beter, slechter: ai.slechter }))}</span>
+      <div class="tiles"><div class="tile"><span>${esc(t("ai2.t_ai"))}</span><b>${euro2(ai.totaal_ai)}</b><small>${esc(t("ai.gemeten"))}</small></div>
+      <div class="tile"><span>${esc(t("ai2.t_advies"))}</span><b>${euro2(ai.totaal_advies)}</b><small>${esc(t("ai.berekend"))}</small></div>
+      <div class="tile"><span>${esc(t("ai2.t_vast"))}</span><b>${euro2(ai.totaal_vast)}</b><small>${esc(t("ai.berekend"))}</small></div></div></div>
+    <section class="card"><div class="row"><h2>${esc(t("ai2.per_dag"))}</h2><span class="note">${esc(t("ai2.plus_uitleg"))}</span></div>${aiStaven(ai.dagen)}</section>
+    <section class="card"><h2>${esc(t("ai2.dagen"))}</h2>
+      ${ai.dagen.slice().reverse().map((x) => `<button type="button" class="ai-rij" data-a="ai-dag" data-dag="${esc(x.dag)}">
+        <b>${esc(dagKort(x.dag))}</b><small>${esc(t("ai2.r_ai", { bedrag: euro2(x.ai) }))}</small><small>${esc(t(x.heeft_advies ? "ai2.r_advies" : "ai2.r_vast", { bedrag: euro2(x.advies) }))}</small>
+        <span class="${x.verschil > 0.02 ? "c-bat" : x.verschil < -0.02 ? "c-duur" : ""}">${esc(aiBedrag(x.verschil))}</span></button>`).join("")}
+      <p class="note">${esc(t("ai2.tik_dag"))}</p></section>` + hoe;
+}
+
+function aiDagSvg(d) {
+  const W = 330, H = 200, L = 32, R = 44, T = 22, B = 22;
+  const x = (h) => L + (W - L - R) * h / 24;
+  const yS = (p) => T + (H - T - B) * (1 - p / 100);
+  const pmax = Math.max(0.1, ...d.uren.map((u) => u.prijs));
+  const ps = [0.05, 0.1, 0.2, 0.25, 0.5, 1].find((v) => v * 4 >= pmax) || 0.25;
+  const ptop = ps * 4;
+  const yP = (e) => T + (H - T - B) * (1 - Math.max(0, e) / ptop);
+  let s = "";
+  for (const u of d.uren) if (u.ai_net_laden >= 0.15) s += `<rect x="${x(u.uur).toFixed(1)}" y="${T}" width="${(x(u.uur + 1) - x(u.uur)).toFixed(1)}" height="${H - T - B}" class="ai-netvlak"/>`;
+  for (const p of [0, 25, 50, 75, 100]) s += `<line x1="${L}" x2="${W - R}" y1="${yS(p).toFixed(1)}" y2="${yS(p).toFixed(1)}" class="ai-lijn"/><text x="${L - 5}" y="${(yS(p) + 3).toFixed(1)}" text-anchor="end" class="ai-as">${p}</text>`;
+  for (let i = 0; i <= 4; i++) s += `<text x="${W - R + 5}" y="${(yP(ps * i) + 3).toFixed(1)}" class="ai-as">${esc(fmtGetal(ps * i, 2))}</text>`;
+  s += `<text x="${L - 5}" y="${T - 10}" text-anchor="end" class="ai-as">%</text><text x="${W - R + 5}" y="${T - 10}" class="ai-as">€/kWh</text>`;
+  s += `<path d="${d.uren.map((u, i) => `${i ? "L" : "M"}${x(u.uur).toFixed(1)} ${yP(u.prijs).toFixed(1)} L${x(u.uur + 1).toFixed(1)} ${yP(u.prijs).toFixed(1)}`).join(" ")}" class="ai-prijs"/>`;
+  const adv = [[0, d.soc0], ...d.uren.map((u) => [u.uur + 1, u.soc_advies])];
+  s += `<path d="${adv.map(([h, v], i) => `${i ? "L" : "M"}${x(h).toFixed(1)} ${yS(v).toFixed(1)}`).join(" ")}" class="ai-advies"/>`;
+  const gem = d.uren.filter((u) => u.soc_ai != null);
+  if (gem.length) s += `<path d="${gem.map((u, i) => `${i ? "L" : "M"}${x(u.uur + 0.5).toFixed(1)} ${yS(u.soc_ai).toFixed(1)}`).join(" ")}" class="ai-ai"/>`;
+  for (const h of [0, 6, 12, 18, 24]) s += `<text x="${x(h).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="ai-as">${String(h).padStart(2, "0")}</text>`;
+  return `<svg class="ai-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(t("ai2.grafiek_aria"))}">${s}</svg>`;
+}
+
+function aiActies(d) {
+  const uit = [];
+  const vakken = d.advies_schema ? (d.advies_schema.vakken || (d.advies_schema.limiet ? [d.advies_schema] : [])) : [];
+  const advTekst = vakken.length ? vakken.map((v) => t("ai2.adv_vak", { van: uurT(v.start), tot: uurT(v.eind), limiet: v.limiet })).join(t("fi.en"))
+    : t("ai2.adv_geen");
+  for (const b of d.ai_laden) {
+    uit.push({ ic: "🔌", k: "net", titel: t("ai2.a_laden", { van: uurT(b.van), tot: uurT(b.tot), soc: Math.round(b.soc_tot) }),
+      sub: t("ai2.a_laden_sub", { min: euro(b.prijs_min, 2), max: euro(b.prijs_max, 2), kwh: fmtGetal(b.kwh, 1) }) + " " + t(d.heeft_advies ? "ai2.adv_was" : "ai2.vast_was", { wat: advTekst }) });
+  }
+  if (!d.ai_laden.length) uit.push({ ic: "🔌", k: "net", titel: t("ai2.a_niet_laden"), sub: t(d.heeft_advies ? "ai2.adv_was" : "ai2.vast_was", { wat: advTekst }) });
+  const p = d.ai_piek;
+  if (p) uit.push({ ic: "⚡", k: "bat", titel: t("ai2.a_piek", { van: uurT(p.van), tot: uurT(p.tot), kwh: fmtGetal(p.kwh, 1) }),
+    sub: t("ai2.a_piek_sub", { min: euro(p.prijs_min, 2), max: euro(p.prijs_max, 2), ai: p.soc_eind_ai == null ? "–" : Math.round(p.soc_eind_ai), adv: Math.round(p.soc_eind_advies) }) });
+  uit.push({ ic: "☀️", k: "zon", titel: t(d.zon_kwh < 2 ? "ai2.a_weinig_zon" : "ai2.a_zon", { kwh: fmtGetal(d.zon_kwh, 1) }), sub: t("ai2.a_zon_sub") });
+  return uit.map((a) => `<div class="ai-actie"><span class="ai-ic ${a.k}" aria-hidden="true">${a.ic}</span><span><b>${esc(a.titel)}</b><small>${esc(a.sub)}</small></span></div>`).join("");
+}
+
+function aiDagHtml() {
+  const d = aiDagData;
+  const kop = (sub) => paginaKop(t("ai2.titel"), aiDag ? dagLang(aiDag) : "…", sub).replace(/data-a="sluit"/g, 'data-a="ai-terug"');
+  if (!d) return kop("") + `<p class="card leeg">${esc(t("th.laden"))}</p>`;
+  if (d.fout) return kop("") + `<p class="card leeg">${esc(d.fout)}</p>`;
+  const v = d.verschil;
+  const sub = Math.abs(v) < 0.02 ? t("ai2.d_gelijk") : v > 0 ? t("ai2.d_goedkoper", { bedrag: euro2(v) }) : t("ai2.d_duurder", { bedrag: euro2(-v) });
+  const c = d.cijfers;
+  const kwh = (x) => fmtGetal(x, 1) + " kWh";
+  return kop(sub) +
+    `<section class="card"><h2>${esc(t("ai2.bat_prijs"))}</h2>${aiDagSvg(d)}
+      <div class="ai-leg"><span><i class="ai-l-ai"></i>${esc(t("ai2.l_ai"))}</span><span><i class="ai-l-adv"></i>${esc(t(d.heeft_advies ? "ai2.l_adv" : "ai2.l_vast"))}</span><span><i class="ai-l-prijs"></i>${esc(t("ai2.l_prijs"))}</span><span><i class="ai-l-net"></i>${esc(t("ai2.l_net"))}</span></div></section>
+    <section class="card"><h2>${esc(t("ai2.anders"))}</h2>${aiActies(d)}</section>
+    <section class="card"><h2>${esc(t("ai2.cijfers"))}</h2><div class="ai-tab">
+      <span></span><span class="k">${esc(t("ai2.t_ai"))}</span><span class="k">${esc(t(d.heeft_advies ? "ai2.t_advies_kort" : "ai2.t_vast"))}</span>
+      <span>${esc(t("ai2.c_net"))}</span><span>${kwh(c.ai.import)}</span><span>${kwh(c.advies.import)}</span>
+      <span>${esc(t("ai2.c_terug"))}</span><span>${kwh(c.ai.export)}</span><span>${kwh(c.advies.export)}</span>
+      <span>${esc(t("ai2.c_gem"))}</span><span>${c.ai.gem_prijs == null ? "–" : euro(c.ai.gem_prijs, 3)}</span><span>${c.advies.gem_prijs == null ? "–" : euro(c.advies.gem_prijs, 3)}</span>
+      <span>${esc(t("ai2.c_kosten"))}</span><span>${euro2(d.kosten.ai)}</span><span>${euro2(d.heeft_advies ? d.kosten.advies : d.kosten.vast)}</span></div>
+      <p class="note">${esc(t(d.heeft_advies ? "ai2.c_uitleg" : "ai2.c_uitleg_vast"))}</p></section>`;
+}
+
+async function openAiDag(dag) {
+  aiDag = dag; aiDagData = null;
+  tekenPaPagina();
+  if (!window.matchMedia("(min-width: 900px) and (orientation: landscape)").matches) window.scrollTo(0, 0);
+  try { aiDagData = await haal("api/advies/ai_dag?dag=" + encodeURIComponent(dag)); } catch (e) { aiDagData = { fout: e.message }; }
+  if (aiDag === dag && paPagina === "ai") tekenPaPagina();
 }
 
 document.querySelectorAll("#vs-verder .tik").forEach((k) => {
@@ -1078,7 +1187,9 @@ document.querySelectorAll("#vs-verder .tik").forEach((k) => {
 $("pa-detail").addEventListener("click", async (e) => {
   const a = e.target.closest("[data-a]");
   if (!a) return;
-  if (a.dataset.a === "sluit") { sluitPaPagina(); return; }
+  if (a.dataset.a === "sluit") { aiDag = null; sluitPaPagina(); return; }
+  if (a.dataset.a === "ai-dag") { openAiDag(a.dataset.dag); return; }
+  if (a.dataset.a === "ai-terug") { aiDag = null; aiDagData = null; tekenPaPagina(); return; }
   if (a.dataset.a === "aangepast") {
     const b = vergelijking && vergelijking.vast && vergelijking.vast.beste;
     if (!b) return;

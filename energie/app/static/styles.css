@@ -2035,3 +2035,36 @@ button.nw-status { cursor: pointer; }
 .nw-sorteer button { padding: 5px 9px; }
 .nw-cl small { row-gap: 1px; }
 .nw-cl small .nw-snel2 { flex-basis: 100%; display: flex; gap: 10px; }
+
+/* ---------- 1.25.0 · AI-modus tegenover het advies ---------- */
+.ai-svg { width: 100%; height: auto; display: block; }
+.ai-svg .ai-as { font: 600 9.5px var(--letter); fill: var(--stil); }
+.ai-svg .ai-lijn { stroke: var(--lijn); stroke-width: 1; }
+.ai-svg .ai-nul { stroke: var(--lijn-sterk); stroke-width: 1.2; }
+.ai-svg .ai-plus { fill: var(--bat); }
+.ai-svg .ai-min { fill: #E0457B; }
+.ai-svg .ai-netvlak { fill: rgba(224, 69, 123, 0.12); }
+.ai-svg .ai-prijs { fill: none; stroke: #E8A200; stroke-width: 1.4; opacity: 0.9; }
+.ai-svg .ai-advies { fill: none; stroke: var(--oranje); stroke-width: 2; stroke-dasharray: 5 4; }
+.ai-svg .ai-ai { fill: none; stroke: var(--bat); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.ai-leg { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--stil); }
+.ai-leg span { display: inline-flex; align-items: center; gap: 6px; }
+.ai-leg i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; flex: none; }
+.ai-leg .ai-l-ai { background: var(--bat); }
+.ai-leg .ai-l-adv { height: 0; border-top: 3px dashed var(--oranje); }
+.ai-leg .ai-l-prijs { background: #E8A200; }
+.ai-leg .ai-l-net { width: 10px; height: 10px; border-radius: 3px; background: rgba(224, 69, 123, 0.3); }
+.ai-rij { display: grid; grid-template-columns: 1fr auto auto auto; gap: 10px; align-items: center; width: 100%; padding: 10px 0; background: none; border: 0; border-top: 1px solid var(--lijn); font: inherit; font-size: 13.5px; color: var(--inkt); text-align: left; cursor: pointer; font-variant-numeric: tabular-nums; }
+.ai-rij b { font-weight: 700; }
+.ai-rij small { color: var(--stil); font-size: 12px; }
+.ai-rij > span { font-weight: 800; min-width: 56px; text-align: right; }
+.ai-actie { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 9px 0; border-top: 1px solid var(--lijn); font-size: 13.5px; }
+.ai-actie small { display: block; color: var(--stil); font-size: 12px; margin-top: 2px; }
+.ai-ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: 14px; }
+.ai-ic.net { background: rgba(224, 69, 123, 0.14); }
+.ai-ic.bat { background: rgba(24, 148, 107, 0.14); }
+.ai-ic.zon { background: rgba(232, 162, 0, 0.16); }
+.ai-tab { display: grid; grid-template-columns: 1.3fr 1fr 1fr; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ai-tab span { padding: 8px 0; border-top: 1px solid var(--lijn); }
+.ai-tab span:nth-child(3n+2), .ai-tab span:nth-child(3n) { text-align: right; font-weight: 700; }
+.ai-tab span.k, .ai-tab span:nth-child(1) { border-top: 0; color: var(--stil); font-size: 11.5px; font-weight: 700; }

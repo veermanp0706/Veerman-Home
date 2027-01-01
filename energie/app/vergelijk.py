@@ -50,6 +50,8 @@ def reeks(adv, eerste, laatste, regels_jaar=None):
             "t": t, "dag": dag, "epex": epex,
             "zon": (v["pv"] or 0) * K, "verbruik": (v["load"] or 0) * K,
             "import": (v["import"] or 0) * K, "export": (v["export"] or 0) * K,
+            "batt_in": (v.get("batt_in") or 0) * K, "batt_in_pv": (v.get("batt_in_pv") or 0) * K,
+            "batt_out": (v.get("batt_out") or 0) * K,
             "allin": tar.import_price(epex), "terug": tar.export_value(epex, regel_dag),
         })
     dagen = {d for d, n in per_dag.items() if n >= 20}
@@ -221,6 +223,92 @@ def werkelijk(uren):
     return sum(u["import"] * u["allin"] - u["export"] * u["terug"] for u in uren)
 
 
+def _laad_en_limiet(adv, dag, st):
+    """Een schema of advies ({start, eind, limiet} of met vakken) als laaduren en limiet per uur."""
+    laad, lim = set(), {}
+    if not st or not (st.get("limiet") or st.get("vakken")):
+        return laad, lim
+    s, _ = day_bounds(dag)
+    cap = adv.app.capacity
+    for v in st.get("vakken") or [st]:
+        if not v.get("limiet"):
+            continue
+        a, b = int(v["start"]), int(v["eind"])
+        for h in range(a, b if b > a else b + 24):
+            laad.add(s + h * 3600)
+            lim[s + h * 3600] = cap * v["limiet"] / 100
+    return laad, lim
+
+
+def _spoor(adv, uren, soc0, laad, lim, reserve=None):
+    """Zelfde rekenregels als Advisor._simuleer, maar met de batterijstand en net per uur."""
+    from advisor import LAADVERMOGEN_STD, RENDEMENT
+    cap = adv.app.capacity
+    res = cap * (adv.cfg["reserve"] if reserve is None else reserve) / 100
+    soc, kosten, uit = soc0, 0.0, []
+    for u in uren:
+        netto = u["verbruik"] - u["zon"]
+        l_ = lim.get(u["t"], 0)
+        imp = exp = net_laden = 0.0
+        if u["t"] in laad and soc < l_:
+            bij = min(LAADVERMOGEN_STD * RENDEMENT, l_ - soc)
+            net_laden = bij / RENDEMENT
+            soc += bij
+            imp = max(netto, 0) + net_laden
+            exp = max(-netto, 0)
+        elif netto > 0:
+            o = min(netto, max(soc - res, 0) * RENDEMENT, LAADVERMOGEN_STD)
+            soc -= o / RENDEMENT
+            imp = netto - o
+        else:
+            bij = min(-netto * RENDEMENT, cap - soc, LAADVERMOGEN_STD * RENDEMENT)
+            soc += bij
+            exp = -netto - bij / RENDEMENT
+        kosten += imp * u["allin"] - exp * u["terug"]
+        uit.append({"t": u["t"], "soc": soc, "import": imp, "export": exp, "net_laden": net_laden})
+    return kosten, uit
+
+
+def _correctie(adv, eerste):
+    """Hoe ver zit de simulatie naast de meter op gewone dagen (laatste 28 dagen vóór de AI)."""
+    kal_uren, kal_dagen = reeks(adv, eerste - dt.timedelta(days=28), eerste - dt.timedelta(days=1))
+    kal_dagen = [d for d in kal_dagen if adv.instelling_op(d).get("modus") != "ai"]
+    afw = []
+    for dag in kal_dagen:
+        u = [x for x in kal_uren if x["dag"] == dag]
+        st = adv.schema_op(dag)
+        laad, lim = _laad_en_limiet(adv, dag, st)
+        k, _ = _spoor(adv, u, _soc0(adv, dag), laad, lim, st.get("reserve"))
+        afw.append(werkelijk(u) - k)
+    return (sum(afw) / len(afw) if len(afw) >= 5 else 0.0), len(afw)
+
+
+def _soc0(adv, dag):
+    s, _ = day_bounds(dag)
+    soc_a, _ = adv.store.soc_edges(s, s + 3600)
+    return adv.app.capacity * (soc_a if soc_a is not None else 30) / 100
+
+
+def _advies_op(adv, dag):
+    """Het dagadvies van de app voor die dag (None = niet laden). Ontbreekt het, dan het vaste schema."""
+    d = adv.dagen.get(dag.isoformat()) or {}
+    if "advies" in d:
+        return d.get("advies"), True
+    return adv.schema_op(dag), False
+
+
+def _dag_rekenen(adv, dag, u, correctie):
+    eigen = adv.schema_op(dag)      # het laatste eigen schema vóór de AI-modus
+    soc0 = _soc0(adv, dag)
+    laad, lim = _laad_en_limiet(adv, dag, eigen)
+    k_vast, _ = _spoor(adv, u, soc0, laad, lim, eigen.get("reserve"))
+    adv_st, heeft = _advies_op(adv, dag)
+    laad, lim = _laad_en_limiet(adv, dag, adv_st)
+    k_adv, spoor = _spoor(adv, u, soc0, laad, lim, eigen.get("reserve"))
+    return {"ai": werkelijk(u), "advies": k_adv + correctie, "vast": k_vast + correctie,
+            "heeft_advies": heeft, "advies_schema": adv_st, "spoor": spoor, "soc0": soc0}
+
+
 def ai_vergelijking(adv, vandaag=None):
     vandaag = vandaag or dt.datetime.now(TZ).date()
     ai_dagen = sorted(d for d in adv.log_dagen("ai") if d < vandaag)
@@ -230,48 +318,92 @@ def ai_vergelijking(adv, vandaag=None):
         basis["ai_sinds"] = ai_log[-1]["vanaf"]
     if not ai_dagen:
         return {**basis, "status": "geen_ai"}
-    eerste, laatste = ai_dagen[0], ai_dagen[-1]
-    # modelcorrectie: hoe ver zit de simulatie naast de meter op gewone dagen (laatste 28 dagen vóór de AI)
-    kal_van = eerste - dt.timedelta(days=28)
-    kal_uren, kal_dagen = reeks(adv, kal_van, eerste - dt.timedelta(days=1))
-    kal_dagen = [d for d in kal_dagen if adv.instelling_op(d).get("modus") != "ai"]
-    cap = adv.app.capacity
-    afw = []
-    for dag in kal_dagen:
-        u = [x for x in kal_uren if x["dag"] == dag]
-        st = adv.schema_op(dag)
-        a, duur, lim = schema_naar(st)
-        s, _ = day_bounds(dag)
-        soc_a, _ = adv.store.soc_edges(s, s + 3600)
-        soc0 = cap * (soc_a if soc_a is not None else 30) / 100
-        k = adv._simuleer(u, soc0, {s + h * 3600 for h in range(a, a + duur)}, cap * lim / 100, st.get("reserve"))[0]
-        afw.append(werkelijk(u) - k)
-    correctie = sum(afw) / len(afw) if len(afw) >= 5 else 0.0
-
-    uren, dagen = reeks(adv, eerste, laatste)
+    correctie, n_kal = _correctie(adv, ai_dagen[0])
+    uren, dagen = reeks(adv, ai_dagen[0], ai_dagen[-1])
     rij = []
     for dag in dagen:
         if dag not in ai_dagen:
             continue
-        u = [x for x in uren if x["dag"] == dag]
-        eigen = adv.schema_op(dag)  # het laatste eigen schema vóór de AI-modus
-        a, duur, lim = schema_naar(eigen)
-        s, _ = day_bounds(dag)
-        soc_a, _ = adv.store.soc_edges(s, s + 3600)
-        soc0 = cap * (soc_a if soc_a is not None else 30) / 100
-        k_eigen = adv._simuleer(u, soc0, {s + h * 3600 for h in range(a, a + duur)}, cap * lim / 100, eigen.get("reserve"))[0]
-        k_ai = werkelijk(u)
-        k_eigen_gecorr = k_eigen + correctie
-        rij.append({"dag": dag.isoformat(), "ai": round(k_ai, 2), "eigen": round(k_eigen_gecorr, 2),
-                    "verschil": round(k_eigen_gecorr - k_ai, 2)})
-    tot_ai = sum(r["ai"] for r in rij)
-    tot_eigen = sum(r["eigen"] for r in rij)
+        r = _dag_rekenen(adv, dag, [x for x in uren if x["dag"] == dag], correctie)
+        rij.append({"dag": dag.isoformat(), "ai": round(r["ai"], 2), "advies": round(r["advies"], 2),
+                    "vast": round(r["vast"], 2), "eigen": round(r["vast"], 2),
+                    "verschil": round(r["advies"] - r["ai"], 2), "heeft_advies": r["heeft_advies"]})
+    tot = lambda k: round(sum(r[k] for r in rij), 2)
     return {
         **basis, "status": "ok" if rij else "geen_gegevens", "dagen": rij,
-        "totaal_ai": round(tot_ai, 2), "totaal_eigen": round(tot_eigen, 2),
-        "verschil": round(tot_eigen - tot_ai, 2),   # positief: AI was goedkoper
-        "correctie": round(correctie, 2), "kalibratie_dagen": len(afw),
+        "totaal_ai": tot("ai"), "totaal_advies": tot("advies"), "totaal_vast": tot("vast"), "totaal_eigen": tot("vast"),
+        "verschil": round(tot("advies") - tot("ai"), 2),          # positief: AI was goedkoper dan het advies
+        "verschil_vast": round(tot("vast") - tot("ai"), 2),
+        "beter": sum(1 for r in rij if r["verschil"] > 0.02), "slechter": sum(1 for r in rij if r["verschil"] < -0.02),
+        "correctie": round(correctie, 2), "kalibratie_dagen": n_kal,
         "eigen_schema": adv.schema_op(ai_dagen[-1]),
+    }
+
+
+def _blokken(uren, test):
+    """Aaneengesloten uren waarvoor test(u) waar is -> [(eerste, laatste)]."""
+    out, huidig = [], None
+    for u in uren:
+        if test(u):
+            huidig = [u, u] if huidig is None else [huidig[0], u]
+        elif huidig:
+            out.append(huidig); huidig = None
+    if huidig:
+        out.append(huidig)
+    return out
+
+
+def ai_dag(adv, dag):
+    """Eén AI-dag: batterij gemeten tegenover het advies (berekend), prijzen en wat de AI anders deed."""
+    if adv.instelling_op(dag).get("modus") != "ai":
+        raise ValueError("geen dag met de AI-modus")
+    ai_dagen = sorted(d for d in adv.log_dagen("ai"))
+    correctie, _ = _correctie(adv, ai_dagen[0] if ai_dagen else dag)
+    uren, dagen = reeks(adv, dag, dag)
+    if dag not in dagen:
+        raise ValueError("te weinig metingen op deze dag")
+    r = _dag_rekenen(adv, dag, uren, correctie)
+    cap = adv.app.capacity
+    s, e = day_bounds(dag)
+    soc_ai = {t - t % 3600: v for t, v in adv.store.soc_series(s, e, step=3600)}
+    per_uur = []
+    for u, sp in zip(uren, r["spoor"]):
+        h = dt.datetime.fromtimestamp(u["t"], TZ).hour
+        net_laden = max(0.0, u["batt_in"] - u["batt_in_pv"])
+        per_uur.append({"uur": h, "prijs": round(u["allin"], 4),
+                        "soc_ai": None if soc_ai.get(u["t"]) is None else round(soc_ai[u["t"]], 1),
+                        "soc_advies": round(sp["soc"] / cap * 100, 1),
+                        "ai_net_laden": round(net_laden, 3), "ai_ontladen": round(u["batt_out"], 3),
+                        "advies_net_laden": round(sp["net_laden"], 3)})
+    # wat de AI deed: laden van het net en ontladen
+    laden = [{"van": b[0]["uur"], "tot": b[1]["uur"] + 1,
+              "kwh": round(sum(x["ai_net_laden"] for x in per_uur if b[0]["uur"] <= x["uur"] <= b[1]["uur"]), 2),
+              "prijs_min": min(x["prijs"] for x in per_uur if b[0]["uur"] <= x["uur"] <= b[1]["uur"]),
+              "prijs_max": max(x["prijs"] for x in per_uur if b[0]["uur"] <= x["uur"] <= b[1]["uur"]),
+              "soc_tot": max((x["soc_ai"] or 0) for x in per_uur if b[0]["uur"] <= x["uur"] <= b[1]["uur"])}
+             for b in _blokken(per_uur, lambda x: x["ai_net_laden"] >= 0.15)]
+    dure = sorted(per_uur, key=lambda x: -x["prijs"])[:4]
+    ontl = sum(x["ai_ontladen"] for x in dure)
+    ai_imp = sum(u["import"] for u in uren); ai_exp = sum(u["export"] for u in uren)
+    ad_imp = sum(x["import"] for x in r["spoor"]); ad_exp = sum(x["export"] for x in r["spoor"])
+    gem = lambda kosten_imp, kwh: round(kosten_imp / kwh, 4) if kwh > 0.05 else None
+    return {
+        "dag": dag.isoformat(), "uren": per_uur, "soc0": round(r["soc0"] / cap * 100, 1),
+        "kosten": {"ai": round(r["ai"], 2), "advies": round(r["advies"], 2), "vast": round(r["vast"], 2)},
+        "verschil": round(r["advies"] - r["ai"], 2), "heeft_advies": r["heeft_advies"],
+        "advies_schema": r["advies_schema"],
+        "ai_laden": laden,
+        "ai_piek": {"kwh": round(ontl, 2), "van": min(x["uur"] for x in dure), "tot": max(x["uur"] for x in dure) + 1,
+                    "prijs_min": min(x["prijs"] for x in dure), "prijs_max": max(x["prijs"] for x in dure),
+                    "soc_eind_ai": next((x["soc_ai"] for x in reversed(per_uur) if x["soc_ai"] is not None), None),
+                    "soc_eind_advies": per_uur[-1]["soc_advies"] if per_uur else None},
+        "zon_kwh": round(sum(u["zon"] for u in uren), 2),
+        "cijfers": {
+            "ai": {"import": round(ai_imp, 1), "export": round(ai_exp, 1), "gem_prijs": gem(sum(u["import"] * u["allin"] for u in uren), ai_imp)},
+            "advies": {"import": round(ad_imp, 1), "export": round(ad_exp, 1),
+                       "gem_prijs": gem(sum(x["import"] * u["allin"] for x, u in zip(r["spoor"], uren)), ad_imp)},
+        },
+        "correctie": round(correctie, 2),
     }
 
 

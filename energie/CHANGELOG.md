@@ -1,5 +1,13 @@
 # Wijzigingen
 
+## 1.25.0
+
+- **AI-modus tegenover het advies van de app** (ontwerp 26), onder Verder vooruit kijken → AI-modus:
+  - Totaal: hoeveel goedkoper of duurder de AI-modus was dan het dagadvies van de app, met het aantal betere en slechtere dagen, en ter vergelijking je vaste schema.
+  - Verschil per dag in een staafgrafiek (euro's op de as) en een lijst met alle dagen.
+  - Per dag: de batterijstand met de AI (gemeten) naast het advies (berekend), met de stroomprijs en wanneer de AI van het net laadde; in gewone taal wat de AI anders deed; en de cijfers van die dag naast elkaar.
+- De vergelijking gebruikt het laadplan dat de app die dag adviseerde (valt terug op je vaste schema als er geen advies bewaard is) en rekent met de regels van 2027.
+
 ## 1.24.6
 
 - **Stiller voor de NAS:** de app schrijft het netwerkverkeer, de netwerkinstellingen en de stooktijd nog maar eens per 15 minuten naar schijf in plaats van elke minuut (en bij afsluiten altijd). Een nieuw apparaat of een eigen naam wordt wel meteen bewaard.
