@@ -680,6 +680,8 @@ class Advisor(threading.Thread):
             return
         if p["gelijk_aan_schema"]:
             return
+        if self.instelling_op(dt.date.fromisoformat(p["dag"])).get("modus") == "ai":
+            return  # de AI-modus beslist zelf: niets in te stellen
         n.advies(p)
 
     # --- terugrekenen ---------------------------------------------------------------------

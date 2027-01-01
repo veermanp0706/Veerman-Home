@@ -131,6 +131,21 @@ function tekenVsBand() {
     else zin += " " + t("vs2.uitleg_niet");
     if (p.extra_winst > 0) zin += " " + t("vs3.extra_ja", { bedrag: euro2(p.extra_winst) });
     else if (p.extra_afgewezen) zin += " " + t("vs3.extra_nee", { bedrag: euro2(p.extra_afgewezen), drempel: euro2(p.drempel || 0.25) });
+    if (d.ai && d.ai.morgen) {
+      // De AI-modus beslist morgen zelf: het advies is alleen nog ter vergelijking.
+      $("vs-label").textContent = t("ai3.label", { dag: adviesDatum(p) });
+      pil.hidden = false;
+      pil.textContent = t("ai3.pil");
+      $("vs-kop").hidden = false;
+      $("vs-kop").textContent = t("ai3.kop");
+      vakkenEl.hidden = !vakken.length;
+      vakkenEl.innerHTML = vakken.length ? `<p class="note">${esc(t("ai3.vergelijk"))}</p>` + vakken.map((v, i) => vakRegel(i + 1, v)).join("") : "";
+      $("vs-uitleg").textContent = t("vs2.uitleg_basis", { dag: welke, zonwoord: zonWoord, zon: fmtGetal(zon, 1), verbruik: fmtGetal(verbruik, 1) }) + " " + t("ai3.uitleg");
+      $("vs-tegels").innerHTML =
+        vsTegel(welke, euro2(dagX.kosten_rest), t("ai3.zonder_laden")) +
+        vsTegel(t("ai3.advies_tegel"), euro2(p.besparing_vs_niets), t("ai3.advies_tegel_sub"));
+      return;
+    }
     $("vs-uitleg").textContent = zin;
     $("vs-tegels").innerHTML =
       vsTegel(welke, euro2(dagX.kosten_rest), t("vs2.verwacht")) +

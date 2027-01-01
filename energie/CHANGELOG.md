@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.25.1
+
+- **Morgen met de AI-modus:** staat de AI-modus voor morgen vastgelegd, dan zegt de pagina Morgen dat de AI zelf het laden regelt. Het advies van de app staat er alleen nog ter vergelijking, en de verwachting rekent zonder laden van het net (eerder rekende hij per ongeluk met het advies).
+- Geen avondmelding meer om een laadschema in te stellen als de AI-modus aan staat.
+
 ## 1.25.0
 
 - **AI-modus tegenover het advies van de app** (ontwerp 26), onder Verder vooruit kijken → AI-modus:

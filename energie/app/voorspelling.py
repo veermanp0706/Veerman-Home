@@ -184,12 +184,16 @@ def bouw(adv):
     # nog bijgesteld zijn, terwijl jij het advies van gisteravond al had ingesteld.
     vakken_vandaag = schema_vandaag(adv, vandaag)
     voeg_toe(vandaag, vakken_vandaag)
-    if advies and plan.get("dag") == morgen.isoformat():
+    # Staat morgen de AI-modus aan, dan beslist Enphase zelf; we rekenen dan zonder laden van het net.
+    # (schema_op geeft altijd het laatste eigen schema, dus de modus moet uit instelling_op komen.)
+    ai_morgen = adv.instelling_op(morgen).get("modus") == "ai"
+    ai_vandaag = adv.instelling_op(vandaag).get("modus") == "ai"
+    if ai_morgen:
+        pass
+    elif advies and plan.get("dag") == morgen.isoformat():
         voeg_toe(morgen, advies.get("vakken") or [advies])
     else:
-        sch = adv.schema_op(morgen)
-        if sch.get("modus") != "ai":
-            voeg_toe(morgen, [sch])
+        voeg_toe(morgen, [adv.schema_op(morgen)])
 
     # Vandaag: voorbije uren uit de metingen
     s_vandaag, e_vandaag = day_bounds(vandaag)
@@ -329,6 +333,7 @@ def bouw(adv):
         "vandaag": {**dag_uit(vandaag, vandaag_uren, True), "soc_nu": round(soc_nu) if soc_nu is not None else None,
                     "vakken": _vakken_vandaag(vakken_vandaag, gemeten, vandaag_uren, nu)},
         "morgen": dag_uit(morgen, morgen_uren, morgen_bekend) if morgen_uren else None,
+        "ai": {"vandaag": ai_vandaag, "morgen": ai_morgen},
         "basis": basis,
         "gisteren": gisteren(adv, vandaag - dt.timedelta(days=1), reserve),
     }
