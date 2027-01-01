@@ -12,6 +12,7 @@ import logging
 import math
 import os
 import random
+import re
 import sqlite3
 import threading
 import time
@@ -91,14 +92,31 @@ def uit_states(st):
             _lees(eid, s, decos, apparaten)
         except Exception as e:  # één vreemd apparaat mag de rest niet tegenhouden
             log.warning("netwerk: %s overgeslagen: %s", eid, e)
+    # Apparaten die de Deco's kennen, niet nog eens via Nmap tonen; de Deco's zelf ook niet
+    bekend = {x["mac"] for x in apparaten if not x.get("modem")} | {d["mac"] for d in decos}
+    apparaten = [x for x in apparaten if not (x.get("modem") and x["mac"] in bekend)]
     decos.sort(key=lambda d: (not d["hoofd"], d["naam"].lower()))
     apparaten.sort(key=lambda x: (-(x["down"] + x["up"]), x["naam"].lower()))
     return decos, apparaten
 
 
+_AUTO_NAAM = re.compile(r".* [0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}$")
+
+
 def _lees(eid, s, decos, apparaten):
         a = s.get("attributes") or {}
         soort = a.get("device_type")
+        if soort is None and a.get("source_type") == "router" and ("last_time_reachable" in a or a.get("reason")):
+            # Nmap Tracker: een apparaat dat niet via een Deco gaat (bijvoorbeeld aan de modem)
+            naam = str(a.get("friendly_name") or eid)
+            apparaten.append({
+                "id": eid, "naam": "Unknown" if _AUTO_NAAM.match(naam) else naam, "host": None,
+                "mac": _mac(a.get("mac")), "ip": a.get("ip"), "verbinding": None, "gast": False,
+                "deco": None, "modem": True, "online": s.get("state") == "home", "down": 0, "up": 0,
+                "sinds": s.get("last_changed"), "gezien": a.get("last_time_reachable"),
+            })
+            apparaten[-1]["prive"], apparaten[-1]["fabrikant"] = herkomst(apparaten[-1]["mac"])
+            return
         if soort not in ("deco", "client") or a.get("source_type") != "router":
             return
         thuis = s.get("state") == "home"
@@ -118,8 +136,8 @@ def _lees(eid, s, decos, apparaten):
                 "id": eid, "naam": str(a.get("ui_device_name") or a.get("host_name") or a.get("friendly_name") or eid),
                 "host": a.get("host_name"), "mac": _mac(a.get("mac")), "ip": a.get("ip") or a.get("ip_address"),
                 "verbinding": _verbinding(a.get("connection_type")), "gast": a.get("interface") == "guest",
-                "deco": a.get("deco_device") if isinstance(a.get("deco_device"), str) else None, "online": thuis,
-                "down": round(down, 2) if thuis else 0, "up": round(up, 2) if thuis else 0,
+                "deco": a.get("deco_device") if isinstance(a.get("deco_device"), str) else None, "modem": False, "online": thuis,
+                "down": round(down, 3) if thuis else 0, "up": round(up, 3) if thuis else 0,
                 "sinds": s.get("last_changed"),
             })
             apparaten[-1]["prive"], apparaten[-1]["fabrikant"] = herkomst(apparaten[-1]["mac"])
@@ -145,6 +163,8 @@ class Netwerk(threading.Thread):
         self._weg = {}        # mac -> sinds wanneer offline (tijd.time())
         self._gemeld = set()  # macs waarvoor de offline-melding al is verstuurd
         self._vorig = None
+        self._uit, self._uit_t = [], 0
+        self._demo_uit = ["device_tracker.a", "device_tracker.b", "device_tracker.c"] if demo else []
         if demo:
             self._demo_vullen()
 
@@ -204,6 +224,9 @@ class Netwerk(threading.Thread):
             eerste_keer = not self.cfg.get("begonnen")
             if eerste_keer:
                 self.cfg["begonnen"] = time.time()
+            eerste_modem = not self.cfg.get("begonnen_modem") and any(x.get("modem") for x in apparaten)
+            if eerste_modem:
+                self.cfg["begonnen_modem"] = time.time()
             for x in apparaten:
                 if not x["mac"]:
                     continue
@@ -213,8 +236,9 @@ class Netwerk(threading.Thread):
                                     (datum, x["mac"], vak, x["down"] + x["up"]))
                 g = self.cfg["gezien"].get(x["mac"])
                 if g is None:
-                    self.cfg["gezien"][x["mac"]] = {"eerst": time.time(), "oud": eerste_keer, "naam": x["naam"]}
-                    if not eerste_keer:
+                    oud = eerste_keer or (eerste_modem and x.get("modem"))
+                    self.cfg["gezien"][x["mac"]] = {"eerst": time.time(), "oud": oud, "naam": x["naam"]}
+                    if not oud:
                         nieuw.append(x)
                 elif x["online"]:
                     g["naam"] = x["naam"]
@@ -247,6 +271,55 @@ class Netwerk(threading.Thread):
                     self._gemeld.add(x["mac"])
                     notifier.stuur(f"{x['naam']} is offline", f"Al {OFFLINE_NA} minuten niet meer op je netwerk")
 
+    # --- uitgeschakelde trackers (entity registry) -----------------------------
+
+    PLATFORMS = ("tplink_deco", "nmap_tracker")
+
+    def _ws(self):
+        import ha_import
+        token = getattr(self.app, "ha_token", None)
+        if not token:
+            raise RuntimeError("geen toegang tot Home Assistant")
+        return ha_import.HomeAssistant(token)
+
+    def uitgeschakeld(self, vers=False):
+        """Trackers van de Deco- en Nmap-integratie die Home Assistant zelf heeft uitgezet."""
+        if self.demo:
+            return list(self._demo_uit)
+        if not vers and time.time() - self._uit_t < 120:
+            return self._uit
+        try:
+            ha = self._ws()
+            try:
+                lijst = ha.call({"type": "config/entity_registry/list"}) or []
+            finally:
+                ha.close()
+            self._uit = [e["entity_id"] for e in lijst if e.get("platform") in self.PLATFORMS
+                         and e.get("entity_id", "").startswith("device_tracker.") and e.get("disabled_by") == "integration"]
+        except Exception as e:
+            log.info("uitgeschakelde trackers niet opgehaald: %s", e)
+            self._uit = []
+        self._uit_t = time.time()
+        return self._uit
+
+    def inschakelen(self):
+        ids = self.uitgeschakeld(vers=True)
+        if self.demo:
+            n = len(self._demo_uit)
+            self._demo_uit = []
+            return {"ok": True, "aantal": n}
+        if not ids:
+            return {"ok": True, "aantal": 0}
+        ha = self._ws()
+        try:
+            for eid in ids:
+                ha.call({"type": "config/entity_registry/update", "entity_id": eid, "disabled_by": None})
+        finally:
+            ha.close()
+        log.info("netwerk: %d trackers ingeschakeld", len(ids))
+        self._uit, self._uit_t = [], time.time()
+        return {"ok": True, "aantal": len(ids)}
+
     # --- voor de app -----------------------------------------------------------
 
     def _extra(self, x):
@@ -268,6 +341,8 @@ class Netwerk(threading.Thread):
         online = [x for x in apparaten if x["online"]]
         for d in decos:
             hier = [x for x in online if x["deco"] == d["naam"]]
+            d["down"] = round(sum(x["down"] for x in hier), 3)
+            d["up"] = round(sum(x["up"] for x in hier), 3)
             d["aantal"] = len(hier)
             d["mbit"] = round(sum(x["down"] + x["up"] for x in hier), 2)
         return {
@@ -275,7 +350,10 @@ class Netwerk(threading.Thread):
             "nieuw": [{"mac": x["mac"], "naam": x["naam"], "deco": x["deco"], "verbinding": x["verbinding"],
                        "eerst": dt.datetime.fromtimestamp(x["eerst"], TZ).isoformat()} for x in nieuw],
             "online": len(online), "mbit": round(sum(x["down"] + x["up"] for x in online), 2),
+            "down": round(sum(x["down"] for x in online), 3), "up": round(sum(x["up"] for x in online), 3),
             "nieuw_melding": bool(self.cfg.get("nieuw_melding")),
+            "uit": len(self.uitgeschakeld()),
+            "modem": sum(1 for x in online if x.get("modem")),
             "melden_kan": bool(getattr(getattr(self.app, "notifier", None), "cfg", {}).get("doel")),
         }
 
@@ -335,14 +413,10 @@ def demo_states(zet):
             deco_device=None if hoofd else "Meterkast")
     apparaten = [
         ("Meterkast", "Apple TV", "wired", 16.2, 0.4, "192.168.178.31", True),
-        ("Meterkast", "NAS", "wired", 1.1, 0.2, "192.168.178.124", True),
-        ("Meterkast", "Home Assistant", "wired", 0.3, 0.1, "192.168.178.47", True),
-        ("Meterkast", "Hue Bridge", "wired", 0, 0, "192.168.178.20", True),
         ("Meterkast", "Google Nest Hub", "band5", 0.2, 0, "192.168.178.62", True),
         ("Meterkast", "Apple Watch van Monique", "band2_4", 0, 0, "192.168.178.36", True),
         ("Meterkast", "Bosch kookplaat", "band5", 0, 0, "192.168.178.82", True),
         ("Meterkast", "LG OLED65G1", "band5", 0, 0, "192.168.178.40", True),
-        ("Meterkast", "Enphase Gateway", "wired", 0.1, 0.1, "192.168.178.50", True),
         ("Slaapkamer Sander", "iPhone van Sander", "band5", 1.8, 0.2, "192.168.178.88", True),
         ("Slaapkamer Sander", "Tado Bridge X", "band2_4", 0, 0, "192.168.178.41", True),
         ("Slaapkamer Sander", "HomeWizard P1", "band2_4", 0, 0, "192.168.178.45", True),
@@ -354,6 +428,13 @@ def demo_states(zet):
         ("Slaapkamer Sander", "Unknown", "band5", 0.3, 0, "192.168.178.93", True),
         ("Meterkast", "Unknown", "band5", 0, 0, "192.168.178.94", True),
     ]
+    for naam, mac, ip, aan in (("Philips Lighting BV 1C:35:BB", "ec:b5:fa:1c:35:bb", "192.168.178.21", True),
+                               ("Raspberry Pi Trading 3A:12:8F", "dc:a6:32:3a:12:8f", "192.168.178.157", True),
+                               ("NAS", "6c:1f:f7:11:22:33", "192.168.178.124", True),
+                               ("Enphase Energy 44:55:66", "00:1d:c0:44:55:66", "192.168.178.50", True),
+                               ("Apple TV", "DE:MO:00:00:00:00", "192.168.178.31", True)):
+        zet(f"device_tracker.nmap_{ip.replace('.', '_')}", "home" if aan else "not_home", friendly_name=naam, source_type="router",
+            ip=ip, mac=mac, last_time_reachable="2027-01-01T16:22:27+01:00", reason="arp-response")
     for i, (deco, naam, ct, down, up, ip, aan) in enumerate(apparaten):
         mac = {"Galaxy-A54": "DE-MO-00-00-00-99"}.get(naam, f"DE-MO-00-00-00-{i:02d}")
         if naam == "Unknown":

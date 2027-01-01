@@ -1959,8 +1959,6 @@ main.nw-grid > * { box-sizing: border-box; }
 .nw-vouw { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 0; color: var(--inkt); cursor: pointer; text-align: left; }
 .nw-vouw h2 { flex: 1; }
 .nw-voet { text-align: center; padding: 0 12px 8px; }
-.nw-status { align-self: flex-start; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(24, 148, 107, 0.12); color: var(--bat-tekst, #13795A); }
-.nw-status.uit { background: rgba(224, 69, 123, 0.12); color: #B3305E; }
 .nw-det { display: grid; grid-template-columns: auto minmax(0, 1fr); margin: 0; font-size: 14px; }
 .nw-det dt, .nw-det dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--lijn); }
 .nw-det dt { color: var(--stil); padding-right: 12px; }
@@ -1970,3 +1968,61 @@ main.nw-grid > * { box-sizing: border-box; }
 .nw-grafiek .nw-staaf { fill: var(--goedkoop, #1597B0); opacity: 0.8; }
 .nw-grafiek .nw-lijn { stroke: var(--lijn); stroke-width: 0.6; }
 .nw-grafiek .nw-as { font: 500 8.5px var(--letter); fill: var(--stil); }
+
+/* ---------- 1.24.0 · Netwerk, ontwerp 25 variant C ---------- */
+.nw-banner { display: flex; align-items: center; gap: 10px; border-radius: 20px; padding: 10px 12px; background: rgba(255, 122, 26, 0.12); border: 1px solid rgba(255, 122, 26, 0.32); }
+.nw-banner.uit { background: rgba(232, 162, 0, 0.13); border-color: rgba(232, 162, 0, 0.4); }
+.nw-banner-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; text-align: left; font: inherit; color: var(--inkt); cursor: pointer; }
+.nw-banner-t b { display: block; font-size: 14px; }
+.nw-banner-t small { display: block; font-size: 12px; color: var(--stil); }
+.nw-banner .nw-ic { background: rgba(255, 255, 255, 0.5); }
+.nw-status { display: flex; align-items: center; gap: 10px; font: 700 15px var(--letter); color: var(--inkt); background: none; border: 0; padding: 0; text-align: left; width: 100%; }
+button.nw-status { cursor: pointer; }
+.nw-status i { width: 10px; height: 10px; border-radius: 50%; background: #18946B; box-shadow: 0 0 0 4px rgba(24, 148, 107, 0.15); flex: none; }
+.nw-status.rood i { background: #E0457B; box-shadow: 0 0 0 4px rgba(224, 69, 123, 0.18); }
+.nw-status.rood { color: #B3305E; }
+.nw-pijl { margin-left: auto; color: var(--stil); font-size: 20px; }
+.nw-tot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.nw-tot div { display: flex; align-items: baseline; gap: 8px; padding: 11px 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.55); border: 1px solid var(--lijn); }
+:root[data-theme="dark"] .nw-tot div { background: rgba(255, 255, 255, 0.05); }
+.nw-tot i { font-style: normal; width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 14px; align-self: center; flex: none; }
+.nw-tot i.d { background: rgba(24, 148, 107, 0.13); color: #18946B; }
+.nw-tot i.u { background: rgba(255, 122, 26, 0.15); color: #C2560A; }
+.nw-tot b { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.nw-tot small { font-size: 12px; color: var(--stil); font-weight: 600; }
+.nw-topo { width: 100%; max-width: 380px; height: auto; display: block; align-self: center; overflow: visible; }
+.nw-topo.klein { width: 110px; flex: none; }
+.nw-topo text { font-family: var(--letter); }
+.nw-topo .nw-nm { font-size: 12.5px; font-weight: 700; text-anchor: middle; fill: var(--inkt); }
+.nw-topo .nw-sub { font-size: 10.5px; font-weight: 600; text-anchor: middle; fill: var(--stil); }
+.nw-topo .nw-tel { font-size: 11px; font-weight: 800; text-anchor: middle; }
+.nw-topo .nw-badge, .nw-topo .nw-modem { fill: #fff; }
+:root[data-theme="dark"] .nw-topo .nw-badge, :root[data-theme="dark"] .nw-topo .nw-modem { fill: #2A1F18; }
+.nw-klik { cursor: pointer; }
+.nw-klik:focus-visible { outline: none; }
+.nw-klik:focus-visible > circle:first-child, .nw-klik:focus-visible > rect:first-child { stroke: var(--oranje); stroke-width: 2; }
+.nw-aantal { color: var(--stil); font-weight: 700; font-size: 14px; }
+.nw-sorteer { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--lijn); flex: none; }
+.nw-sorteer button { border: 0; background: none; font: 700 12px var(--letter); color: var(--stil); padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.nw-sorteer button[aria-pressed="true"] { background: #fff; color: #20150E; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08); }
+:root[data-theme="dark"] .nw-sorteer button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.16); color: var(--inkt); }
+.nw-cl { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 2px; align-items: center; padding: 10px 0; width: 100%; background: none; border: 0; border-top: 1px solid var(--lijn); font: inherit; color: var(--inkt); text-align: left; cursor: pointer; }
+.nw-cl .nw-ic { grid-row: 1 / 3; width: 42px; height: 42px; border-radius: 50%; font-size: 19px; }
+.nw-cl b { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nw-cl small { font-size: 12px; color: var(--stil); font-variant-numeric: tabular-nums; display: flex; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.nw-cl small .d { color: #18946B; font-weight: 700; }
+.nw-cl small .u { color: #C2560A; font-weight: 700; }
+:root[data-theme="dark"] .nw-cl small .d { color: #4FC79B; }
+:root[data-theme="dark"] .nw-cl small .u { color: #FF9A4D; }
+.nw-cl.uit { opacity: 0.6; }
+.nw-stip { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; }
+.nw-stip i { width: 7px; height: 7px; border-radius: 50%; }
+.nw-vb { grid-row: 1 / 3; grid-column: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 10px; font-weight: 700; color: var(--stil); }
+.nw-vb.wifi svg { color: #18946B; }
+.nw-decokop { flex-direction: row; align-items: center; gap: 12px; }
+.nw-decokop .nw-det { flex: 1; font-size: 13px; }
+.nw-det dd.ok { color: var(--bat-tekst, #13795A); }
+.nw-det dd.rood { color: #B3305E; }
+.nw-status-pil { align-self: flex-start; font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(24, 148, 107, 0.12); color: var(--bat-tekst, #13795A); }
+.nw-status-pil.uit { background: rgba(224, 69, 123, 0.12); color: #B3305E; }
+.nw-link { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

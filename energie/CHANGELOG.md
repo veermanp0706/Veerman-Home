@@ -1,5 +1,14 @@
 # Wijzigingen
 
+## 1.24.0
+
+- **Netwerk in een nieuw jasje** (ontwerp 25, naar het voorbeeld van de Deco-app): bovenaan de status ("Alles werkt naar behoren", of welke Deco offline is), de totale download en upload, en een plaatje van je netwerk met internet, modem en je Deco's als torentjes met het aantal apparaten.
+- **Eén lijst met alle online apparaten**, met download en upload, de Deco waar ze aan hangen en kabel of wifi. Sorteren op Drukste of A–Z; filteren op Alle, Kabel, Wifi of Modem.
+- **Pagina per Deco:** tik op een Deco voor zijn status, verbinding, verkeer en al zijn apparaten.
+- **Apparaten aan de modem:** met de integratie Nmap Tracker in Home Assistant ziet de app ook apparaten die niet via een Deco gaan (zoals de NAS en de Hue Bridge). Apparaten die de Deco's al kennen, staan er maar één keer in.
+- **Uitgeschakelde apparaten aanzetten:** staan er Deco- of Nmap-apparaten uit in Home Assistant, dan meldt de app dat, met één knop om ze in te schakelen.
+- Kleine snelheden staan in kbit/s, net als in de Deco-app.
+
 ## 1.23.3
 
 - **Onbekende apparaten herkennen:** de app zoekt bij het MAC-adres de fabrikant op (bijvoorbeeld "Onbekend · Nintendo") en het icoon past zich daarop aan. Gebruikt een apparaat een privé-adres (telefoon, tablet, horloge of laptop), dan staat dat erbij. Op de detailpagina van een onbekend apparaat staan tips om uit te zoeken wat het is.

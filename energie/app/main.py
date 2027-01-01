@@ -35,7 +35,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.23.3"
+VERSION = "1.24.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -600,6 +600,8 @@ def make_handler(app):
                     return self._json(app.airco.bewaar(body))
                 if path == "/api/warmte/test":
                     return self._json(app.warmte.test())
+                if path == "/api/netwerk/inschakelen" and app.netwerk:
+                    return self._json(app.netwerk.inschakelen())
                 if path == "/api/netwerk/instellingen" and app.netwerk:
                     return self._json(app.netwerk.bewaar(body))
                 if path == "/api/thuis/instellingen" and app.home:
