@@ -1,5 +1,18 @@
 # Wijzigingen
 
+## 1.24.5
+
+- **Bioscoop met Netflix en andere streamingapps:** Netflix (en o.a. Prime Video, Videoland, NPO Start, YouTube, Ziggo GO) delen op de Apple TV niet wat er speelt. Staat zo'n app open, dan toont de app nu toch de bioscoopkaart met de suggesties voor licht en zonwering, zonder titel en tijd.
+
+## 1.24.4
+
+- **Modem-apparaten verdwijnen niet meer allemaal tegelijk:** als Nmap een apparaat even mist of de integratie herlaadt, stuurt Home Assistant geen IP, MAC en "laatst gezien" meer mee. De app onthoudt die gegevens nu zelf en houdt het apparaat in beeld (online tot 15 minuten na het laatste antwoord).
+
+## 1.24.3
+
+- **Netwerklijst rustiger:** apparaten van de modem (Nmap) verdwijnen niet meer even als ze één scan missen; ze tellen als online tot 15 minuten na hun laatste antwoord.
+- **Drukste springt minder:** alleen apparaten met echt verkeer (vanaf 50 kbit/s) staan bovenaan op snelheid; stille apparaten staan daaronder vast op naam.
+
 ## 1.24.2
 
 - **IP-adres bij alle apparaten** in de lijsten, niet alleen bij die van de modem. Download en upload staan er alleen nog als er verkeer is; dat maakt de lijst rustiger.

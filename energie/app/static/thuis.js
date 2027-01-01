@@ -1206,6 +1206,7 @@ var filmLaatst = [];
 var filmSleutel = "";
 function filmRegel(f, pos) {
   const rest = pos != null && f.duur ? f.duur - pos : null;
+  if (f.alleen_app) return t("fi.alleen_app", { app: f.titel });
   let sub = [f.app, f.seizoen].filter(Boolean).join(" · ");
   if (f.staat === "paused") sub += (sub ? " · " : "") + t("fi.gepauzeerd_om", { tijd: filmTijd(pos || 0) });
   else if (rest != null) {

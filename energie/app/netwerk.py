@@ -100,6 +100,20 @@ def uit_states(st):
     return decos, apparaten
 
 
+NMAP_MARGE = 15 * 60   # zo lang telt een Nmap-apparaat nog als online na de laatste keer dat het antwoordde
+
+
+def _recent(iso):
+    """Antwoordde het apparaat de afgelopen NMAP_MARGE nog? Nmap mist apparaten die even slapen."""
+    try:
+        t = dt.datetime.fromisoformat(str(iso))
+        if t.tzinfo is None:
+            t = t.replace(tzinfo=TZ)
+        return (dt.datetime.now(TZ) - t).total_seconds() < NMAP_MARGE
+    except (TypeError, ValueError):
+        return False
+
+
 _AUTO_NAAM = re.compile(r".* [0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}:[0-9A-Fa-f]{2}$")
 
 
@@ -112,7 +126,7 @@ def _lees(eid, s, decos, apparaten):
             apparaten.append({
                 "id": eid, "naam": "Unknown" if _AUTO_NAAM.match(naam) else naam, "host": None, "ha_naam": naam,
                 "mac": _mac(a.get("mac")), "ip": a.get("ip"), "verbinding": None, "gast": False,
-                "deco": None, "modem": True, "online": s.get("state") == "home", "down": 0, "up": 0,
+                "deco": None, "modem": True, "online": s.get("state") == "home" or _recent(a.get("last_time_reachable")), "down": 0, "up": 0,
                 "sinds": s.get("last_changed"), "gezien": a.get("last_time_reachable"),
             })
             apparaten[-1]["prive"], apparaten[-1]["fabrikant"] = herkomst(apparaten[-1]["mac"])
@@ -221,7 +235,7 @@ class Netwerk(threading.Thread):
     def _meet(self):
         if self.demo:
             return
-        decos, apparaten = uit_states(self._states())
+        decos, apparaten = self._lijst()
         if not decos and not apparaten:
             return
         self._namen(apparaten)
@@ -330,6 +344,39 @@ class Netwerk(threading.Thread):
 
     # --- voor de app -----------------------------------------------------------
 
+    def _lijst(self):
+        """Deco's en apparaten, aangevuld met wat de app van Nmap-apparaten onthoudt.
+
+        Ziet Nmap een apparaat even niet, of herlaadt de integratie, dan geeft Home Assistant
+        geen IP, MAC en 'laatst gezien' meer mee. Dan gebruiken we wat we eerder zagen."""
+        st = self._states()
+        decos, apparaten = uit_states(st)
+        nu = dt.datetime.now(TZ)
+        with self.lock:
+            cache = self.cfg.setdefault("nmap", {})
+            gezien = set()
+            for x in apparaten:
+                if not x.get("modem"):
+                    continue
+                gezien.add(x["id"])
+                vorig = cache.get(x["id"]) or {}
+                laatst = x.get("gezien") or (nu.isoformat() if x["online"] else vorig.get("laatst"))
+                cache[x["id"]] = {"mac": x["mac"], "ip": x["ip"], "ha_naam": x.get("ha_naam"), "laatst": laatst}
+            deco_macs = {x["mac"] for x in apparaten if not x.get("modem")} | {d["mac"] for d in decos}
+            for eid, c in list(cache.items()):
+                s_ = st.get(eid)
+                if eid in gezien or s_ is None or not c.get("mac") or c["mac"] in deco_macs:
+                    continue
+                naam = str((s_.get("attributes") or {}).get("friendly_name") or c.get("ha_naam") or eid)
+                x = {"id": eid, "naam": "Unknown" if _AUTO_NAAM.match(naam) else naam, "host": None, "ha_naam": naam,
+                     "mac": c["mac"], "ip": c.get("ip"), "verbinding": None, "gast": False, "deco": None, "modem": True,
+                     "online": s_.get("state") == "home" or _recent(c.get("laatst")), "down": 0, "up": 0,
+                     "sinds": s_.get("last_changed"), "gezien": c.get("laatst")}
+                x["prive"], x["fabrikant"] = herkomst(x["mac"])
+                apparaten.append(x)
+        apparaten.sort(key=lambda x: (-(x["down"] + x["up"]), x["naam"].lower()))
+        return decos, apparaten
+
     def _namen(self, apparaten):
         """Eigen namen uit de app gaan voor op de naam uit de Deco-app of Home Assistant."""
         namen = self.cfg.get("namen") or {}
@@ -351,7 +398,7 @@ class Netwerk(threading.Thread):
         return x
 
     def overzicht(self):
-        decos, apparaten = uit_states(self._states())
+        decos, apparaten = self._lijst()
         self._namen(apparaten)
         if not decos and not apparaten:
             return {"ok": True, "gevonden": False}
@@ -379,7 +426,7 @@ class Netwerk(threading.Thread):
 
     def apparaat(self, mac):
         mac = _mac(mac)
-        _, apparaten = uit_states(self._states())
+        _, apparaten = self._lijst()
         self._namen(apparaten)
         x = next((a for a in apparaten if a["mac"] == mac), None)
         if not x:

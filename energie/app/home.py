@@ -369,7 +369,28 @@ class Home:
                  "beeld": hashlib.sha1(str(a.get("entity_picture")).encode()).hexdigest()[:10] if a.get("entity_picture") else None}
             if beste is None or (f["staat"] == "playing" and beste["staat"] != "playing"):
                 beste = f
+        if beste is None:
+            beste = Home._film_app(st)
         return beste
+
+    VIDEO_APPS = ("netflix", "prime video", "videoland", "npo start", "npo", "youtube", "ziggo go", "disney", "tv",
+                  "apple tv", "hbo", "max", "skyshowtime", "viaplay", "pathé thuis", "kijk", "rtl", "plex", "vlc")
+
+    @staticmethod
+    def _film_app(st):
+        """Apps als Netflix delen niet wat er speelt (geen titel, status blijft 'idle').
+        Staat zo'n video-app open op de Apple TV of tv, dan tonen we een eenvoudige bioscoopkaart."""
+        for eid, s in st.items():
+            if not eid.startswith("media_player.") or s.get("state") in ("off", "standby", "unavailable", "unknown", None):
+                continue
+            a = s.get("attributes") or {}
+            app = str(a.get("app_name") or "").strip()
+            if not app or app.lower() not in Home.VIDEO_APPS:
+                continue
+            return {"id": eid, "apparaat": a.get("friendly_name") or eid, "staat": "paused" if s.get("state") == "paused" else "playing",
+                    "titel": app, "aflevering": None, "seizoen": None, "app": None, "alleen_app": True,
+                    "duur": None, "positie": None, "positie_tijd": None, "beeld": None}
+        return None
 
     def film_beeld(self):
         """De hoes of poster van wat er nu speelt (via de beeldproxy van Home Assistant), even bewaard."""

@@ -114,7 +114,12 @@ function nwSorteer(lijst) {
   const l = lijst.slice();
   if (nwSort === "az") l.sort((a, b) => nwNaam(a).localeCompare(nwNaam(b), locale(), { sensitivity: "base" }));
   else if (nwSort === "ip") l.sort((a, b) => nwIpGetal(a.ip) - nwIpGetal(b.ip));
-  else l.sort((a, b) => (b.down + b.up) - (a.down + a.up) || nwNaam(a).localeCompare(nwNaam(b), locale()));
+  else {
+    // Drukste: alleen apparaten met echt verkeer (≥ 50 kbit/s) bovenaan op snelheid, de rest vast op naam.
+    // Zo springen stille apparaten niet steeds van plek.
+    const druk = (x) => (x.down + x.up >= 0.05 ? x.down + x.up : 0);
+    l.sort((a, b) => druk(b) - druk(a) || nwNaam(a).localeCompare(nwNaam(b), locale(), { sensitivity: "base" }));
+  }
   return l;
 }
 
