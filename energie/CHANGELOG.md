@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 1.24.1
+
+- **Naam geven in de app:** op de pagina van een apparaat staat nu een kaart Naam. Geef een onbekend apparaat (of elk ander) een eigen naam; die geldt alleen in deze app en gaat voor op de naam uit de Deco-app of Home Assistant. Met "Oorspronkelijke naam" zet je hem terug.
+- Tips bij onbekende apparaten aan de modem: open het IP-adres in je browser of kijk in de modem.
+
 ## 1.24.0
 
 - **Netwerk in een nieuw jasje** (ontwerp 25, naar het voorbeeld van de Deco-app): bovenaan de status ("Alles werkt naar behoren", of welke Deco offline is), de totale download en upload, en een plaatje van je netwerk met internet, modem en je Deco's als torentjes met het aantal apparaten.

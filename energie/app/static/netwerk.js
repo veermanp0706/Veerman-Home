@@ -9,6 +9,7 @@ let nwStapel = [];            // geopende pagina's: {soort: "deco"|"modem"|"appa
 let nwApparaat = null;        // gegevens van het geopende apparaat
 let nwOfflineOpen = false;
 let nwBezig = false;
+let nwNaamBewerk = false;
 const NW_MODEM = "#4F86C9";
 const NW_HOOFD = "#1597B0";
 const NW_PALET = ["#8A63D2", "#E8A200", "#E0457B", "#18946B", "#C2560A"];
@@ -26,7 +27,7 @@ async function verversNetwerk() {
   if (top && top.soort === "apparaat") { try { nwApparaat = await haal("api/netwerk/apparaat?mac=" + encodeURIComponent(top.id)); } catch (e) { /* later */ } }
   if (tab !== "netwerk") return;
   tekenNetwerk();
-  if (nwStapel.length) tekenNwPagina();
+  if (nwStapel.length && !nwNaamBewerk) tekenNwPagina();
   nwTimer = setTimeout(verversNetwerk, document.hidden ? 60000 : 10000);
 }
 
@@ -243,6 +244,7 @@ function tekenNetwerk() {
 function nwOpen(item) {
   const eerste = !nwStapel.length;
   const doe = () => {
+    nwNaamBewerk = false;
     nwStapel.push(item);
     if (item.soort === "apparaat") nwApparaat = nwData && nwData.apparaten ? nwData.apparaten.find((x) => x.mac === item.id) || null : null;
     const el = $("nw-detail");
@@ -270,6 +272,7 @@ function nwSluitAlles() {
 }
 
 function nwTerug() {
+  nwNaamBewerk = false;
   if (nwStapel.length > 1) {
     nwStapel.pop();
     nwApparaat = null;
@@ -370,7 +373,8 @@ function nwApparaatPagina() {
           ${x.host && x.host !== x.naam ? `<dt>${esc(t("nw.host"))}</dt><dd>${esc(x.host)}</dd>` : ""}
         </dl>
       </section>
-      ${nwOnbekend(x) ? `<section class="card"><h2>${esc(t("nw.wat_is_dit"))}</h2><p class="note">${esc(t(x.prive ? "nw.tip_prive" : x.fabrikant ? "nw.tip_fabrikant" : "nw.tip_geen", { fab: x.fabrikant || "" }))}</p><p class="note">${esc(t(x.modem ? "nw.tip_naam_ha" : "nw.tip_naam"))}</p></section>` : ""}
+      ${nwNaamKaart(x)}
+      ${nwOnbekend(x) ? `<section class="card"><h2>${esc(t("nw.wat_is_dit"))}</h2><p class="note">${esc(t(x.prive ? "nw.tip_prive" : x.modem ? (x.fabrikant ? "nw.tip_modem_fab" : "nw.tip_modem") : x.fabrikant ? "nw.tip_fabrikant" : "nw.tip_geen", { fab: x.fabrikant || "", ip: x.ip || "" }))}</p></section>` : ""}
       ${x.modem ? "" : `<section class="card">
         <div class="row"><h2>${esc(t("nw.verkeer_vandaag"))}</h2><span class="note">Mbit/s</span></div>
         ${nwGrafiek(x.vandaag, x.vak_min || 10)}
@@ -382,8 +386,35 @@ function nwApparaatPagina() {
           <input type="checkbox" class="schakel" data-nw="offline_melding" data-mac="${esc(x.mac)}" ${x.melding ? "checked" : ""} ${kan ? "" : "disabled"}></label>
         <label class="keuze rij"><span class="stack"><b>${esc(t("nw.m_bekend"))}</b><small>${esc(t("nw.m_bekend_uitleg"))}</small></span>
           <input type="checkbox" class="schakel" data-nw="bekend" data-mac="${esc(x.mac)}" ${x.bekend ? "checked" : ""}></label>
-        ${x.modem ? "" : `<p class="note">${esc(t("nw.naam_uitleg"))}</p>`}
       </section>`;
+}
+
+function nwNaamKaart(x) {
+  if (nwNaamBewerk) {
+    return `<section class="card"><h2>${esc(t("nw.naam_kop"))}</h2>
+      <form class="nw-naam" data-nw-form="naam" data-mac="${esc(x.mac)}">
+        <input type="text" class="nw-invoer" name="naam" maxlength="60" value="${esc(x.eigen_naam ? x.naam : (nwOnbekend(x) ? "" : x.naam))}" placeholder="${esc(t("nw.naam_plek"))}" autocomplete="off" enterkeyhint="done">
+        <div class="nw-naam-knoppen">
+          ${x.eigen_naam ? `<button type="button" class="chip-knop" data-nw="naam_weg" data-mac="${esc(x.mac)}">${esc(t("nw.naam_weg"))}</button>` : ""}
+          <button type="button" class="chip-knop" data-nw="naam_stop">${esc(t("nw.annuleren"))}</button>
+          <button type="submit" class="chip-knop vol">${esc(t("nw.bewaren"))}</button>
+        </div>
+      </form>
+      <p class="note">${esc(t("nw.naam_bron", { naam: x.naam_bron || "–" }))}</p></section>`;
+  }
+  return `<section class="card"><div class="row"><span class="stack"><h2>${esc(t("nw.naam_kop"))}</h2>
+      <small class="note">${esc(x.eigen_naam ? t("nw.naam_eigen", { naam: x.naam_bron || "–" }) : nwOnbekend(x) ? t("nw.naam_geen") : t(x.modem ? "nw.naam_uit_ha" : "nw.naam_uit_deco"))}</small></span>
+      <button type="button" class="chip-knop${nwOnbekend(x) && !x.eigen_naam ? " vol" : ""}" data-nw="naam_geef">${esc(t(x.eigen_naam || !nwOnbekend(x) ? "nw.naam_wijzig" : "nw.naam_geef"))}</button></div></section>`;
+}
+
+async function nwNaamBewaren(mac, naam) {
+  nwNaamBewerk = false;
+  if (nwApparaat && nwApparaat.mac === mac) {
+    nwApparaat.eigen_naam = !!naam;
+    if (naam) nwApparaat.naam = naam; else nwApparaat.naam = nwApparaat.naam_bron || nwApparaat.naam;
+  }
+  tekenNwPagina();
+  await nwBewaar({ mac, naam });
 }
 
 function tekenNwPagina() {
@@ -426,6 +457,9 @@ function nwKlik(b) {
   else if (a === "sort") { nwSort = b.dataset.s; try { localStorage.setItem("nw-sort", nwSort); } catch (err) { /* geen opslag */ } tekenNetwerk(); if (nwStapel.length) tekenNwPagina(); }
   else if (a === "offline") { nwOfflineOpen = !nwOfflineOpen; tekenNetwerk(); }
   else if (a === "inschakelen") nwInschakelen();
+  else if (a === "naam_geef") { nwNaamBewerk = true; tekenNwPagina(); const i = $("nw-detail").querySelector(".nw-invoer"); if (i) { i.focus(); i.select(); } }
+  else if (a === "naam_stop") { nwNaamBewerk = false; tekenNwPagina(); }
+  else if (a === "naam_weg") nwNaamBewaren(b.dataset.mac, "");
   else if (a === "bekend" && b.tagName === "BUTTON") {
     if (nwData) nwData.nieuw = nwData.nieuw.filter((n) => n.mac !== b.dataset.mac);
     tekenNetwerk();
@@ -444,6 +478,12 @@ for (const id of ["nw-main", "nw-detail"]) {
     if (e.key !== "Enter" && e.key !== " ") return;
     const g = e.target.closest("g[data-nw]");
     if (g) { e.preventDefault(); nwKlik(g); }
+  });
+  el.addEventListener("submit", (e) => {
+    const f = e.target.closest("form[data-nw-form]");
+    if (!f) return;
+    e.preventDefault();
+    nwNaamBewaren(f.dataset.mac, (f.elements.naam.value || "").trim());
   });
   el.addEventListener("change", (e) => {
     const i = e.target.closest("input[data-nw]");

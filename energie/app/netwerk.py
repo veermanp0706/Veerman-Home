@@ -110,7 +110,7 @@ def _lees(eid, s, decos, apparaten):
             # Nmap Tracker: een apparaat dat niet via een Deco gaat (bijvoorbeeld aan de modem)
             naam = str(a.get("friendly_name") or eid)
             apparaten.append({
-                "id": eid, "naam": "Unknown" if _AUTO_NAAM.match(naam) else naam, "host": None,
+                "id": eid, "naam": "Unknown" if _AUTO_NAAM.match(naam) else naam, "host": None, "ha_naam": naam,
                 "mac": _mac(a.get("mac")), "ip": a.get("ip"), "verbinding": None, "gast": False,
                 "deco": None, "modem": True, "online": s.get("state") == "home", "down": 0, "up": 0,
                 "sinds": s.get("last_changed"), "gezien": a.get("last_time_reachable"),
@@ -149,7 +149,7 @@ class Netwerk(threading.Thread):
         self.app, self.demo = app, demo
         self.lock = threading.Lock()
         self.pad = os.path.join(data_dir, "netwerk.json")
-        self.cfg = {"bekend": {}, "offline_melding": [], "nieuw_melding": True, "gezien": {}, "begonnen": None}
+        self.cfg = {"bekend": {}, "offline_melding": [], "nieuw_melding": True, "gezien": {}, "begonnen": None, "namen": {}}
         try:
             with open(self.pad, encoding="utf-8") as f:
                 self.cfg.update(json.load(f))
@@ -191,6 +191,13 @@ class Netwerk(threading.Thread):
                 lijst = set(self.cfg["offline_melding"])
                 (lijst.add if body["offline_melding"] else lijst.discard)(mac)
                 self.cfg["offline_melding"] = sorted(lijst)
+            if mac and "naam" in body:
+                naam = str(body.get("naam") or "").strip()[:60]
+                namen = self.cfg.setdefault("namen", {})
+                if naam:
+                    namen[mac] = naam
+                else:
+                    namen.pop(mac, None)
             if "nieuw_melding" in body:
                 self.cfg["nieuw_melding"] = bool(body["nieuw_melding"])
             self._bewaar()
@@ -217,6 +224,7 @@ class Netwerk(threading.Thread):
         decos, apparaten = uit_states(self._states())
         if not decos and not apparaten:
             return
+        self._namen(apparaten)
         nu = dt.datetime.now(TZ)
         datum, vak = nu.date().isoformat(), (nu.hour * 60 + nu.minute) // VAK
         nieuw = []
@@ -322,6 +330,17 @@ class Netwerk(threading.Thread):
 
     # --- voor de app -----------------------------------------------------------
 
+    def _namen(self, apparaten):
+        """Eigen namen uit de app gaan voor op de naam uit de Deco-app of Home Assistant."""
+        namen = self.cfg.get("namen") or {}
+        for x in apparaten:
+            eigen = namen.get(x["mac"])
+            x["naam_bron"] = x.get("ha_naam") or x["naam"]
+            x["eigen_naam"] = bool(eigen)
+            if eigen:
+                x["naam"] = eigen
+        return apparaten
+
     def _extra(self, x):
         mac = x["mac"]
         g = self.cfg["gezien"].get(mac) or {}
@@ -333,6 +352,7 @@ class Netwerk(threading.Thread):
 
     def overzicht(self):
         decos, apparaten = uit_states(self._states())
+        self._namen(apparaten)
         if not decos and not apparaten:
             return {"ok": True, "gevonden": False}
         with self.lock:
@@ -360,6 +380,7 @@ class Netwerk(threading.Thread):
     def apparaat(self, mac):
         mac = _mac(mac)
         _, apparaten = uit_states(self._states())
+        self._namen(apparaten)
         x = next((a for a in apparaten if a["mac"] == mac), None)
         if not x:
             raise ValueError("apparaat niet gevonden")
