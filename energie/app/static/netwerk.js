@@ -22,20 +22,20 @@ async function verversNetwerk() {
   if (tab !== "netwerk") return;
   tekenNetwerk();
   if (nwDetail) tekenNwDetail();
-  nwTimer = setTimeout(verversNetwerk, 30000);
+  nwTimer = setTimeout(verversNetwerk, document.hidden ? 60000 : 10000);
 }
 
 const mbit = (v) => (v >= 0.05 ? fmtGetal(v, v < 10 ? 1 : 0) : v > 0 ? "<" + fmtGetal(0.1, 1) : "0");
 const nwVerb = (v) => (v ? v.split("+").map((d) => (d === "kabel" ? t("nw.kabel") : d + " GHz")).join(" + ") : t("nw.onbekend"));
 const nwTagKlasse = (v) => (v === "kabel" ? "kabel" : v === "2,4" ? "g24" : v ? "g5" : "kabel");
 
-function nwIcoon(naam) {
-  const n = (naam || "").toLowerCase();
+function nwIcoon(naam, fab) {
+  const n = ((naam || "") + " " + (fab || "")).toLowerCase();
   const regels = [[/watch/, "⌚"], [/iphone|galaxy|pixel|phone|telefoon|android/, "📱"], [/ipad|tablet/, "📱"], [/apple tv|chromecast|oled|\btv\b|lg |samsung tv|bravia/, "📺"],
     [/macbook|laptop|\bmac\b|imac|thinkpad|surface|pc\b|desktop/, "💻"], [/nas|synology|ugreen|dxp/, "🗄️"], [/home assistant|homeassistant/, "🏠"],
-    [/hue|lamp|licht/, "💡"], [/nest|google home|sonos|speaker|homepod|echo/, "🔊"], [/kookplaat|oven|vaatwas|wasmachine|droger|koelkast|bosch|miele|siemens/, "🍳"],
-    [/tado|thermostaat/, "🌡️"], [/p1|homewizard|enphase|envoy|gateway|omvormer/, "⚡"], [/playstation|xbox|switch|ps5|ps4/, "🎮"], [/camera|eufy|deurbel|ring/, "📷"],
-    [/printer|epson|hp /, "🖨️"]];
+    [/hue|philips lighting|signify|lamp|licht/, "💡"], [/nest|google home|sonos|speaker|homepod|echo|amazon/, "🔊"], [/kookplaat|oven|vaatwas|wasmachine|droger|koelkast|bosch|bsh|miele|siemens/, "🍳"],
+    [/tado|thermostaat/, "🌡️"], [/p1|homewizard|enphase|envoy|gateway|omvormer/, "⚡"], [/playstation|xbox|switch|ps5|ps4|nintendo|sony interactive/, "🎮"], [/camera|eufy|deurbel|ring/, "📷"],
+    [/printer|epson|hp |brother|canon/, "🖨️"], [/espressif|tuya|shelly|sonoff/, "🔌"], [/raspberry/, "🍓"]];
   for (const [re, ic] of regels) if (re.test(n)) return ic;
   return "🔌";
 }
@@ -52,11 +52,17 @@ function nwTijd(iso, klein) {
   return d.toLocaleDateString(locale(), { day: "numeric", month: "short" }) + " " + uur;
 }
 
+const nwOnbekend = (x) => /^(unknown|onbekend|)$/i.test((x.naam || "").trim()) || x.naam === x.mac;
+function nwNaam(x) {
+  if (!nwOnbekend(x)) return x.naam;
+  return t("nw.onbekend") + (x.fabrikant ? " · " + x.fabrikant : x.prive ? " · " + t("nw.prive_kort") : "");
+}
+
 function nwRij(x, metDeco) {
   const snel = x.online && x.down + x.up >= 0.05 ? `<span class="nw-snel">${mbit(x.down + x.up)} Mbit/s</span>` : "";
   const sub = x.online ? [x.ip, metDeco ? x.deco : null].filter(Boolean).join(" · ") : t("nw.laatst", { tijd: nwTijd(x.sinds, true) });
   return `<button type="button" class="nw-app${x.online ? "" : " uit"}" data-nw="open" data-mac="${esc(x.mac)}">
-      <span class="nw-ic" aria-hidden="true">${nwIcoon(x.naam)}</span><b>${esc(x.naam)}</b><small>${esc(sub || "–")}</small>
+      <span class="nw-ic" aria-hidden="true">${nwIcoon(x.naam, x.fabrikant)}</span><b>${esc(nwNaam(x))}</b><small>${esc(sub || "–")}</small>
       <span class="nw-r">${x.gast ? `<span class="nw-tag gast">${esc(t("nw.gast"))}</span>` : ""}<span class="nw-tag ${nwTagKlasse(x.verbinding)}">${esc(nwVerb(x.verbinding))}</span>${snel}</span>
     </button>`;
 }
@@ -173,12 +179,13 @@ function tekenNwDetail() {
   if (!x) { el.innerHTML = paginaKop(t("tab.netwerk"), "–", "") + `<section class="card leeg">${esc(t("th.laden"))}</section>`; return; }
   const kan = nwData && nwData.melden_kan;
   const status = x.online ? t("nw.online_sinds", { tijd: nwTijd(x.sinds, true) }) : t("nw.offline_sinds", { tijd: nwTijd(x.sinds, true) });
-  el.innerHTML = paginaKop(t("tab.netwerk"), x.naam, [nwVerb(x.verbinding), x.deco].filter(Boolean).join(" · "))
+  el.innerHTML = paginaKop(t("tab.netwerk"), nwNaam(x), [nwVerb(x.verbinding), x.deco].filter(Boolean).join(" · "))
     + `<section class="card">
         <span class="nw-status${x.online ? "" : " uit"}">● ${esc(status)}</span>
         <dl class="nw-det">
           <dt>${esc(t("nw.ip"))}</dt><dd>${esc(x.ip || "–")}</dd>
           <dt>${esc(t("nw.mac"))}</dt><dd>${esc(x.mac || "–")}</dd>
+          <dt>${esc(t("nw.fabrikant"))}</dt><dd>${esc(x.fabrikant || (x.prive ? t("nw.prive") : t("nw.onbekend")))}</dd>
           <dt>${esc(t("nw.deco"))}</dt><dd>${esc(x.deco || "–")}</dd>
           <dt>${esc(t("nw.verbinding"))}</dt><dd>${esc(nwVerb(x.verbinding) + (x.gast ? " · " + t("nw.gast") : ""))}</dd>
           <dt>${esc(t("nw.nu"))}</dt><dd>${x.online ? `↓ ${mbit(x.down)} · ↑ ${mbit(x.up)} Mbit/s` : "–"}</dd>
@@ -186,6 +193,7 @@ function tekenNwDetail() {
           ${x.host && x.host !== x.naam ? `<dt>${esc(t("nw.host"))}</dt><dd>${esc(x.host)}</dd>` : ""}
         </dl>
       </section>
+      ${nwOnbekend(x) ? `<section class="card"><h2>${esc(t("nw.wat_is_dit"))}</h2><p class="note">${esc(t(x.prive ? "nw.tip_prive" : x.fabrikant ? "nw.tip_fabrikant" : "nw.tip_geen", { fab: x.fabrikant || "" }))}</p><p class="note">${esc(t("nw.tip_naam"))}</p></section>` : ""}
       <section class="card">
         <div class="row"><h2>${esc(t("nw.verkeer_vandaag"))}</h2><span class="note">Mbit/s</span></div>
         ${nwGrafiek(x.vandaag, x.vak_min || 10)}

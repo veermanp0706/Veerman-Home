@@ -48,6 +48,35 @@ def _verbinding(ct):
     return _VERB.get(ct) if isinstance(ct, str) else None
 
 
+_OUI = None
+
+
+def _fabrikanten():
+    global _OUI
+    if _OUI is None:
+        import gzip
+        _OUI = {}
+        try:
+            with gzip.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "oui.txt.gz"), "rt", encoding="utf-8") as f:
+                for regel in f:
+                    k, _, v = regel.rstrip("\n").partition("\t")
+                    _OUI[k] = v
+        except OSError as e:
+            log.warning("fabrikantenlijst niet geladen: %s", e)
+    return _OUI
+
+
+def herkomst(mac):
+    """(privé-adres?, fabrikant) bij een MAC-adres. Een privé-adres (tweede teken 2, 6, A of E)
+    verzint een telefoon, tablet of laptop zelf; dan is er geen fabrikant te vinden."""
+    hexa = "".join(c for c in (mac or "").upper() if c in "0123456789ABCDEF")
+    if len(hexa) < 6:
+        return False, None
+    if hexa[1] in "26AE":
+        return True, None
+    return False, _fabrikanten().get(hexa[:6])
+
+
 def _mac(s):
     return (s or "").upper().replace("-", ":")
 
@@ -93,6 +122,7 @@ def _lees(eid, s, decos, apparaten):
                 "down": round(down, 2) if thuis else 0, "up": round(up, 2) if thuis else 0,
                 "sinds": s.get("last_changed"),
             })
+            apparaten[-1]["prive"], apparaten[-1]["fabrikant"] = herkomst(apparaten[-1]["mac"])
 
 
 class Netwerk(threading.Thread):
@@ -321,11 +351,15 @@ def demo_states(zet):
         ("Slaapkamer Peter & Monique", "iPhone 16 Pro Max van Peter", "band5", 0.2, 0, "192.168.178.77", True),
         ("Slaapkamer Peter & Monique", "iPad", "band5", 0, 0, "192.168.178.78", True),
         ("Slaapkamer Peter & Monique", "Galaxy-A54", "band5", 0.4, 0.1, "192.168.178.99", True),
+        ("Slaapkamer Sander", "Unknown", "band5", 0.3, 0, "192.168.178.93", True),
+        ("Meterkast", "Unknown", "band5", 0, 0, "192.168.178.94", True),
     ]
     for i, (deco, naam, ct, down, up, ip, aan) in enumerate(apparaten):
-        mac = "DE-MO-00-00-00-99" if naam == "Galaxy-A54" else f"DE-MO-00-00-00-{i:02d}"
+        mac = {"Galaxy-A54": "DE-MO-00-00-00-99"}.get(naam, f"DE-MO-00-00-00-{i:02d}")
+        if naam == "Unknown":
+            mac = "70-F0-88-12-34-56" if deco == "Slaapkamer Sander" else "7E-FD-FC-46-50-F3"
         sl = deco.lower().replace(" & ", "_").replace(" ", "_")
-        zet(f"device_tracker.{sl}_deco_{naam.lower().replace(' ', '_')}", "home" if aan else "not_home", friendly_name=f"{deco} Deco {naam}",
+        zet(f"device_tracker.{sl}_deco_{naam.lower().replace(' ', '_')}_{i}", "home" if aan else "not_home", friendly_name=f"{deco} Deco {naam}",
             source_type="router", device_type="client", mac=mac, ip=ip, host_name=naam, ui_device_name=naam, connection_type=ct,
             interface="main", down_kilobytes_per_s=down * 125, up_kilobytes_per_s=up * 125, deco_device=deco,
             _last_changed=sinds)

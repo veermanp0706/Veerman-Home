@@ -1,5 +1,14 @@
 # Wijzigingen
 
+## 1.23.3
+
+- **Onbekende apparaten herkennen:** de app zoekt bij het MAC-adres de fabrikant op (bijvoorbeeld "Onbekend · Nintendo") en het icoon past zich daarop aan. Gebruikt een apparaat een privé-adres (telefoon, tablet, horloge of laptop), dan staat dat erbij. Op de detailpagina van een onbekend apparaat staan tips om uit te zoeken wat het is.
+- De fabrikantenlijst zit in de app zelf; er wordt niets op internet opgezocht.
+
+## 1.23.2
+
+- **Netwerk sneller bij:** de pagina haalt elke 10 seconden nieuwe gegevens op (was 30). Zet de polling van de TP-Link Deco-integratie ook op 10 seconden, dan zie je veranderingen binnen ongeveer 10 tot 20 seconden.
+
 ## 1.23.1
 
 - **Netwerk werkt met echte Deco's:** een Deco die via kabel én wifi met de rest verbonden is, gaf een fout (500). Nu staat er bijvoorbeeld "Kabel + 5 GHz". Een apparaat met vreemde gegevens wordt voortaan overgeslagen in plaats van dat de hele pagina vastloopt.
