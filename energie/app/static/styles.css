@@ -2031,3 +2031,7 @@ button.nw-status { cursor: pointer; }
 :root[data-theme="dark"] .nw-invoer { background: rgba(255, 255, 255, 0.06); }
 .nw-invoer:focus { outline: 2px solid var(--oranje); outline-offset: 1px; }
 .nw-naam-knoppen { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.nw-cl small .ip { font-variant-numeric: tabular-nums; }
+.nw-sorteer button { padding: 5px 9px; }
+.nw-cl small { row-gap: 1px; }
+.nw-cl small .nw-snel2 { flex-basis: 100%; display: flex; gap: 10px; }

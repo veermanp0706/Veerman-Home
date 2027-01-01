@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.24.2
+
+- **IP-adres bij alle apparaten** in de lijsten, niet alleen bij die van de modem. Download en upload staan er alleen nog als er verkeer is; dat maakt de lijst rustiger.
+- **Sorteren op IP-adres**, naast Drukste en A–Z.
+- **Actuele fabrikantenlijst** (ruim 40.000 fabrikanten, bijgewerkt tot 2026): nieuwere apparaten, zoals die met een Espressif-chip (veel slimme apparaten, ook van tado) of een recent Apple-apparaat, worden nu ook herkend.
+- De Modem-pagina legt beter uit welke apparaten daar staan: alles wat Nmap vindt en niet via een Deco binnenkomt.
+
 ## 1.24.1
 
 - **Naam geven in de app:** op de pagina van een apparaat staat nu een kaart Naam. Geef een onbekend apparaat (of elk ander) een eigen naam; die geldt alleen in deze app en gaat voor op de naam uit de Deco-app of Home Assistant. Met "Oorspronkelijke naam" zet je hem terug.

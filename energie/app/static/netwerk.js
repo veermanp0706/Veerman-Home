@@ -4,7 +4,7 @@
 let nwData = null;
 let nwTimer = null;
 let nwFilter = "alle";        // alle | kabel | wifi | modem
-let nwSort = "druk";          // druk | az
+let nwSort = "druk";          // druk | az | ip
 let nwStapel = [];            // geopende pagina's: {soort: "deco"|"modem"|"apparaat", id}
 let nwApparaat = null;        // gegevens van het geopende apparaat
 let nwOfflineOpen = false;
@@ -59,7 +59,7 @@ function nwIcoon(naam, fab) {
   const regels = [[/watch/, "⌚"], [/iphone|galaxy|pixel|phone|telefoon|android/, "📱"], [/ipad|tablet/, "📱"], [/apple tv|chromecast|oled|\btv\b|lg |samsung tv|bravia/, "📺"],
     [/macbook|laptop|\bmac\b|imac|thinkpad|surface|\bpc\b|desktop|micro-star|msi/, "💻"], [/nas|synology|ugreen|dxp/, "🗄️"], [/home assistant|homeassistant/, "🏠"],
     [/hue|philips lighting|signify|lamp|licht/, "💡"], [/nest|google home|sonos|speaker|homepod|echo|amazon/, "🔊"], [/kookplaat|oven|vaatwas|wasmachine|droger|koelkast|bosch|bsh|miele|siemens/, "🍳"],
-    [/tado|thermostaat/, "🌡️"], [/p1|homewizard|enphase|envoy|gateway|omvormer/, "⚡"], [/playstation|xbox|switch|ps5|ps4|nintendo|sony interactive/, "🎮"], [/camera|eufy|deurbel|ring/, "📷"],
+    [/tado|thermostaat/, "🌡️"], [/ugreen/, "🗄️"], [/p1|homewizard|enphase|envoy|gateway|omvormer/, "⚡"], [/playstation|xbox|switch|ps5|ps4|nintendo|sony interactive/, "🎮"], [/camera|eufy|deurbel|ring/, "📷"],
     [/printer|epson|hp |brother|canon/, "🖨️"], [/raspberry/, "🍓"], [/espressif|tuya|shelly|sonoff/, "🔌"]];
   for (const [re, ic] of regels) if (re.test(n)) return ic;
   return "🔌";
@@ -77,6 +77,10 @@ function nwTijd(iso, klein) {
   return d.toLocaleDateString(locale(), { day: "numeric", month: "short" }) + " " + uur;
 }
 
+function nwIpGetal(ip) {
+  const d = String(ip || "").split(".").map(Number);
+  return d.length === 4 && d.every((n) => n >= 0 && n < 256) ? ((d[0] * 256 + d[1]) * 256 + d[2]) * 256 + d[3] : Number.MAX_SAFE_INTEGER;
+}
 const nwOnbekend = (x) => /^(unknown|onbekend|)$/i.test((x.naam || "").trim()) || x.naam === x.mac;
 function nwNaam(x) {
   if (!nwOnbekend(x)) return x.naam;
@@ -96,11 +100,9 @@ function nwVerbIcoon(x) {
 
 function nwRij(x, metDeco) {
   const kl = nwKleur(x.deco);
-  let sub;
-  if (!x.online) sub = `<span>${esc(t("nw.laatst", { tijd: nwTijd(x.sinds, true) }))}</span>`;
-  else if (x.modem) sub = `<span>${esc(x.ip || "–")}</span>`;
-  else sub = `<span class="d">↓ ${esc(nwSnelTekst(x.down))}</span><span class="u">↑ ${esc(nwSnelTekst(x.up))}</span>`;
+  let sub = x.online ? `<span class="ip">${esc(x.ip || "–")}</span>` : `<span>${esc(t("nw.laatst", { tijd: nwTijd(x.sinds, true) }))}</span>`;
   if (metDeco) sub += `<span class="nw-stip"><i style="background:${kl}"></i>${esc(nwWaar(x))}</span>`;
+  if (x.online && !x.modem && x.down + x.up >= 0.001) sub += `<span class="nw-snel2"><span class="d">↓ ${esc(nwSnelTekst(x.down))}</span><span class="u">↑ ${esc(nwSnelTekst(x.up))}</span></span>`;
   return `<button type="button" class="nw-cl${x.online ? "" : " uit"}" data-nw="open" data-mac="${esc(x.mac)}">
       <span class="nw-ic" style="background:${nwTint(kl, 0.13)}" aria-hidden="true">${nwIcoon(x.naam, x.fabrikant)}</span>
       <b>${esc(nwNaam(x))}${x.gast ? ` <span class="nw-tag gast">${esc(t("nw.gast"))}</span>` : ""}</b><small>${sub}</small>
@@ -111,6 +113,7 @@ function nwRij(x, metDeco) {
 function nwSorteer(lijst) {
   const l = lijst.slice();
   if (nwSort === "az") l.sort((a, b) => nwNaam(a).localeCompare(nwNaam(b), locale(), { sensitivity: "base" }));
+  else if (nwSort === "ip") l.sort((a, b) => nwIpGetal(a.ip) - nwIpGetal(b.ip));
   else l.sort((a, b) => (b.down + b.up) - (a.down + a.up) || nwNaam(a).localeCompare(nwNaam(b), locale()));
   return l;
 }
@@ -118,7 +121,8 @@ function nwSorteer(lijst) {
 function nwSorteerKnop() {
   return `<span class="nw-sorteer" role="group" aria-label="${esc(t("nw.sorteer"))}">
       <button type="button" data-nw="sort" data-s="druk" aria-pressed="${nwSort === "druk"}">${esc(t("nw.s_druk"))}</button>
-      <button type="button" data-nw="sort" data-s="az" aria-pressed="${nwSort === "az"}">A–Z</button></span>`;
+      <button type="button" data-nw="sort" data-s="az" aria-pressed="${nwSort === "az"}">A–Z</button>
+      <button type="button" data-nw="sort" data-s="ip" aria-pressed="${nwSort === "ip"}">IP</button></span>`;
 }
 
 /* ---------- Het netwerkplaatje ---------- */
@@ -494,6 +498,6 @@ for (const id of ["nw-main", "nw-detail"]) {
 }
 try {
   const f = localStorage.getItem("nw-filter"); if (["alle", "kabel", "wifi", "modem"].includes(f)) nwFilter = f;
-  const s = localStorage.getItem("nw-sort"); if (["druk", "az"].includes(s)) nwSort = s;
+  const s = localStorage.getItem("nw-sort"); if (["druk", "az", "ip"].includes(s)) nwSort = s;
 } catch (e) { /* geen opslag */ }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && nwStapel.length && tab === "netwerk") nwTerug(); });
