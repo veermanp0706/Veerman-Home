@@ -14,6 +14,7 @@ import threading
 import time
 
 import bt_herstel
+import netwerk
 
 log = logging.getLogger("thuis")
 
@@ -907,6 +908,11 @@ class DemoHome(Home):
             entity_picture="/api/media_player_proxy/demo",
             media_position_updated_at=_dtm.datetime.now(_dtm.timezone.utc).isoformat())
         zet(SCENE_HELPER, "Overdag 1", friendly_name="Zonwering scène")
+        netwerk.demo_states(zet)
+        for s_ in st.values():
+            lc = (s_["attributes"] or {}).pop("_last_changed", None)
+            if lc:
+                s_["last_changed"] = lc
         for code, naam, product, rail in [("du1_b95e", "Links", 40, 50), ("du1_beb4", "Rechts", 37, 53)]:
             zet(f"cover.{code}_bottom_rail", "open", "Woonkamer", friendly_name=f"{naam} Bottom rail", current_position=product)
             zet(f"cover.{code}_top_rail", "open", "Woonkamer", friendly_name=f"{naam} Top rail", current_position=100 - rail)

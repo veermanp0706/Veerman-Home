@@ -1,5 +1,12 @@
 # Wijzigingen
 
+## 1.23.0
+
+- Nieuw onder Huis: **Netwerk**. Al je apparaten per Deco, met IP-adres, kabel of wifi (2,4 / 5 GHz) en het verkeer van dat moment. Filter op Per Deco, Alles, Kabel of Wifi.
+- Per apparaat: IP, MAC, Deco, verbinding, sinds wanneer online en een grafiek van het verkeer vandaag.
+- Nieuwe apparaten staan bovenaan; optioneel een melding op je telefoon, en per apparaat een melding als hij offline gaat.
+- Gegevens uit de TP-Link Deco-integratie in Home Assistant. De app kijkt alleen mee en verandert niets aan je netwerk.
+
 ## 1.22.5
 
 - **Poster werkt:** Home Assistant stuurde de poster goed mee, maar zonder te zeggen dat het een afbeelding was, waardoor de app hem weggooide. De app herkent het soort afbeelding nu zelf. Lukt het ophalen toch een keer niet, dan probeert hij het pas na een minuut opnieuw.

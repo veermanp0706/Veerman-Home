@@ -248,10 +248,11 @@
       <div class="kop-tekst"><h1 id="titel-klimaat" data-t="tab.huis">Huis</h1></div>
       <div class="kop-acties"></div>
     </div>
-    <nav class="etabs glas" data-t-aria="tab.huis_delen" aria-label="Onderdelen van Huis">
+    <nav class="etabs glas vier" data-t-aria="tab.huis_delen" aria-label="Onderdelen van Huis">
       <button type="button" data-sub="klimaat" data-t="tab.klimaat">Verwarming</button>
       <button type="button" data-sub="zonwering" data-t="tab.zonwering">Zonwering</button>
       <button type="button" data-sub="licht" data-t="tab.licht">Licht</button>
+      <button type="button" data-sub="netwerk" data-t="tab.netwerk">Netwerk</button>
     </nav>
     <section class="film-kaart" id="film-klimaat" aria-live="polite" hidden></section>
     <header class="band weer" id="kl-weer"></header>
@@ -269,10 +270,11 @@
       <div class="kop-tekst"><h1 id="titel-licht" data-t="tab.huis">Huis</h1></div>
       <div class="kop-acties"><button type="button" class="knop vol groot" id="li-uit" data-t="li.alles_uit">Alles uit</button></div>
     </div>
-    <nav class="etabs glas" data-t-aria="tab.huis_delen" aria-label="Onderdelen van Huis">
+    <nav class="etabs glas vier" data-t-aria="tab.huis_delen" aria-label="Onderdelen van Huis">
       <button type="button" data-sub="klimaat" data-t="tab.klimaat">Verwarming</button>
       <button type="button" data-sub="zonwering" data-t="tab.zonwering">Zonwering</button>
       <button type="button" data-sub="licht" data-t="tab.licht">Licht</button>
+      <button type="button" data-sub="netwerk" data-t="tab.netwerk">Netwerk</button>
     </nav>
     <section class="film-kaart" id="film-licht" aria-live="polite" hidden></section>
     <button type="button" class="weer-strook" id="li-strook"></button>
@@ -299,15 +301,32 @@
       <div class="kop-tekst"><h1 id="titel-zonwering" data-t="tab.huis">Huis</h1></div>
       <div class="kop-acties"></div>
     </div>
-    <nav class="etabs glas" data-t-aria="tab.huis_delen" aria-label="Onderdelen van Huis">
+    <nav class="etabs glas vier" data-t-aria="tab.huis_delen" aria-label="Onderdelen van Huis">
       <button type="button" data-sub="klimaat" data-t="tab.klimaat">Verwarming</button>
       <button type="button" data-sub="zonwering" data-t="tab.zonwering">Zonwering</button>
       <button type="button" data-sub="licht" data-t="tab.licht">Licht</button>
+      <button type="button" data-sub="netwerk" data-t="tab.netwerk">Netwerk</button>
     </nav>
     <section class="film-kaart" id="film-zonwering" aria-live="polite" hidden></section>
     <button type="button" class="weer-strook" id="zw-strook"></button>
     <main class="zon-grid" id="zw-main"></main>
     <section class="detail" id="zw-detail" aria-live="polite" hidden></section>
+  </section>
+
+  <!-- NETWERK -->
+  <section class="screen" id="scherm-netwerk" aria-labelledby="titel-netwerk" hidden>
+    <div class="kop">
+      <div class="kop-tekst"><h1 id="titel-netwerk" data-t="tab.huis">Huis</h1></div>
+      <div class="kop-acties"></div>
+    </div>
+    <nav class="etabs glas vier" data-t-aria="tab.huis_delen" aria-label="Onderdelen van Huis">
+      <button type="button" data-sub="klimaat" data-t="tab.klimaat">Verwarming</button>
+      <button type="button" data-sub="zonwering" data-t="tab.zonwering">Zonwering</button>
+      <button type="button" data-sub="licht" data-t="tab.licht">Licht</button>
+      <button type="button" data-sub="netwerk" data-t="tab.netwerk">Netwerk</button>
+    </nav>
+    <main class="nw-grid" id="nw-main"></main>
+    <section class="detail" id="nw-detail" aria-live="polite" hidden></section>
   </section>
 
   <!-- INSTELLINGEN -->
@@ -509,6 +528,7 @@
       <button type="button" data-sub="klimaat" data-t="tab.klimaat">Verwarming</button>
       <button type="button" data-sub="zonwering" data-t="tab.zonwering">Zonwering</button>
       <button type="button" data-sub="licht" data-t="tab.licht">Licht</button>
+      <button type="button" data-sub="netwerk" data-t="tab.netwerk">Netwerk</button>
     </div>
     <button type="button" data-tab="inzicht"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M6 17V11M11 17V5M16 17v-4M20 17V8"/></svg></span><span data-t="tab.inzicht">Inzicht</span></button>
     <button type="button" class="tab-inst" data-tab="instellingen"><span class="pill"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><i class="stip-melding" id="tab-melding" hidden></i></span><span data-t="inst.titel">Instellingen</span></button>
@@ -526,6 +546,7 @@
 <script src="warmte.js"></script>
 <script src="airco.js"></script>
 <script src="inzicht.js"></script>
+<script src="netwerk.js"></script>
 <script src="thuis.js"></script>
 </body>
 </html>

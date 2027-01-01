@@ -1166,7 +1166,7 @@ $("m-test").addEventListener("click", async () => {
 // Drie werelden met elk drie onderdelen; de app onthoudt per wereld waar je was
 const GROEPEN = {
   energie: ["overzicht", "vandaag", "morgen"],
-  huis: ["klimaat", "zonwering", "licht"],
+  huis: ["klimaat", "zonwering", "licht", "netwerk"],
   inzicht: ["inzicht"],
   instellingen: ["instellingen", "inst-stroom", "systeem"],
 };
@@ -1212,6 +1212,7 @@ function toon(naam) {
   if (naam === "instellingen") { pasTaalToe(); if (!laatsteStatus) verversStatus(); laadMeldingen(); }
   if (naam === "inst-stroom") laadAdvies().then(vulAdviesInstellingen);
   if (typeof thuisGetoond === "function") thuisGetoond(naam);
+  if (typeof netwerkGetoond === "function") netwerkGetoond();
   laatste[actief] = naam;
   try { localStorage.setItem("laatste-" + actief, naam); } catch (e) { /* geen opslag */ }
   if (TABS.includes(naam)) { try { localStorage.setItem("scherm", naam); } catch (e) { /* geen opslag */ } }

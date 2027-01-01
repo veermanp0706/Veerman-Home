@@ -20,6 +20,7 @@ import advisor
 import ha_import
 import notify
 import kamers
+import netwerk
 import panels
 import history
 import home
@@ -34,7 +35,7 @@ from storage import Storage
 from tariffs import Tariffs
 from timeutil import TZ, hhmm, parse_day
 
-VERSION = "1.22.5"
+VERSION = "1.23.0"
 DATA_DIR = os.environ.get("DATA_DIR", "/data")
 OPTIONS_PATH = os.environ.get("OPTIONS_PATH", os.path.join(DATA_DIR, "options.json"))
 STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -68,6 +69,7 @@ STATIC = {
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
     "/thuis.js": ("thuis.js", "text/javascript; charset=utf-8"),
+    "/netwerk.js": ("netwerk.js", "text/javascript; charset=utf-8"),
     "/voorspelling.js": ("voorspelling.js", "text/javascript; charset=utf-8"),
     "/warmte.js": ("warmte.js", "text/javascript; charset=utf-8"),
     "/stromen.js": ("stromen.js", "text/javascript; charset=utf-8"),
@@ -259,6 +261,8 @@ class App:
         self.inzicht = inzicht.Inzicht(self)
         # Stooktijd per kamer (voor de verdeling van de warmte over de kamers)
         self.stooktijd = kamers.Stooktijd(self, DATA_DIR, demo=self.demo) if self.home else None
+        # Netwerk: Deco's en apparaten uit de TP-Link Deco-integratie
+        self.netwerk = netwerk.Netwerk(self, DATA_DIR, demo=self.demo) if self.home else None
         # Weersverwachting: Open-Meteo (7 dagen per uur) en de neerslagradar van Buienradar
         self.weer = weer.Weer(self, demo=self.demo)
 
@@ -273,6 +277,8 @@ class App:
         threading.Thread(target=self._samenvatten, daemon=True, name="samenvatten").start()
         if self.stooktijd:
             self.stooktijd.start()
+        if self.netwerk:
+            self.netwerk.start()
         if self.panels:
             self.panels.start()
         if self.notifier.token:
@@ -547,6 +553,10 @@ def make_handler(app):
                     return self._json(app.api_zon())
                 if path == "/api/thuis":
                     return self._json(app.api_thuis())
+                if path == "/api/netwerk":
+                    return self._json(app.netwerk.overzicht() if app.netwerk else {"ok": False, "gevonden": False})
+                if path == "/api/netwerk/apparaat" and app.netwerk:
+                    return self._json(app.netwerk.apparaat(q.get("mac", [""])[0]))
                 if path == "/api/thuis/film_beeld":
                     b = app.home.film_beeld() if app.home else None
                     if not b:
@@ -590,6 +600,8 @@ def make_handler(app):
                     return self._json(app.airco.bewaar(body))
                 if path == "/api/warmte/test":
                     return self._json(app.warmte.test())
+                if path == "/api/netwerk/instellingen" and app.netwerk:
+                    return self._json(app.netwerk.bewaar(body))
                 if path == "/api/thuis/instellingen" and app.home:
                     return self._json(app.home.bewaar(body))
                 if path == "/api/thuis/actie":

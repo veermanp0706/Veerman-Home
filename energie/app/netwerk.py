@@ -1,0 +1,312 @@
+"""Netwerk: de Deco's en alle apparaten, uit de TP-Link Deco-integratie in Home Assistant.
+
+De integratie maakt per Deco en per apparaat een device_tracker aan (source_type "router").
+Deze module kijkt alleen mee: één keer per minuut de toestand lezen, het verkeer per apparaat
+bijhouden (per 10 minuten, in /data/netwerk.db) en nieuwe of verdwenen apparaten opmerken.
+Instellingen (bekende apparaten, meldingen) staan in /data/netwerk.json.
+"""
+
+import datetime as dt
+import json
+import logging
+import math
+import os
+import random
+import sqlite3
+import threading
+import time
+
+from timeutil import TZ
+
+log = logging.getLogger("netwerk")
+STAP = 60
+VAK = 10            # minuten per staaf in de grafiek
+OFFLINE_NA = 5      # minuten weg voordat er een melding komt
+NIEUW_UREN = 24     # zo lang staat een nieuw apparaat bovenaan
+
+
+def _mbit(kb):
+    try:
+        return float(kb or 0) * 8 / 1000
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _verbinding(ct):
+    return {"wired": "kabel", "band2_4": "2,4", "band5": "5", "band5_1": "5", "band5_2": "5", "band6": "6"}.get(ct or "", None)
+
+
+def _mac(s):
+    return (s or "").upper().replace("-", ":")
+
+
+def uit_states(st):
+    """Deco's en apparaten uit de Home Assistant-toestand."""
+    decos, apparaten = [], []
+    for eid, s in st.items():
+        if not eid.startswith("device_tracker."):
+            continue
+        a = s.get("attributes") or {}
+        soort = a.get("device_type")
+        if soort not in ("deco", "client") or a.get("source_type") != "router":
+            continue
+        thuis = s.get("state") == "home"
+        if soort == "deco":
+            naam = a.get("friendly_name") or eid
+            if naam.lower().endswith(" deco"):
+                naam = naam[:-5]
+            decos.append({
+                "id": eid, "naam": naam, "mac": _mac(a.get("mac")), "ip": a.get("ip") or a.get("ip_address"),
+                "model": a.get("device_model"), "hoofd": bool(a.get("master")), "aan": thuis,
+                "internet": a.get("internet_online"), "via": a.get("deco_device"),
+                "verbinding": _verbinding(a.get("connection_type")), "versie": a.get("sw_version"),
+            })
+        else:
+            down, up = _mbit(a.get("down_kilobytes_per_s")), _mbit(a.get("up_kilobytes_per_s"))
+            apparaten.append({
+                "id": eid, "naam": a.get("ui_device_name") or a.get("host_name") or a.get("friendly_name") or eid,
+                "host": a.get("host_name"), "mac": _mac(a.get("mac")), "ip": a.get("ip") or a.get("ip_address"),
+                "verbinding": _verbinding(a.get("connection_type")), "gast": a.get("interface") == "guest",
+                "deco": a.get("deco_device"), "online": thuis,
+                "down": round(down, 2) if thuis else 0, "up": round(up, 2) if thuis else 0,
+                "sinds": s.get("last_changed"),
+            })
+    decos.sort(key=lambda d: (not d["hoofd"], d["naam"].lower()))
+    apparaten.sort(key=lambda x: (-(x["down"] + x["up"]), x["naam"].lower()))
+    return decos, apparaten
+
+
+class Netwerk(threading.Thread):
+    def __init__(self, app, data_dir, demo=False):
+        super().__init__(daemon=True, name="netwerk")
+        self.app, self.demo = app, demo
+        self.lock = threading.Lock()
+        self.pad = os.path.join(data_dir, "netwerk.json")
+        self.cfg = {"bekend": {}, "offline_melding": [], "nieuw_melding": True, "gezien": {}, "begonnen": None}
+        try:
+            with open(self.pad, encoding="utf-8") as f:
+                self.cfg.update(json.load(f))
+        except (OSError, ValueError):
+            pass
+        self.db = sqlite3.connect(os.path.join(data_dir, "netwerk.db"), check_same_thread=False)
+        with self.lock:
+            self.db.execute("CREATE TABLE IF NOT EXISTS verkeer (datum TEXT, mac TEXT, vak INTEGER, som REAL, n INTEGER, "
+                            "PRIMARY KEY (datum, mac, vak))")
+            self.db.commit()
+        self._weg = {}        # mac -> sinds wanneer offline (tijd.time())
+        self._gemeld = set()  # macs waarvoor de offline-melding al is verstuurd
+        self._vorig = None
+        if demo:
+            self._demo_vullen()
+
+    # --- opslag --------------------------------------------------------------
+
+    def _bewaar(self):
+        tmp = self.pad + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(self.cfg, f, ensure_ascii=False)
+        os.replace(tmp, self.pad)
+
+    def bewaar(self, body):
+        mac = _mac(body.get("mac"))
+        with self.lock:
+            if mac and "bekend" in body:
+                if body["bekend"]:
+                    self.cfg["bekend"][mac] = True
+                else:
+                    self.cfg["bekend"].pop(mac, None)
+                    g = self.cfg["gezien"].setdefault(mac, {})
+                    g["oud"] = False
+                    g["eerst"] = g.get("eerst") or time.time()
+            if mac and "offline_melding" in body:
+                lijst = set(self.cfg["offline_melding"])
+                (lijst.add if body["offline_melding"] else lijst.discard)(mac)
+                self.cfg["offline_melding"] = sorted(lijst)
+            if "nieuw_melding" in body:
+                self.cfg["nieuw_melding"] = bool(body["nieuw_melding"])
+            self._bewaar()
+        return {"ok": True}
+
+    # --- meten ---------------------------------------------------------------
+
+    def run(self):
+        time.sleep(20)
+        while True:
+            try:
+                self._meet()
+            except Exception as e:  # Home Assistant even niet bereikbaar: volgende minuut weer
+                log.debug("netwerk niet gemeten: %s", e)
+            time.sleep(STAP)
+
+    def _states(self):
+        home = self.app.home
+        return home.states() if home else {}
+
+    def _meet(self):
+        if self.demo:
+            return
+        decos, apparaten = uit_states(self._states())
+        if not decos and not apparaten:
+            return
+        nu = dt.datetime.now(TZ)
+        datum, vak = nu.date().isoformat(), (nu.hour * 60 + nu.minute) // VAK
+        nieuw = []
+        with self.lock:
+            eerste_keer = not self.cfg.get("begonnen")
+            if eerste_keer:
+                self.cfg["begonnen"] = time.time()
+            for x in apparaten:
+                if not x["mac"]:
+                    continue
+                if x["online"]:
+                    self.db.execute("INSERT INTO verkeer VALUES (?, ?, ?, ?, 1) ON CONFLICT(datum, mac, vak) "
+                                    "DO UPDATE SET som = som + excluded.som, n = n + 1",
+                                    (datum, x["mac"], vak, x["down"] + x["up"]))
+                g = self.cfg["gezien"].get(x["mac"])
+                if g is None:
+                    self.cfg["gezien"][x["mac"]] = {"eerst": time.time(), "oud": eerste_keer, "naam": x["naam"]}
+                    if not eerste_keer:
+                        nieuw.append(x)
+                elif x["online"]:
+                    g["naam"] = x["naam"]
+            self.db.execute("DELETE FROM verkeer WHERE datum < ?", ((nu.date() - dt.timedelta(days=7)).isoformat(),))
+            self.db.commit()
+            self._bewaar()
+        self._meldingen(apparaten, nieuw)
+
+    def _meldingen(self, apparaten, nieuw):
+        notifier = getattr(self.app, "notifier", None)
+        if not notifier:
+            return
+        if self.cfg.get("nieuw_melding"):
+            for x in nieuw:
+                notifier.stuur("Nieuw apparaat op je netwerk",
+                               f"{x['naam']} · {x['deco'] or ''} · {x['ip'] or ''}".strip(" ·"))
+        volgen = set(self.cfg.get("offline_melding") or [])
+        nu = time.time()
+        for x in apparaten:
+            if x["mac"] not in volgen:
+                continue
+            if x["online"]:
+                if x["mac"] in self._gemeld:
+                    notifier.stuur(f"{x['naam']} is weer online", f"Via {x['deco'] or 'je netwerk'}")
+                self._weg.pop(x["mac"], None)
+                self._gemeld.discard(x["mac"])
+            else:
+                sinds = self._weg.setdefault(x["mac"], nu)
+                if nu - sinds >= OFFLINE_NA * 60 and x["mac"] not in self._gemeld:
+                    self._gemeld.add(x["mac"])
+                    notifier.stuur(f"{x['naam']} is offline", f"Al {OFFLINE_NA} minuten niet meer op je netwerk")
+
+    # --- voor de app -----------------------------------------------------------
+
+    def _extra(self, x):
+        mac = x["mac"]
+        g = self.cfg["gezien"].get(mac) or {}
+        x["bekend"] = bool(self.cfg["bekend"].get(mac)) or bool(g.get("oud"))
+        x["nieuw"] = (not x["bekend"]) and bool(g.get("eerst")) and time.time() - g["eerst"] < NIEUW_UREN * 3600
+        x["eerst"] = g.get("eerst")
+        x["melding"] = mac in (self.cfg.get("offline_melding") or [])
+        return x
+
+    def overzicht(self):
+        decos, apparaten = uit_states(self._states())
+        if not decos and not apparaten:
+            return {"ok": True, "gevonden": False}
+        with self.lock:
+            apparaten = [self._extra(x) for x in apparaten]
+        nieuw = sorted((x for x in apparaten if x["nieuw"]), key=lambda x: -(x["eerst"] or 0))
+        online = [x for x in apparaten if x["online"]]
+        for d in decos:
+            hier = [x for x in online if x["deco"] == d["naam"]]
+            d["aantal"] = len(hier)
+            d["mbit"] = round(sum(x["down"] + x["up"] for x in hier), 2)
+        return {
+            "ok": True, "gevonden": True, "decos": decos, "apparaten": apparaten,
+            "nieuw": [{"mac": x["mac"], "naam": x["naam"], "deco": x["deco"], "verbinding": x["verbinding"],
+                       "eerst": dt.datetime.fromtimestamp(x["eerst"], TZ).isoformat()} for x in nieuw],
+            "online": len(online), "mbit": round(sum(x["down"] + x["up"] for x in online), 2),
+            "nieuw_melding": bool(self.cfg.get("nieuw_melding")),
+            "melden_kan": bool(getattr(getattr(self.app, "notifier", None), "cfg", {}).get("doel")),
+        }
+
+    def apparaat(self, mac):
+        mac = _mac(mac)
+        _, apparaten = uit_states(self._states())
+        x = next((a for a in apparaten if a["mac"] == mac), None)
+        if not x:
+            raise ValueError("apparaat niet gevonden")
+        with self.lock:
+            self._extra(x)
+            datum = dt.datetime.now(TZ).date().isoformat()
+            rijen = self.db.execute("SELECT vak, som, n FROM verkeer WHERE datum = ? AND mac = ?", (datum, mac)).fetchall()
+        staven = [None] * (24 * 60 // VAK)
+        for vak, som, n in rijen:
+            if 0 <= vak < len(staven):
+                staven[vak] = round(som / max(1, n), 2)
+        x["vandaag"] = staven
+        x["vak_min"] = VAK
+        x["eerst"] = dt.datetime.fromtimestamp(x["eerst"], TZ).isoformat() if x.get("eerst") else None
+        return x
+
+    # --- demo ------------------------------------------------------------------
+
+    def _demo_vullen(self):
+        nu = dt.datetime.now(TZ)
+        datum, tot = nu.date().isoformat(), (nu.hour * 60 + nu.minute) // VAK
+        _, apparaten = uit_states(self._states())
+        with self.lock:
+            for x in apparaten:
+                if not x["online"]:
+                    continue
+                basis = 0.2 + (x["down"] + x["up"]) / 3
+                for v in range(tot + 1):
+                    uur = v * VAK / 60
+                    golf = max(0.0, math.sin((uur - 6) / 16 * math.pi))
+                    self.db.execute("INSERT OR REPLACE INTO verkeer VALUES (?, ?, ?, ?, 1)",
+                                    (datum, x["mac"], v, round(basis * golf * random.uniform(.2, 1.6), 2)))
+                self.cfg["gezien"].setdefault(x["mac"], {"eerst": time.time() - 86400 * 30, "oud": True, "naam": x["naam"]})
+            g = self.cfg["gezien"].get("DE:MO:00:00:00:99")
+            if g:
+                g["eerst"], g["oud"] = time.time() - 3 * 3600, False
+            self.cfg["begonnen"] = self.cfg.get("begonnen") or time.time()
+            self.db.commit()
+
+
+def demo_states(zet):
+    """Nep-Deco's en -apparaten voor DemoHome."""
+    import datetime as _d
+    sinds = (_d.datetime.now(_d.timezone.utc) - _d.timedelta(hours=1, minutes=20)).isoformat()
+    decos = [("meterkast", "Meterkast", True, None, "10:27:F5:53:A5:00", "192.168.178.116"),
+             ("slaapkamer_peter_monique", "Slaapkamer Peter & Monique", False, "wired", "10:27:F5:53:A6:00", "192.168.178.117"),
+             ("slaapkamer_sander", "Slaapkamer Sander", False, "band5", "10:27:F5:53:A7:00", "192.168.178.118")]
+    for sl, naam, hoofd, ct, mac, ip in decos:
+        zet(f"device_tracker.{sl}_deco", "home", friendly_name=f"{naam} Deco", source_type="router", device_type="deco", mac=mac.replace(":", "-"),
+            ip=ip, device_model="M4R", master=hoofd, internet_online=True, connection_type=ct, sw_version="1.6.1 Build 20231228",
+            deco_device=None if hoofd else "Meterkast")
+    apparaten = [
+        ("Meterkast", "Apple TV", "wired", 16.2, 0.4, "192.168.178.31", True),
+        ("Meterkast", "NAS", "wired", 1.1, 0.2, "192.168.178.124", True),
+        ("Meterkast", "Home Assistant", "wired", 0.3, 0.1, "192.168.178.47", True),
+        ("Meterkast", "Hue Bridge", "wired", 0, 0, "192.168.178.20", True),
+        ("Meterkast", "Google Nest Hub", "band5", 0.2, 0, "192.168.178.62", True),
+        ("Meterkast", "Apple Watch van Monique", "band2_4", 0, 0, "192.168.178.36", True),
+        ("Meterkast", "Bosch kookplaat", "band5", 0, 0, "192.168.178.82", True),
+        ("Meterkast", "LG OLED65G1", "band5", 0, 0, "192.168.178.40", True),
+        ("Meterkast", "Enphase Gateway", "wired", 0.1, 0.1, "192.168.178.50", True),
+        ("Slaapkamer Sander", "iPhone van Sander", "band5", 1.8, 0.2, "192.168.178.88", True),
+        ("Slaapkamer Sander", "Tado Bridge X", "band2_4", 0, 0, "192.168.178.41", True),
+        ("Slaapkamer Sander", "HomeWizard P1", "band2_4", 0, 0, "192.168.178.45", True),
+        ("Slaapkamer Sander", "PlayStation 5", "band5", 0, 0, "192.168.178.91", False),
+        ("Slaapkamer Peter & Monique", "MacBook Pro", "band5", 0.5, 0.1, "192.168.178.54", True),
+        ("Slaapkamer Peter & Monique", "iPhone 16 Pro Max van Peter", "band5", 0.2, 0, "192.168.178.77", True),
+        ("Slaapkamer Peter & Monique", "iPad", "band5", 0, 0, "192.168.178.78", True),
+        ("Slaapkamer Peter & Monique", "Galaxy-A54", "band5", 0.4, 0.1, "192.168.178.99", True),
+    ]
+    for i, (deco, naam, ct, down, up, ip, aan) in enumerate(apparaten):
+        mac = "DE-MO-00-00-00-99" if naam == "Galaxy-A54" else f"DE-MO-00-00-00-{i:02d}"
+        sl = deco.lower().replace(" & ", "_").replace(" ", "_")
+        zet(f"device_tracker.{sl}_deco_{naam.lower().replace(' ', '_')}", "home" if aan else "not_home", friendly_name=f"{deco} Deco {naam}",
+            source_type="router", device_type="client", mac=mac, ip=ip, host_name=naam, ui_device_name=naam, connection_type=ct,
+            interface="main", down_kilobytes_per_s=down * 125, up_kilobytes_per_s=up * 125, deco_device=deco,
+            _last_changed=sinds)
